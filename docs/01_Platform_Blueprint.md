@@ -12,7 +12,7 @@ revision: v3
 
 ## Checklist
 
-- [ ] [PLT-001] Freeze 8-workload Oracle Harness (`W1-W8`), pinned Node/V8 & Bun baselines on `sansha-249`, and `B3_STATS=on` ABBA/BAAB runner
+- [x] [PLT-001] Freeze 8-workload Oracle Harness (`W1-W8`), pinned Node/V8 & Bun baselines on `sansha-249`, and `B3_STATS=on` ABBA/BAAB runner
   - layer: L0
   - depends_on: [top#M-001]
   - owned_paths: verify/oracle/, benchmarks/, verify/gates/PLT-001.sh
@@ -32,7 +32,7 @@ revision: v3
   - capability: formal_soundness
   - canon: [C-MVS, C-KOKA, C-SOA]
 
-- [ ] [PLT-003] Implement minimal cross-OS PAL (`< 3k LOC`: VM, futex/atomics, `io_uring`/IOCP/kqueue primitives, cross-target sysroot config)
+- [x] [PLT-003] Implement minimal cross-OS PAL (`< 3k LOC`: VM, futex/atomics, `io_uring`/IOCP/kqueue primitives, cross-target sysroot config)
   - layer: L1
   - depends_on: [PLT-001]
   - owned_paths: platform/pal/, verify/gates/PLT-003.sh

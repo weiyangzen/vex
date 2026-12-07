@@ -1,0 +1,157 @@
+# VEX Cross-OS Target Matrix for sansha-249 (LLVM 20 / clang-20 + lld)
+# Governs cross-compilation of platform/pal (libvex_pal.a) and MLIR-lowered VEX binaries.
+
+[toolchain]
+host = "sansha-249"
+llvm_major = 20
+clang = "clang-20"
+clang_path = "/usr/lib/llvm-20/bin/clang"
+lld_bin_dir = "/usr/lib/llvm-20/bin"
+ar = "llvm-ar-20"
+ranlib = "llvm-ranlib-20"
+cache_line_bytes = 64
+
+[targets."x86_64-unknown-linux-gnu"]
+arch = "x86_64"
+os = "linux"
+abi = "gnu"
+object_format = "elf"
+pal_vmem = "mmap"
+pal_sync = "futex"
+pal_io = "io_uring"
+pal_clock = "clock_gettime_rdtsc"
+clang_target = "x86_64-unknown-linux-gnu"
+clang_flags = ["-target", "x86_64-unknown-linux-gnu", "-march=x86-64-v3", "-O3", "-fPIC"]
+clang_native_host_flags = ["-march=native", "-mavx512f", "-mavx512vl", "-mavx512bw", "-mavx512dq"]
+linker_driver = "ld.lld"
+linker_path = "/usr/lib/llvm-20/bin/ld.lld"
+linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-Wl,--as-needed", "-luring", "-lpthread", "-ldl"]
+sysroot_env = "VEX_SYSROOT_LINUX_X86_64"
+static_lib_ext = "a"
+exe_ext = ""
+
+[targets."aarch64-unknown-linux-gnu"]
+arch = "aarch64"
+os = "linux"
+abi = "gnu"
+object_format = "elf"
+pal_vmem = "mmap"
+pal_sync = "futex"
+pal_io = "io_uring"
+pal_clock = "clock_gettime_cntvct"
+clang_target = "aarch64-unknown-linux-gnu"
+clang_flags = ["-target", "aarch64-unknown-linux-gnu", "-mcpu=generic", "-O3", "-fPIC"]
+linker_driver = "ld.lld"
+linker_path = "/usr/lib/llvm-20/bin/ld.lld"
+linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-Wl,--as-needed", "-luring", "-lpthread", "-ldl"]
+sysroot_env = "VEX_SYSROOT_LINUX_AARCH64"
+static_lib_ext = "a"
+exe_ext = ""
+
+[targets."riscv64-unknown-linux-gnu"]
+arch = "riscv64"
+os = "linux"
+abi = "gnu"
+object_format = "elf"
+pal_vmem = "mmap"
+pal_sync = "futex"
+pal_io = "io_uring"
+pal_clock = "clock_gettime_rdtime"
+clang_target = "riscv64-unknown-linux-gnu"
+clang_flags = ["-target", "riscv64-unknown-linux-gnu", "-march=rv64gc", "-mabi=lp64d", "-O3", "-fPIC"]
+linker_driver = "ld.lld"
+linker_path = "/usr/lib/llvm-20/bin/ld.lld"
+linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-Wl,--as-needed", "-luring", "-lpthread", "-ldl"]
+sysroot_env = "VEX_SYSROOT_LINUX_RISCV64"
+static_lib_ext = "a"
+exe_ext = ""
+
+[targets."x86_64-pc-windows-gnu"]
+arch = "x86_64"
+os = "windows"
+abi = "gnu"
+object_format = "coff"
+pal_vmem = "virtual_alloc"
+pal_sync = "wait_on_address"
+pal_io = "iocp"
+pal_clock = "qpc_rdtsc"
+clang_target = "x86_64-pc-windows-gnu"
+clang_flags = ["-target", "x86_64-pc-windows-gnu", "-march=x86-64-v2", "-O3"]
+linker_driver = "lld-link"
+linker_path = "/usr/lib/llvm-20/bin/lld-link"
+linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-lkernel32", "-lsynchronization", "-lbcrypt"]
+sysroot_env = "VEX_SYSROOT_WINDOWS_X86_64"
+static_lib_ext = "a"
+exe_ext = ".exe"
+
+[targets."aarch64-apple-darwin"]
+arch = "aarch64"
+os = "macos"
+abi = "macho"
+object_format = "macho"
+pal_vmem = "mmap"
+pal_sync = "ulock"
+pal_io = "kqueue"
+pal_clock = "clock_gettime_cntvct"
+clang_target = "aarch64-apple-darwin"
+clang_flags = ["-target", "aarch64-apple-darwin", "-mcpu=apple-m1", "-O3", "-fPIC"]
+linker_driver = "ld64.lld"
+linker_path = "/usr/lib/llvm-20/bin/ld64.lld"
+linker_flags = ["-fuse-ld=lld", "-Wl,-dead_strip", "-lSystem"]
+sysroot_env = "VEX_SYSROOT_MACOS_SDK"
+static_lib_ext = "a"
+exe_ext = ""
+
+[targets."aarch64-apple-ios"]
+arch = "aarch64"
+os = "ios"
+abi = "macho"
+object_format = "macho"
+pal_vmem = "mmap"
+pal_sync = "ulock"
+pal_io = "kqueue"
+pal_clock = "clock_gettime_cntvct"
+clang_target = "aarch64-apple-ios"
+clang_flags = ["-target", "aarch64-apple-ios16.0", "-mcpu=apple-a14", "-O3", "-fPIC"]
+linker_driver = "ld64.lld"
+linker_path = "/usr/lib/llvm-20/bin/ld64.lld"
+linker_flags = ["-fuse-ld=lld", "-Wl,-dead_strip", "-lSystem"]
+sysroot_env = "VEX_SYSROOT_IOS_SDK"
+static_lib_ext = "a"
+exe_ext = ""
+
+[targets."aarch64-linux-android"]
+arch = "aarch64"
+os = "android"
+abi = "bionic"
+object_format = "elf"
+pal_vmem = "mmap"
+pal_sync = "futex"
+pal_io = "io_uring"
+pal_clock = "clock_gettime_cntvct"
+clang_target = "aarch64-linux-android31"
+clang_flags = ["-target", "aarch64-linux-android31", "-O3", "-fPIC"]
+linker_driver = "ld.lld"
+linker_path = "/usr/lib/llvm-20/bin/ld.lld"
+linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-llog", "-ldl"]
+sysroot_env = "VEX_SYSROOT_ANDROID_NDK"
+static_lib_ext = "a"
+exe_ext = ""
+
+[targets."wasm32-wasip2"]
+arch = "wasm32"
+os = "wasi"
+abi = "wasip2"
+object_format = "wasm"
+pal_vmem = "linear_memory"
+pal_sync = "wasi_atomic_fallback"
+pal_io = "wasi_fallback"
+pal_clock = "wasi_monotonic"
+clang_target = "wasm32-wasip2"
+clang_flags = ["-target", "wasm32-wasip2", "-O3", "-msimd128"]
+linker_driver = "wasm-ld"
+linker_path = "/usr/lib/llvm-20/bin/wasm-ld"
+linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-Wl,--strip-debug"]
+sysroot_env = "VEX_SYSROOT_WASI_SDK"
+static_lib_ext = "a"
+exe_ext = ".wasm"
