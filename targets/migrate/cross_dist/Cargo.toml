@@ -1,0 +1,25 @@
+[package]
+name = "vex-cross-dist"
+version = "0.1.0"
+edition = "2021"
+description = "VEX 9950X3D2 Single-Host Cross-OS Release Matrix, Deterministic AOT Packaging, and W8 Receipt Verifier"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_cross_dist"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vex-dist"
+path = "src/main.rs"
+
+[dependencies]
+vex-pal = { path = "../../../platform/pal" }
+vex-mlir-backend = { path = "../../../platform/mlir_backend" }
+vex-frontend = { path = "../../../platform/frontend" }
+vex-hir = { path = "../../../platform/hir" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

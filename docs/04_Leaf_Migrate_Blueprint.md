@@ -32,7 +32,7 @@ revision: v3
   - capability: mig_diff_fuzzer
   - canon: [C-V8, C-TB]
 
-- [ ] [MIG-003] Build 9950X3D2 single-host cross-OS release matrix (Linux x86_64/ARM64/RISC-V, Windows, macOS/iOS, Android, WASI) and verify `W8` compile speed
+- [x] [MIG-003] Build 9950X3D2 single-host cross-OS release matrix (Linux x86_64/ARM64/RISC-V, Windows, macOS/iOS, Android, WASI) and verify `W8` compile speed
   - layer: L4
   - depends_on: [plt#PLT-003, plt#PLT-007]
   - owned_paths: targets/migrate/cross_dist/, verify/gates/MIG-003.sh
