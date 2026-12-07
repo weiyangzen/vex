@@ -42,7 +42,7 @@ revision: v3
   - capability: cross_os_pal
   - canon: [C-ZIG, C-TB]
 
-- [ ] [PLT-004] Build Zero-GC memory substrate (`Arena`, generational `Pool<T>/Handle<T>`, columnar `Table<T>` SoA slabs, Perceus FBIP, native UTF-8)
+- [x] [PLT-004] Build Zero-GC memory substrate (`Arena`, generational `Pool<T>/Handle<T>`, columnar `Table<T>` SoA slabs, Perceus FBIP, native UTF-8)
   - layer: L1
   - depends_on: [PLT-002, PLT-003]
   - owned_paths: platform/runtime_mem/, verify/gates/PLT-004.sh
