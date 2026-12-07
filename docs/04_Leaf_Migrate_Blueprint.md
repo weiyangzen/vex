@@ -22,7 +22,7 @@ revision: v3
   - capability: mig_ts_transform
   - canon: [C-V8, C-MVS]
 
-- [ ] [MIG-002] Build automated V8 vs `Vex` differential fuzzer verifying semantic parity and speedup multipliers
+- [x] [MIG-002] Build automated V8 vs `Vex` differential fuzzer verifying semantic parity and speedup multipliers
   - layer: L4
   - depends_on: [MIG-001]
   - owned_paths: targets/migrate/diff_fuzz/, verify/gates/MIG-002.sh
