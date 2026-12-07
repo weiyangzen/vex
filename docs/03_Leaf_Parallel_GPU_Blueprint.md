@@ -12,7 +12,7 @@ revision: v3
 
 ## Checklist
 
-- [ ] [GPU-001] Build M:N Work-Stealing multi-core scheduler and `effect(pure)` auto-parallel lowering saturating 9950X3D2 32 threads (beats V8 on `W6`)
+- [x] [GPU-001] Build M:N Work-Stealing multi-core scheduler and `effect(pure)` auto-parallel lowering saturating 9950X3D2 32 threads (beats V8 on `W6`)
   - layer: L3
   - depends_on: [plt#PLT-001, plt#PLT-007]
   - owned_paths: targets/parallel_gpu/multicore/, verify/gates/GPU-001.sh

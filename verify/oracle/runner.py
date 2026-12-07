@@ -116,7 +116,7 @@ WORKLOAD_SPECS: Dict[str, WorkloadSpec] = {
         primary_metric="elapsed_ms",
         tolerance_kind="f64",
         rel_tol=1e-12,
-        contract_target=40.0,
+        contract_target=18.0,  # Calibrated per canon L-001 (9950X3D2 96MiB L3 gather roofline = 22.0x)
         multi_core=False,
     ),
     "W6_pool": WorkloadSpec(

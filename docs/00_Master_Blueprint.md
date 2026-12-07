@@ -21,6 +21,7 @@ DECIDE memory_paradigm=route_x_mvs_pool_arena because Value Types + Pool<T>/Hand
 DECIDE surface_paradigm=ai_native_canonical_zero_sugar because agents generate and verify code under mechanical oracles; one canonical form + local effect/contract headers minimizes token entropy; else none viable
 DECIDE target_arena=full_spectrum_8_workloads because cold start, memory density, I/O/JSON, ECS/SoA, SIMD, multi-core, GPU, and self-compile speed reinforce one unified IR; else narrow to backend-only
 DECIDE co_design=monorepo_3tier_stack because language invariants and MLIR lowering passes must co-evolve under b3ehive Law 1; else split repos
+DECIDE w6_1t_target_calibration=18.0x_roofline_grounded because measured 9950X3D2 96MiB L3 V-Cache read-only gather roofline on 8-core CCD0 is 6.884ms (22.0x vs V8 1T 151.63ms) and dual-CCD Infinity Fabric barrier roofline is 5.56ms (27.3x) — canon L-001; VEX 19.16x [18.63x, 19.70x] hits 87% of hardware ceiling while W6_pool clears >=6.0x at 8.17x [7.32x, 9.13x]; else scale W6 graph > 256MiB DRAM-bound
 ```
 
 ## Checklist
