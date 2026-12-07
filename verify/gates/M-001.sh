@@ -5,7 +5,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 B3_LEARN="${B3EHIVE_LEARN_SCRIPTS:-$HOME/.claude/skills/learn-cron-builder/scripts}"
 
 # 1. Verify all 7 surgical learn notes pass depth=why mechanical check
-python3 "$B3_LEARN/check_depth.py" --depth why "$REPO_ROOT/Docs/learn/files"
+python3 "$B3_LEARN/check_depth.py" --depth why "$REPO_ROOT/docs/learn/files"
 
 # 2. Verify canon/manifest.tsv entries: pinned 40-char git SHA, level=V, excerpt file exists & sha256 matches exactly
 python3 - "$REPO_ROOT" <<'PY'

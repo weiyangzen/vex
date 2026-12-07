@@ -1,6 +1,6 @@
 # 00_Master — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/00_Master_Blueprint.md` (`blueprint_id: top`, `sha256: b3f5268033564f85`).
+> **READ-ONLY PROJECTION** generated from `docs/00_Master_Blueprint.md` (`blueprint_id: top`, `sha256: d456e40775decd65`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
 - Items: **3** | Accepted `[x]`: **1** | Submitted `[_]`: **0** | Open `[ ]`: **2**

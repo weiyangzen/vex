@@ -1,0 +1,8 @@
+canon_id	repo	pinned_sha	learn_note	excerpt
+C-V8	v8/v8	b280bda3e54ee506b401232b0e874aa23267fe8c	docs/learn/files/v8/turboshaft_heap_learn.md	canon/excerpts/C-V8.md
+C-ZIG	ziglang/zig	738d2be9d6b6ef3ff3559130c05159ef53336224	docs/learn/files/zig/internpool_compilation_learn.md	canon/excerpts/C-ZIG.md
+C-MVS	hylo-lang/hylo	432a834b46f670b2d023c6ca413c6855e0f5b09e	docs/learn/files/hylo/mvs_abi_learn.md	canon/excerpts/C-MVS.md
+C-KOKA	koka-lang/koka	a73c1c107e6371bcc7afa1167e0c50a75bc1df40	docs/learn/files/koka/perceus_effects_learn.md	canon/excerpts/C-KOKA.md
+C-MLIR	llvm/llvm-project	a09cfc29636b380b845db138f0c9164d84560df2	docs/learn/files/mlir/linalg_vector_gpu_learn.md	canon/excerpts/C-MLIR.md
+C-SOA	trynova/nova	591bf7ba0d35b095656dd31cdf397ef813a17fc2	docs/learn/files/nova/soa_heap_learn.md	canon/excerpts/C-SOA.md
+C-TB	tigerbeetle/tigerbeetle	b5958419b082656de469499cc16f5cd2e3157033	docs/learn/files/tigerbeetle/io_dst_learn.md	canon/excerpts/C-TB.md
