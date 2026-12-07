@@ -22,7 +22,7 @@ revision: v3
   - capability: cio_async_dst
   - canon: [C-TB]
 
-- [ ] [CIO-002] Implement compile-time schema-specialized SIMD JSON/HTTP/binary codecs and UTF-8/BLAKE3 scan pipelines (beats V8 on `W3`, `W5`)
+- [x] [CIO-002] Implement compile-time schema-specialized SIMD JSON/HTTP/binary codecs and UTF-8/BLAKE3 scan pipelines (beats V8 on `W3`, `W5`)
   - layer: L4
   - depends_on: [CIO-001, plt#PLT-004]
   - owned_paths: targets/cpu_io/codecs/, verify/gates/CIO-002.sh

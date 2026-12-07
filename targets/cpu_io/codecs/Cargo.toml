@@ -1,0 +1,29 @@
+[package]
+name = "vex-codecs"
+version = "0.1.0"
+edition = "2021"
+description = "VEX Compile-Time Schema-Specialized SIMD JSON/HTTP/Binary Codecs and AVX-512/NEON UTF-8 + BLAKE3 Scan Pipeline"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_codecs"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "W3_json_http"
+path = "src/bin/W3_json_http.rs"
+
+[[bin]]
+name = "W5_utf8_hash"
+path = "src/bin/W5_utf8_hash.rs"
+
+[dependencies]
+vex-pal = { path = "../../../platform/pal" }
+vex-runtime-mem = { path = "../../../platform/runtime_mem" }
+vex-io-runtime = { path = "../io_runtime" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
