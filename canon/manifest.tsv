@@ -1,8 +1,8 @@
 id	locator	version	retrieved	sha256	mode	level	license	governs
-C-V8	https://github.com/v8/v8	pending_M001_pin	2026-12-08	pending_M001	extracted	I	BSD-3-Clause	M-001,PLT-001,PLT-006,MIG-001,MIG-002
-C-ZIG	https://github.com/ziglang/zig	pending_M001_pin	2026-12-08	pending_M001	extracted	I	MIT	M-001,PLT-003,PLT-005,PLT-007,CIO-003,CIO-004,MIG-003
-C-MVS	https://github.com/hylo-lang/hylo	pending_M001_pin	2026-12-08	pending_M001	extracted	I	Apache-2.0	M-001,PLT-002,PLT-005,MIG-001
-C-KOKA	https://github.com/koka-lang/koka	pending_M001_pin	2026-12-08	pending_M001	extracted	I	Apache-2.0	M-001,PLT-002,PLT-004,PLT-005,PLT-006,GPU-001
-C-MLIR	https://github.com/llvm/llvm-project	pending_M001_pin	2026-12-08	pending_M001	extracted	I	Apache-2.0-WITH-LLVM-exception	M-001,PLT-006,PLT-007,GPU-001,GPU-002,GPU-003
-C-SOA	https://github.com/trynova/nova	pending_M001_pin	2026-12-08	pending_M001	extracted	I	MPL-2.0	M-001,PLT-002,PLT-004,PLT-006,CIO-002,CIO-003
-C-TB	https://github.com/tigerbeetle/tigerbeetle	pending_M001_pin	2026-12-08	pending_M001	extracted	I	Apache-2.0	M-001,PLT-003,CIO-001,CIO-002,MIG-002
+C-V8	https://github.com/v8/v8	b280bda3e54ee506b401232b0e874aa23267fe8c	2026-12-08	c130844230c3eab2975efaf2573b0db956663118899ded30aad4c7ecc2799cec	extracted	V	BSD-3-Clause	M-001,M-002,M-003,PLT-001,PLT-006,MIG-001,MIG-002
+C-ZIG	https://github.com/ziglang/zig	738d2be9d6b6ef3ff3559130c05159ef53336224	2026-12-08	93a478bbb25b7041189b189666adf5640267252832b0c2340830ccd2769c64b5	extracted	V	MIT	M-001,M-003,PLT-003,PLT-005,PLT-007,CIO-003,CIO-004,MIG-003
+C-MVS	https://github.com/hylo-lang/hylo	432a834b46f670b2d023c6ca413c6855e0f5b09e	2026-12-08	ac42b88e087947f1d1a86a6cb3a68bd3e64186d5604a9c948af229785bca5402	extracted	V	Apache-2.0	M-001,PLT-002,PLT-005,MIG-001
+C-KOKA	https://github.com/koka-lang/koka	a73c1c107e6371bcc7afa1167e0c50a75bc1df40	2026-12-08	046021101dfe5b7c529960f6e0d2d0eebd2084ba6bdcb635c7ad08cdcd452877	extracted	V	Apache-2.0	M-001,PLT-002,PLT-004,PLT-005,PLT-006,GPU-001
+C-MLIR	https://github.com/llvm/llvm-project	a09cfc29636b380b845db138f0c9164d84560df2	2026-12-08	ae61504588fdbb22cab98fa43bb96d25ae33c6808fefecda217f3cfebec6807c	extracted	V	Apache-2.0-WITH-LLVM-exception	M-001,M-002,M-003,PLT-006,PLT-007,GPU-001,GPU-002,GPU-003
+C-SOA	https://github.com/trynova/nova	591bf7ba0d35b095656dd31cdf397ef813a17fc2	2026-12-08	fc8b5e8f65087f26ae38bf895da431a4191ff01cf2bcc8259db240101fab2a83	extracted	V	MPL-2.0	M-001,M-002,PLT-002,PLT-004,PLT-006,CIO-002,CIO-003
+C-TB	https://github.com/tigerbeetle/tigerbeetle	b5958419b082656de469499cc16f5cd2e3157033	2026-12-08	554d64e812f3636b65a79a1f2029c1b355e3b76286fe57782a8bb458c9cdfe2c	extracted	V	Apache-2.0	M-001,M-003,PLT-003,CIO-001,CIO-002,MIG-002

@@ -25,7 +25,7 @@ DECIDE co_design=monorepo_3tier_stack because language invariants and MLIR lower
 
 ## Checklist
 
-- [ ] [M-001] Execute 7-repo surgical `b3ehive learn` (`depth=why`) and lock `canon/manifest.tsv` plus `instruments.tsv`
+- [x] [M-001] Execute 7-repo surgical `b3ehive learn` (`depth=why`) and lock `canon/manifest.tsv` plus `instruments.tsv`
   - layer: L0
   - depends_on: []
   - owned_paths: Docs/learn/, canon/manifest.tsv, canon/excerpts/, instruments.tsv, verify/gates/M-001.sh
