@@ -52,7 +52,7 @@ revision: v3
   - capability: zero_gc_soa_memory
   - canon: [C-KOKA, C-SOA]
 
-- [ ] [PLT-005] Build 32-thread parallel Rust frontend (acyclic module DAG, zero-sugar parser, MVS/type/effect/contract checker, JSON fix-hints)
+- [x] [PLT-005] Build 32-thread parallel Rust frontend (acyclic module DAG, zero-sugar parser, MVS/type/effect/contract checker, JSON fix-hints)
   - layer: L2
   - depends_on: [PLT-002]
   - owned_paths: platform/frontend/, verify/gates/PLT-005.sh
