@@ -35,7 +35,7 @@ DECIDE w6_1t_target_calibration=18.0x_roofline_grounded because measured 9950X3D
   - budget: loc<3000
   - canon: [C-V8, C-ZIG, C-MVS, C-KOKA, C-MLIR, C-SOA, C-TB]
 
-- [ ] [M-002] Wave 1 Closure: accept `W1/W2/W4/W8` full-spectrum baseline beats on `sansha-249` (cold start, density, SoA/SIMD, parallel self-compile)
+- [x] [M-002] Wave 1 Closure: accept `W1/W2/W4/W8` full-spectrum baseline beats on `sansha-249` (cold start, density, SoA/SIMD, parallel self-compile)
   - layer: L4
   - depends_on: [M-001, plt#PLT-007, cio#CIO-003]
   - owned_paths: verify/waves/wave1_receipt.json, verify/gates/M-002.sh

@@ -1,0 +1,21 @@
+[package]
+name = "vex-edge-pack"
+version = "0.1.0"
+edition = "2021"
+description = "VEX Cold-Start Binary Layout Optimizer, Dead-Strip Static Packer, and ELF/Mach-O Density Auditor (CIO-003)"
+
+[lib]
+name = "vex_edge_pack"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vex-edge-pack"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

@@ -32,7 +32,7 @@ revision: v3
   - capability: cio_simd_codecs
   - canon: [C-TB, C-SOA]
 
-- [ ] [CIO-003] Optimize cold-start binary layout, dead-strip packaging, and 1,000-sandbox RSS density (beats V8 on `W1`, `W2`, `W4`)
+- [x] [CIO-003] Optimize cold-start binary layout, dead-strip packaging, and 1,000-sandbox RSS density (beats V8 on `W1`, `W2`, `W4`)
   - layer: L4
   - depends_on: [plt#PLT-004, plt#PLT-007]
   - owned_paths: targets/cpu_io/edge_pack/, verify/gates/CIO-003.sh

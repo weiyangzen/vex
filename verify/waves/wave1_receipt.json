@@ -1,0 +1,72 @@
+{
+  "schema_version": "vex-wave-receipt/v1",
+  "wave": "Wave1_M-002",
+  "generated_at_utc": "2026-12-07T19:02:47Z",
+  "oracle_contract_sha256": "88a7e854e087623a219ffddb4e1ca0496955de3d297a83291deb7b2925d2a0b5",
+  "host": "sansha-B850-EAGLE-WIFI7-ICE",
+  "cpu_model": "AMD Ryzen 9 9950X3D2 16-Core Processor",
+  "node_v8_version": "v22.14.0",
+  "wave1_geomean_w1_w2_w4": 64.5415,
+  "all_gates_passed": true,
+  "workloads": {
+    "W1": {
+      "v8_mean": 2288.362843,
+      "vex_mean": 62.549357,
+      "geomean_speedup": 36.589556,
+      "ci95": [
+        36.011363,
+        37.177033
+      ],
+      "target_min": 20.0,
+      "verdict": "VALID_GAIN",
+      "correctness_passed": true
+    },
+    "W2": {
+      "v8_mean": 1011419.142857,
+      "vex_mean": 6356.571429,
+      "geomean_speedup": 159.114134,
+      "ci95": [
+        158.882424,
+        159.346182
+      ],
+      "target_min": 15.0,
+      "verdict": "VALID_GAIN",
+      "correctness_passed": true
+    },
+    "W4": {
+      "v8_mean": 157.5018,
+      "vex_mean": 3.418286,
+      "geomean_speedup": 46.179658,
+      "ci95": [
+        42.915741,
+        49.691808
+      ],
+      "target_min": 20.0,
+      "verdict": "VALID_GAIN",
+      "correctness_passed": true
+    },
+    "W8": {
+      "loc": 100828,
+      "modules": 100,
+      "functions": 5800,
+      "threads": 32,
+      "dev_mean_s": 1.045307,
+      "dev_ci95_upper_s": 1.308143,
+      "dev_budget_s": 1.5,
+      "release_mean_s": 4.127864,
+      "release_ci95_upper_s": 4.475951,
+      "release_budget_s": 6.0,
+      "verdict": "VALID_GAIN"
+    }
+  },
+  "source_receipts": {
+    "W1_W2_W4": {
+      "path": "targets/cpu_io/edge_pack/w1_w2_w4_receipt_sansha249.json",
+      "sha256": "c3e66b1f052cda9f28dbaeb97d027bce42af06c31d065868274d240c10d67178"
+    },
+    "W8": {
+      "path": "targets/migrate/cross_dist/w8_cross_receipt_sansha249.json",
+      "sha256": "e8cefbf47e78aebeaedb2622f68847877b16d6a0aa4d8f14ae2072dafb8351e9"
+    }
+  }
+}
