@@ -1,0 +1,12 @@
+id	host	status	version	probe	capability	playbook
+perf	sansha-249	present	perf 7.0.14	ssh sansha-249 "perf --version"	CPU cycles, IPC, L1/L2/LLC cache miss, branch miss, c2c false sharing	docs/oracle_contract.md#perf
+llvm-mca	sansha-249	present	LLVM 18/20 (/usr/lib/llvm-20/bin/llvm-mca)	ssh sansha-249 "/usr/lib/llvm-20/bin/llvm-mca --version"	Microarchitectural port pressure and SIMD throughput static analysis	docs/oracle_contract.md#llvm-mca
+ncu	sansha-249	present	NVIDIA Nsight Compute (2x RTX 3090)	ssh sansha-249 "/usr/local/cuda/bin/ncu --version"	CUDA kernel roofline, warp occupancy, global/shared memory throughput	docs/oracle_contract.md#ncu
+nsys	sansha-249	present	NVIDIA Nsight Systems 2025.3.2	ssh sansha-249 "/usr/local/cuda/bin/nsys --version"	Host-to-device launch latency and multi-core + GPU timeline	docs/oracle_contract.md#nsys
+clang-lld	sansha-249	present	clang 18.1.3 + llvm-20 + lld/ld.lld/lld-link/ld64.lld	ssh sansha-249 "clang --version && lld --version"	AOT LLVM codegen and cross-OS ELF/PE/Mach-O linking	docs/oracle_contract.md#clang
+node-v8	sansha-249	present_outdated	node v18.19.1 (upgrade to Node 22/24 LTS before PLT-001 lock)	ssh sansha-249 "node --version"	Primary V8 baseline runtime	docs/oracle_contract.md#baseline
+bun-jsc	sansha-249	present	bun 1.3.14	ssh sansha-249 "$HOME/.bun/bin/bun --version"	Secondary JavaScriptCore baseline runtime	docs/oracle_contract.md#baseline
+rustc-cargo	sansha-249	present_outdated	rustc 1.75.0 (install rustup >=1.85 before PLT-005)	ssh sansha-249 "rustc --version"	32-thread VexCore Rust frontend build	docs/oracle_contract.md#build
+mlir-tools	sansha-249	absent	install mlir-20-tools before PLT-007	ssh sansha-249 "command -v mlir-opt || command -v mlir-opt-20"	MLIR dialect lowering (linalg/vector/gpu -> llvm/spirv/nvvm)	docs/oracle_contract.md#mlir
+hyperfine	sansha-249	absent	install hyperfine before PLT-001	ssh sansha-249 "command -v hyperfine"	Cold-start W1 paired timing	docs/oracle_contract.md#w1
+lean-lake	local-mac	present	elan lean + lake (/Users/wangweiyang/.elan/bin/lake)	lake --version && lean --version	b3elean stack certification and Lean 4 formal oracle proofs	formal/Specs/README.md

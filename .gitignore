@@ -1,0 +1,29 @@
+# Build & Rust artifacts
+target/
+build/
+dist/
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+*.metallib
+*.spv
+*.ptx
+*.ll
+
+# Lean 4 build cache
+.lake/
+
+# b3ehive raw snapshots, worker runtimes, and scratch
+ref/raw/
+.cron/
+.b3ehive/
+*.tmp
+
+# OS & Editor
+.DS_Store
+.vscode/
+.idea/
+__pycache__/
+*.pyc

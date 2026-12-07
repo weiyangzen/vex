@@ -1,0 +1,20 @@
+# 04_Leaf_Migrate — Read-Only Gantt Projection
+
+> **READ-ONLY PROJECTION** generated from `docs/04_Leaf_Migrate_Blueprint.md` (`blueprint_id: mig`, `sha256: 4a4148d9603ecda1`).
+> Do not edit manually or parse back as authority (b3ehive Law 1).
+
+- Items: **3** | Accepted `[x]`: **0** | Submitted `[_]`: **0** | Open `[ ]`: **3**
+
+| Layer | Mark | ID | Title | Budget | Depends On | Oracle |
+|:---:|:---:|:---:|---|:---:|---|---|
+| `L3` | `[ ]` | `MIG-001` | Build offline `b3ehive learn transform` TS/JS -> `Vex` codemod with automatic `Pool<T>`/`Table<T>` refactoring suggestions | `loc<3500` | `[plt#PLT-001, plt#PLT-005, plt#PLT-007]` | `verify/gates/MIG-001.sh` |
+| `L4` | `[ ]` | `MIG-002` | Build automated V8 vs `Vex` differential fuzzer verifying semantic parity and speedup multipliers | `loc<2500` | `[MIG-001]` | `verify/gates/MIG-002.sh` |
+| `L4` | `[ ]` | `MIG-003` | Build 9950X3D2 single-host cross-OS release matrix (Linux x86_64/ARM64/RISC-V, Windows, macOS/iOS, Android, WASI) and verify `W8` compile speed | `loc<2500` | `[plt#PLT-003, plt#PLT-007]` | `verify/gates/MIG-003.sh` |
+
+```mermaid
+flowchart LR
+    MIG_001["MIG-001 [ ]"]
+    MIG_002["MIG-002 [ ]"]
+    MIG_003["MIG-003 [ ]"]
+    MIG_001 --> MIG_002
+```

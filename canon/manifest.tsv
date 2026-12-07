@@ -1,0 +1,8 @@
+id	locator	version	retrieved	sha256	mode	level	license	governs
+C-V8	https://github.com/v8/v8	pending_M001_pin	2026-12-08	pending_M001	extracted	I	BSD-3-Clause	M-001,PLT-001,PLT-006,MIG-001,MIG-002
+C-ZIG	https://github.com/ziglang/zig	pending_M001_pin	2026-12-08	pending_M001	extracted	I	MIT	M-001,PLT-003,PLT-005,PLT-007,CIO-003,CIO-004,MIG-003
+C-MVS	https://github.com/hylo-lang/hylo	pending_M001_pin	2026-12-08	pending_M001	extracted	I	Apache-2.0	M-001,PLT-002,PLT-005,MIG-001
+C-KOKA	https://github.com/koka-lang/koka	pending_M001_pin	2026-12-08	pending_M001	extracted	I	Apache-2.0	M-001,PLT-002,PLT-004,PLT-005,PLT-006,GPU-001
+C-MLIR	https://github.com/llvm/llvm-project	pending_M001_pin	2026-12-08	pending_M001	extracted	I	Apache-2.0-WITH-LLVM-exception	M-001,PLT-006,PLT-007,GPU-001,GPU-002,GPU-003
+C-SOA	https://github.com/trynova/nova	pending_M001_pin	2026-12-08	pending_M001	extracted	I	MPL-2.0	M-001,PLT-002,PLT-004,PLT-006,CIO-002,CIO-003
+C-TB	https://github.com/tigerbeetle/tigerbeetle	pending_M001_pin	2026-12-08	pending_M001	extracted	I	Apache-2.0	M-001,PLT-003,CIO-001,CIO-002,MIG-002

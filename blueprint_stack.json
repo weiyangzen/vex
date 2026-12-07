@@ -1,0 +1,62 @@
+{
+  "schema_version": "b3ehive-blueprint-stack/v1",
+  "stack_id": "vex-v3-full-spectrum",
+  "owned_paths_policy": "dag_ordered",
+  "default_budget_loc_cap": 5000,
+  "layers": ["L0", "L1", "L2", "L3", "L4"],
+  "blueprints": [
+    {
+      "blueprint_id": "top",
+      "role": "master",
+      "path": "docs/00_Master_Blueprint.md",
+      "gantt": "docs/00_Master_Gantt.md",
+      "stable_id_pattern": "^M-\\d{3}$"
+    },
+    {
+      "blueprint_id": "plt",
+      "role": "platform",
+      "path": "docs/01_Platform_Blueprint.md",
+      "gantt": "docs/01_Platform_Gantt.md",
+      "stable_id_pattern": "^PLT-\\d{3}$"
+    },
+    {
+      "blueprint_id": "cio",
+      "role": "leaf",
+      "path": "docs/02_Leaf_CPU_IO_Blueprint.md",
+      "gantt": "docs/02_Leaf_CPU_IO_Gantt.md",
+      "stable_id_pattern": "^CIO-\\d{3}$"
+    },
+    {
+      "blueprint_id": "gpu",
+      "role": "leaf",
+      "path": "docs/03_Leaf_Parallel_GPU_Blueprint.md",
+      "gantt": "docs/03_Leaf_Parallel_GPU_Gantt.md",
+      "stable_id_pattern": "^GPU-\\d{3}$"
+    },
+    {
+      "blueprint_id": "mig",
+      "role": "leaf",
+      "path": "docs/04_Leaf_Migrate_Blueprint.md",
+      "gantt": "docs/04_Leaf_Migrate_Gantt.md",
+      "stable_id_pattern": "^MIG-\\d{3}$"
+    }
+  ],
+  "mandatory_leaf_deps": ["plt#PLT-001", "plt#PLT-007"],
+  "promoted_capabilities": [
+    "oracle_harness",
+    "formal_soundness",
+    "cross_os_pal",
+    "zero_gc_soa_memory",
+    "parallel_frontend",
+    "hir_semantic_optimizer",
+    "decoupled_mlir_backend"
+  ],
+  "boundaries": {
+    "platform_root": "platform",
+    "leaf_roots": {
+      "cio": "targets/cpu_io",
+      "gpu": "targets/parallel_gpu",
+      "mig": "targets/migrate"
+    }
+  }
+}
