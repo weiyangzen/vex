@@ -1,0 +1,40 @@
+module bench::w7_gpu;
+
+struct SaxpyRow {
+    a: f32,
+    b: f32,
+    out: f32,
+}
+
+struct MaskedRow {
+    active: bool,
+    a: f32,
+    b: f32,
+    out: f32,
+}
+
+fn saxpy_kernel(rows: inout Table<SaxpyRow>, alpha: f32) -> void
+    effect(pure)
+{
+    rows.update(r -> {
+        r.out = alpha * r.a + r.b;
+    });
+}
+
+fn masked_saxpy_energy(rows: inout Table<MaskedRow>, alpha: f32) -> f32
+    effect(pure)
+{
+    rows.where(r -> r.active).update(r -> {
+        r.out = alpha * r.a + r.b;
+    });
+    let energy: f32 = rows.where(r -> r.active).sum(r -> r.out * r.out);
+    return energy;
+}
+
+fn impure_update_rejected(rows: inout Table<SaxpyRow>, alpha: f32) -> void
+    effect(io)
+{
+    rows.update(r -> {
+        r.out = alpha * r.a + r.b;
+    });
+}

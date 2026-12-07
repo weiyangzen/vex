@@ -32,7 +32,7 @@ revision: v3
   - capability: gpu_simd_tiling
   - canon: [C-MLIR]
 
-- [ ] [GPU-003] Build unified GPU offload backend (MLIR `gpu` -> CUDA NVVM/PTX for RTX 3090 + SPIR-V -> Naga Metal MSL/DX12/Vulkan, beats V8 on `W7`)
+- [x] [GPU-003] Build unified GPU offload backend (MLIR `gpu` -> CUDA NVVM/PTX for RTX 3090 + SPIR-V -> Naga Metal MSL/DX12/Vulkan, beats V8 on `W7`)
   - layer: L4
   - depends_on: [GPU-001, GPU-002]
   - owned_paths: targets/parallel_gpu/gpu_offload/, verify/gates/GPU-003.sh

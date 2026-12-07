@@ -44,7 +44,7 @@ DECIDE w6_1t_target_calibration=18.0x_roofline_grounded because measured 9950X3D
   - budget: loc<1000
   - canon: [C-V8, C-MLIR, C-SOA]
 
-- [ ] [M-003] Wave 2 Full-Spectrum Closure: accept all 8 oracles (`W1-W8`), Lean 4 `StackCert`, and cross-OS release artifacts from `sansha-249`
+- [x] [M-003] Wave 2 Full-Spectrum Closure: accept all 8 oracles (`W1-W8`), Lean 4 `StackCert`, and cross-OS release artifacts from `sansha-249`
   - layer: L4
   - depends_on: [M-002, cio#CIO-004, gpu#GPU-003, mig#MIG-003]
   - owned_paths: verify/waves/wave2_receipt.json, formal/StackCert.lean, verify/gates/M-003.sh
