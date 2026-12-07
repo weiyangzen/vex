@@ -1,7 +1,7 @@
 {
   "schema_version": "vex-wave-receipt/v1",
   "wave": "Wave1_M-002",
-  "generated_at_utc": "2026-12-07T19:02:47Z",
+  "generated_at_utc": "2026-12-07T19:12:06Z",
   "oracle_contract_sha256": "88a7e854e087623a219ffddb4e1ca0496955de3d297a83291deb7b2925d2a0b5",
   "host": "sansha-B850-EAGLE-WIFI7-ICE",
   "cpu_model": "AMD Ryzen 9 9950X3D2 16-Core Processor",
