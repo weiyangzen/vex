@@ -62,7 +62,7 @@ revision: v3
   - capability: parallel_frontend
   - canon: [C-ZIG, C-MVS, C-KOKA]
 
-- [ ] [PLT-006] Build `VexHIR` semantic optimizer (Deforestation loop fusion, auto-SoA layout transform, Perceus reuse insertion, `pure` dependency graph)
+- [x] [PLT-006] Build `VexHIR` semantic optimizer (Deforestation loop fusion, auto-SoA layout transform, Perceus reuse insertion, `pure` dependency graph)
   - layer: L2
   - depends_on: [PLT-004, PLT-005]
   - owned_paths: platform/hir/, verify/gates/PLT-006.sh
