@@ -42,7 +42,7 @@ revision: v3
   - capability: cio_edge_density
   - canon: [C-SOA, C-ZIG]
 
-- [ ] [CIO-004] Build zero-copy C-ABI and Wasm Component Model native ecosystem interop layer
+- [x] [CIO-004] Build zero-copy C-ABI and Wasm Component Model native ecosystem interop layer
   - layer: L4
   - depends_on: [CIO-001, plt#PLT-007]
   - owned_paths: targets/cpu_io/ffi_wasm/, verify/gates/CIO-004.sh
