@@ -1,0 +1,197 @@
+(* ============================================================================
+   VEX v1.0 Canonical Zero-Sugar Grammar (ISO/IEC 14977 EBNF)
+   Design invariants:
+     - One canonical form per construct (minimal token entropy for AI agents)
+     - Deterministic LL(2) recursive-descent parseable with zero ambiguity
+     - Explicit types on bindings, explicit effects & local contracts on fns
+     - Acyclic module DAG enforced by module/import header ordering
+   ============================================================================ *)
+
+(* --------------------------- Translation Unit ---------------------------- *)
+
+program         = module_decl , { import_decl } , { top_decl } , EOF ;
+
+module_decl     = "module" , module_path , ";" ;
+import_decl     = "import" , module_path , ";" ;
+module_path     = IDENT , { "::" , IDENT } ;
+
+top_decl        = struct_decl | fn_decl ;
+
+(* -------------------------- Struct Declarations -------------------------- *)
+
+struct_decl     = "struct" , IDENT , "{" , [ field_list ] , "}" ;
+field_list      = field_decl , { "," , field_decl } , [ "," ] ;
+field_decl      = IDENT , ":" , type_expr ;
+
+(* ------------------------------ Type Grammar ----------------------------- *)
+
+type_expr       = prim_type
+                | container_type
+                | module_path ;
+
+prim_type       = "i32" | "i64" | "u32" | "u64"
+                | "f32" | "f64"
+                | "bool" | "str" | "void" ;
+
+container_type  = "Table"  , "<" , type_expr , ">"
+                | "Pool"   , "<" , type_expr , ">"
+                | "Handle" , "<" , type_expr , ">"
+                | "Slice"  , "<" , type_expr , ">"
+                | "Option" , "<" , type_expr , ">"
+                | "Arena" ;
+
+(* ------------------------- Function Declarations ------------------------- *)
+
+fn_decl         = "fn" , IDENT , "(" , [ param_list ] , ")"
+                , "->" , type_expr
+                , effect_clause
+                , { pre_clause }
+                , { post_clause }
+                , block ;
+
+param_list      = param , { "," , param } , [ "," ] ;
+param           = IDENT , ":" , [ "inout" ] , type_expr ;
+
+effect_clause   = "effect" , "(" , effect_kind , ")" ;
+effect_kind     = "pure" | "io" | "async" ;
+
+pre_clause      = "pre"  , "(" , expr , ")" ;
+post_clause     = "post" , "(" , IDENT , "->" , expr , ")" ;
+
+(* ------------------------------ Statements ------------------------------- *)
+
+block           = "{" , { stmt } , "}" ;
+
+stmt            = let_stmt
+                | if_stmt
+                | while_stmt
+                | for_stmt
+                | match_stmt
+                | return_stmt
+                | assign_or_expr_stmt ;
+
+let_stmt        = "let" , [ "mut" ] , IDENT , ":" , type_expr , "=" , expr , ";" ;
+
+(* Semantic checker enforces that LHS before assign_op is a mutable lvalue:
+   mutable local IDENT, lvalue "." IDENT, or lvalue "[" expr "]". *)
+assign_or_expr_stmt
+                = expr , [ assign_op , expr ] , ";" ;
+
+assign_op       = "=" | "+=" | "-=" | "*=" | "/=" ;
+
+if_stmt         = "if" , cond_expr , block , [ "else" , ( if_stmt | block ) ] ;
+while_stmt      = "while" , cond_expr , block ;
+for_stmt        = "for" , IDENT , "in" , cond_expr , ".." , cond_expr , block ;
+
+match_stmt      = "match" , cond_expr , "{"
+                , "some" , "(" , IDENT , ")" , "->" , block , ","
+                , "none" , "->" , block , [ "," ]
+                , "}" ;
+
+return_stmt     = "return" , [ expr ] , ";" ;
+
+(* ----------------------------- Expressions ------------------------------- *)
+(* Precedence (lowest -> highest):
+     1. ||   2. &&   3. == !=   4. < <= > >=   5. |   6. ^   7. &
+     8. << >>   9. + -   10. * / %   11. unary (- ! ~)   12. postfix   13. primary
+   cond_expr prohibits bare unparenthesized struct_lit so `{` unambiguously
+   opens the following control-flow block. *)
+
+expr            = or_expr ;
+cond_expr       = or_expr_no_struct ;
+
+or_expr         = and_expr    , { "||" , and_expr } ;
+and_expr        = eq_expr     , { "&&" , eq_expr } ;
+eq_expr         = rel_expr    , { ( "==" | "!=" ) , rel_expr } ;
+rel_expr        = bitor_expr  , { ( "<" | "<=" | ">" | ">=" ) , bitor_expr } ;
+bitor_expr      = bitxor_expr , { "|"  , bitxor_expr } ;
+bitxor_expr     = bitand_expr , { "^"  , bitand_expr } ;
+bitand_expr     = shift_expr  , { "&"  , shift_expr } ;
+shift_expr      = add_expr    , { ( "<<" | ">>" ) , add_expr } ;
+add_expr        = mul_expr    , { ( "+" | "-" ) , mul_expr } ;
+mul_expr        = unary_expr  , { ( "*" | "/" | "%" ) , unary_expr } ;
+
+unary_expr      = ( "-" | "!" | "~" ) , unary_expr
+                | postfix_expr ;
+
+postfix_expr    = primary_expr , { postfix_op } ;
+
+(* Identical precedence tower with primary_no_struct at the leaf for conditions. *)
+or_expr_no_struct     = and_expr_no_struct    , { "||" , and_expr_no_struct } ;
+and_expr_no_struct    = eq_expr_no_struct     , { "&&" , eq_expr_no_struct } ;
+eq_expr_no_struct     = rel_expr_no_struct    , { ( "==" | "!=" ) , rel_expr_no_struct } ;
+rel_expr_no_struct    = bitor_expr_no_struct  , { ( "<" | "<=" | ">" | ">=" ) , bitor_expr_no_struct } ;
+bitor_expr_no_struct  = bitxor_expr_no_struct , { "|"  , bitxor_expr_no_struct } ;
+bitxor_expr_no_struct = bitand_expr_no_struct , { "^"  , bitand_expr_no_struct } ;
+bitand_expr_no_struct = shift_expr_no_struct  , { "&"  , shift_expr_no_struct } ;
+shift_expr_no_struct  = add_expr_no_struct    , { ( "<<" | ">>" ) , add_expr_no_struct } ;
+add_expr_no_struct    = mul_expr_no_struct    , { ( "+" | "-" ) , mul_expr_no_struct } ;
+mul_expr_no_struct    = unary_expr_no_struct  , { ( "*" | "/" | "%" ) , unary_expr_no_struct } ;
+
+unary_expr_no_struct  = ( "-" | "!" | "~" ) , unary_expr_no_struct
+                      | primary_no_struct , { postfix_op } ;
+
+(* Postfix operations include columnar Table<T> pipelines, Pool<T> ops,
+   method calls, function calls, field projections, and indexing. *)
+postfix_op      = pipeline_op
+                | "." , IDENT , "(" , [ call_arg_list ] , ")"
+                | "." , IDENT
+                | "[" , expr , "]"
+                | "(" , [ call_arg_list ] , ")" ;
+
+(* Canonical columnar pipeline stages on Table<T>.
+   The frontend recognizes these combinators for deforestation & SoA lowering. *)
+pipeline_op     = "." , "where"  , "(" , IDENT , "->" , expr  , ")"
+                | "." , "update" , "(" , IDENT , "->" , block , ")"
+                | "." , "map"    , "(" , IDENT , "->" , expr  , ")"
+                | "." , "sum"    , "(" , IDENT , "->" , expr  , ")"
+                | "." , "count"  , "(" , ")" ;
+
+call_arg_list   = call_arg , { "," , call_arg } , [ "," ] ;
+call_arg        = [ "inout" ] , expr ;
+
+primary_expr    = struct_lit
+                | primary_no_struct ;
+
+primary_no_struct
+                = literal
+                | "some" , "(" , expr , ")"
+                | "none"
+                | module_path
+                | "(" , expr , ")" ;
+
+struct_lit      = module_path , "{" , [ field_init_list ] , "}" ;
+field_init_list = field_init , { "," , field_init } , [ "," ] ;
+field_init      = IDENT , ":" , expr ;
+
+(* ---------------------------- Lexical Grammar ---------------------------- *)
+
+literal         = FLOAT_LIT | INT_LIT | STR_LIT | BOOL_LIT ;
+BOOL_LIT        = "true" | "false" ;
+
+IDENT           = ( ASCII_ALPHA | "_" ) , { ASCII_ALNUM | "_" } ;
+                  (* excluding reserved keywords *)
+
+INT_LIT         = ( DEC_DIGITS | HEX_LIT | BIN_LIT ) , [ INT_SUFFIX ] ;
+DEC_DIGITS      = DIGIT , { DIGIT | "_" } ;
+HEX_LIT         = "0x" , HEX_DIGIT , { HEX_DIGIT | "_" } ;
+BIN_LIT         = "0b" , BIN_DIGIT , { BIN_DIGIT | "_" } ;
+INT_SUFFIX      = "i32" | "i64" | "u32" | "u64" ;
+
+FLOAT_LIT       = DEC_DIGITS , "." , DEC_DIGITS , [ EXPONENT ] , [ FLOAT_SUFFIX ] ;
+EXPONENT        = ( "e" | "E" ) , [ "+" | "-" ] , DEC_DIGITS ;
+FLOAT_SUFFIX    = "f32" | "f64" ;
+
+STR_LIT         = '"' , { STR_CHAR | ESCAPE_SEQ } , '"' ;
+ESCAPE_SEQ      = "\\" , ( "n" | "r" | "t" | "\\" | '"' | "0"
+                         | "u{" , HEX_DIGIT , { HEX_DIGIT } , "}" ) ;
+
+LINE_COMMENT    = "//" , { ? any UTF-8 scalar except LF ? } ;
+BLOCK_COMMENT   = "/*" , { BLOCK_COMMENT | ? any char except "*/" ? } , "*/" ;
+WHITESPACE      = " " | "\t" | "\r" | "\n" ;
+
+DIGIT           = "0".."9" ;
+HEX_DIGIT       = "0".."9" | "a".."f" | "A".."F" ;
+BIN_DIGIT       = "0" | "1" ;
+ASCII_ALPHA     = "a".."z" | "A".."Z" ;
+ASCII_ALNUM     = ASCII_ALPHA | DIGIT ;

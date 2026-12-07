@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vex-lang.dev/schemas/diagnostics-v1.schema.json",
+  "title": "VEX v1 Structured Diagnostic",
+  "description": "Machine-actionable compiler and contract verification diagnostic emitted by VEX frontends, optimizers, and runtime contract checks.",
+  "type": "object",
+  "required": [
+    "code",
+    "severity",
+    "span",
+    "message",
+    "fix_hint",
+    "counterexample"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^VEX[1-7][0-9]{3}$",
+      "description": "Canonical VEX diagnostic code: VEX1xxx lex/parse, VEX2xxx module DAG, VEX3xxx types, VEX4xxx MVS exclusivity, VEX5xxx effects, VEX6xxx contracts, VEX7xxx pool/handle/SoA."
+    },
+    "severity": {
+      "$ref": "#/$defs/Severity"
+    },
+    "span": {
+      "$ref": "#/$defs/Span"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Concise single-line diagnostic description."
+    },
+    "fix_hint": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/FixHint" }
+      ],
+      "description": "Structured mechanical patch suggestion for AI agents and editors, or null if none applies."
+    },
+    "counterexample": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/Counterexample" }
+      ],
+      "description": "Concrete witness for contract (`pre`/`post`), effect, or handle-safety violations, or null when not applicable."
+    },
+    "related": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/RelatedLocation" },
+      "default": [],
+      "description": "Secondary source spans (e.g., conflicting `inout` borrow, cycle edge, callee effect declaration)."
+    },
+    "spec_ref": {
+      "type": "string",
+      "pattern": "^vex_spec_v1#[A-Za-z0-9._-]+$",
+      "description": "Optional anchor into platform/spec/vex_spec_v1.md."
+    }
+  },
+  "$defs": {
+    "Severity": {
+      "type": "string",
+      "enum": ["error", "warning", "note", "help"]
+    },
+    "Span": {
+      "type": "object",
+      "required": [
+        "file",
+        "start_line",
+        "start_col",
+        "end_line",
+        "end_col",
+        "byte_start",
+        "byte_end"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Repo-relative POSIX path to the source file."
+        },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "start_col": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 },
+        "end_col": { "type": "integer", "minimum": 1 },
+        "byte_start": { "type": "integer", "minimum": 0 },
+        "byte_end": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "TextEdit": {
+      "type": "object",
+      "required": ["file", "byte_start", "byte_end", "replacement"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "byte_start": { "type": "integer", "minimum": 0 },
+        "byte_end": { "type": "integer", "minimum": 0 },
+        "replacement": { "type": "string" }
+      }
+    },
+    "FixHint": {
+      "type": "object",
+      "required": ["summary", "confidence", "edits"],
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Actionable one-sentence fix explanation."
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["machine_applicable", "maybe_incorrect", "placeholders"]
+        },
+        "edits": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TextEdit" }
+        },
+        "canonical_example": {
+          "type": "string",
+          "description": "Optional canonical VEX snippet demonstrating the valid form."
+        }
+      }
+    },
+    "CounterexampleBinding": {
+      "type": "object",
+      "required": ["name", "type", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "value": { "type": "string" }
+      }
+    },
+    "Counterexample": {
+      "type": "object",
+      "required": ["kind", "violated_contract", "inputs", "observed"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "precondition",
+            "postcondition",
+            "effect_violation",
+            "mvs_aliasing",
+            "stale_handle",
+            "module_cycle"
+          ]
+        },
+        "violated_contract": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact failing predicate, effect ordering, or invariant expression."
+        },
+        "inputs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CounterexampleBinding" },
+          "description": "Concrete variable/parameter assignments triggering the violation."
+        },
+        "trace": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Ordered call/state steps leading to the failure."
+        },
+        "observed": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Observed failing result or conflicting effect/generation state."
+        }
+      }
+    },
+    "RelatedLocation": {
+      "type": "object",
+      "required": ["span", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "span": { "$ref": "#/$defs/Span" },
+        "label": { "type": "string", "minLength": 1 }
+      }
+    },
+    "DiagnosticBatch": {
+      "type": "object",
+      "required": ["schema_version", "diagnostics"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "vex-diagnostics/v1" },
+        "diagnostics": {
+          "type": "array",
+          "items": { "$ref": "#" }
+        }
+      }
+    }
+  }
+}

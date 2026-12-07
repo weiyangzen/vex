@@ -22,7 +22,7 @@ revision: v3
   - capability: oracle_harness
   - canon: [C-V8]
 
-- [ ] [PLT-002] Author canonical `Vex` language spec + Lean 4 formal soundness contracts (`EffectSoundness`, `HandleSafety`)
+- [x] [PLT-002] Author canonical `Vex` language spec + Lean 4 formal soundness contracts (`EffectSoundness`, `HandleSafety`)
   - layer: L0
   - depends_on: [top#M-001]
   - owned_paths: platform/spec/, formal/Specs/, formal/Proofs/, verify/gates/PLT-002.sh

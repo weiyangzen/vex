@@ -1,0 +1,13 @@
+name = "vex_formal"
+version = "1.0.0"
+defaultTargets = ["Specs", "VexFormal"]
+
+[[lean_lib]]
+name = "Specs"
+roots = ["Specs.EffectSoundness", "Specs.HandleSafety"]
+
+[[lean_lib]]
+name = "VexFormal"
+srcDir = "Proofs"
+roots = ["VexFormal"]
+globs = ["VexFormal", "VexFormal.*"]
