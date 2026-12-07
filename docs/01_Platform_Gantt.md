@@ -1,9 +1,9 @@
 # 01_Platform — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: dac66bf941a25c4b`).
+> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: d539ee4a6d07602a`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **7** | Accepted `[x]`: **6** | Submitted `[_]`: **0** | Open `[ ]`: **1**
+- Items: **7** | Accepted `[x]`: **7** | Submitted `[_]`: **0** | Open `[ ]`: **0**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -13,7 +13,7 @@
 | `L1` | `[x]` | `PLT-004` | Build Zero-GC memory substrate (`Arena`, generational `Pool<T>/Handle<T>`, columnar `Table<T>` SoA slabs, Perceus FBIP, native UTF-8) | `loc<4500` | `[PLT-002, PLT-003]` | `verify/gates/PLT-004.sh` |
 | `L2` | `[x]` | `PLT-005` | Build 32-thread parallel Rust frontend (acyclic module DAG, zero-sugar parser, MVS/type/effect/contract checker, JSON fix-hints) | `loc<5000` | `[PLT-002]` | `verify/gates/PLT-005.sh` |
 | `L2` | `[x]` | `PLT-006` | Build `VexHIR` semantic optimizer (Deforestation loop fusion, auto-SoA layout transform, Perceus reuse insertion, `pure` dependency graph) | `loc<5000` | `[PLT-004, PLT-005]` | `verify/gates/PLT-006.sh` |
-| `L3` | `[ ]` | `PLT-007` | Build decoupled typed textual MLIR emitter + 9950X3D2 parallel `mlir-opt`/LLVM driver (`-O0` Dev fast path & `-O3/ThinLTO/PGO` Release) | `loc<4500` | `[PLT-006]` | `verify/gates/PLT-007.sh` |
+| `L3` | `[x]` | `PLT-007` | Build decoupled typed textual MLIR emitter + 9950X3D2 parallel `mlir-opt`/LLVM driver (`-O0` Dev fast path & `-O3/ThinLTO/PGO` Release) | `loc<4500` | `[PLT-006]` | `verify/gates/PLT-007.sh` |
 
 ```mermaid
 flowchart LR
@@ -23,7 +23,7 @@ flowchart LR
     PLT_004["PLT-004 [x]"]
     PLT_005["PLT-005 [x]"]
     PLT_006["PLT-006 [x]"]
-    PLT_007["PLT-007 [ ]"]
+    PLT_007["PLT-007 [x]"]
     PLT_001 --> PLT_003
     PLT_002 --> PLT_004
     PLT_003 --> PLT_004

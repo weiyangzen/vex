@@ -1,0 +1,20 @@
+[package]
+name = "vex-io-runtime"
+version = "0.1.0"
+edition = "2021"
+description = "VEX Zero-Copy Completion Async Runtime (io_uring/kqueue/IOCP) and Deterministic Simulation Testing (DST) Oracle Harness"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_io_runtime"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+vex-pal = { path = "../../../platform/pal" }
+vex-runtime-mem = { path = "../../../platform/runtime_mem" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

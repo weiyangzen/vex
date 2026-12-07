@@ -1,0 +1,55 @@
+module bench::w4;
+
+struct Body {
+    active: bool,
+    mass: f64,
+    px: f64,
+    py: f64,
+    pz: f64,
+    vx: f64,
+    vy: f64,
+    vz: f64,
+}
+
+fn integrate_step(bodies: inout Table<Body>, dt: f64) -> void
+    effect(pure)
+    pre(dt > 0.0)
+{
+    let drag: f64 = 0.99609375;
+    let gy_dt: f64 = -9.8125 * dt;
+    bodies.where(b -> b.active).update(b -> {
+        b.vx = b.vx * drag;
+        b.vy = (b.vy + gy_dt) * drag;
+        b.vz = b.vz * drag;
+        b.px += b.vx * dt;
+        b.py += b.vy * dt;
+        b.pz += b.vz * dt;
+    });
+}
+
+fn step_bodies(bodies: inout Table<Body>, dt: f64) -> f64
+    effect(pure)
+    pre(dt > 0.0)
+{
+    let drag: f64 = 0.99609375;
+    let gy_dt: f64 = -9.8125 * dt;
+    let mut s: i64 = 0i64;
+    while s < 20i64 {
+        bodies.where(b -> b.active).update(b -> {
+            b.vx = b.vx * drag;
+            b.vy = (b.vy + gy_dt) * drag;
+            b.vz = b.vz * drag;
+            b.px += b.vx * dt;
+            b.py += b.vy * dt;
+            b.pz += b.vz * dt;
+        });
+        s += 1i64;
+    }
+    let ke_sum: f64 = bodies
+        .where(b -> b.active)
+        .sum(b -> 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy + b.vz * b.vz));
+    let pos_sum: f64 = bodies
+        .where(b -> b.active)
+        .sum(b -> b.px + b.py + b.pz);
+    return ke_sum + 0.001 * pos_sum;
+}

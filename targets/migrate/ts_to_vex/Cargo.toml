@@ -1,0 +1,22 @@
+[package]
+name = "vex-ts-migrate"
+version = "0.1.0"
+edition = "2021"
+description = "Offline b3ehive learn transform TypeScript/strict-JS to VEX v1 codemod with automatic Table<T> SoA and Pool<T>/Handle<T> analysis"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_ts_migrate"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vex-migrate"
+path = "src/main.rs"
+
+[dependencies]
+vex-frontend = { path = "../../../platform/frontend" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

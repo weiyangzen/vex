@@ -12,7 +12,7 @@ revision: v3
 
 ## Checklist
 
-- [ ] [MIG-001] Build offline `b3ehive learn transform` TS/JS -> `Vex` codemod with automatic `Pool<T>`/`Table<T>` refactoring suggestions
+- [x] [MIG-001] Build offline `b3ehive learn transform` TS/JS -> `Vex` codemod with automatic `Pool<T>`/`Table<T>` refactoring suggestions
   - layer: L3
   - depends_on: [plt#PLT-001, plt#PLT-005, plt#PLT-007]
   - owned_paths: targets/migrate/ts_to_vex/, verify/gates/MIG-001.sh

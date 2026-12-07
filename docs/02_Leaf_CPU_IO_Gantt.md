@@ -1,20 +1,20 @@
 # 02_Leaf_CPU_IO — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/02_Leaf_CPU_IO_Blueprint.md` (`blueprint_id: cio`, `sha256: 08371b1b4e4e659b`).
+> **READ-ONLY PROJECTION** generated from `docs/02_Leaf_CPU_IO_Blueprint.md` (`blueprint_id: cio`, `sha256: 693c95325ec038e7`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **4** | Accepted `[x]`: **0** | Submitted `[_]`: **0** | Open `[ ]`: **4**
+- Items: **4** | Accepted `[x]`: **1** | Submitted `[_]`: **0** | Open `[ ]`: **3**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
-| `L3` | `[ ]` | `CIO-001` | Implement zero-copy completion async runtime (`io_uring`/`kqueue`/`IOCP`) + Deterministic Simulation Testing (DST) oracle harness | `loc<4000` | `[plt#PLT-001, plt#PLT-003, plt#PLT-007]` | `verify/gates/CIO-001.sh` |
+| `L3` | `[x]` | `CIO-001` | Implement zero-copy completion async runtime (`io_uring`/`kqueue`/`IOCP`) + Deterministic Simulation Testing (DST) oracle harness | `loc<4000` | `[plt#PLT-001, plt#PLT-003, plt#PLT-007]` | `verify/gates/CIO-001.sh` |
 | `L4` | `[ ]` | `CIO-002` | Implement compile-time schema-specialized SIMD JSON/HTTP/binary codecs and UTF-8/BLAKE3 scan pipelines (beats V8 on `W3`, `W5`) | `loc<3500` | `[CIO-001, plt#PLT-004]` | `verify/gates/CIO-002.sh` |
 | `L4` | `[ ]` | `CIO-003` | Optimize cold-start binary layout, dead-strip packaging, and 1,000-sandbox RSS density (beats V8 on `W1`, `W2`, `W4`) | `loc<2500` | `[plt#PLT-004, plt#PLT-007]` | `verify/gates/CIO-003.sh` |
 | `L4` | `[ ]` | `CIO-004` | Build zero-copy C-ABI and Wasm Component Model native ecosystem interop layer | `loc<3000` | `[CIO-001, plt#PLT-007]` | `verify/gates/CIO-004.sh` |
 
 ```mermaid
 flowchart LR
-    CIO_001["CIO-001 [ ]"]
+    CIO_001["CIO-001 [x]"]
     CIO_002["CIO-002 [ ]"]
     CIO_003["CIO-003 [ ]"]
     CIO_004["CIO-004 [ ]"]

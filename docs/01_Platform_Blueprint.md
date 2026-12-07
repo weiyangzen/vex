@@ -72,7 +72,7 @@ revision: v3
   - capability: hir_semantic_optimizer
   - canon: [C-V8, C-KOKA, C-SOA, C-MLIR]
 
-- [ ] [PLT-007] Build decoupled typed textual MLIR emitter + 9950X3D2 parallel `mlir-opt`/LLVM driver (`-O0` Dev fast path & `-O3/ThinLTO/PGO` Release)
+- [x] [PLT-007] Build decoupled typed textual MLIR emitter + 9950X3D2 parallel `mlir-opt`/LLVM driver (`-O0` Dev fast path & `-O3/ThinLTO/PGO` Release)
   - layer: L3
   - depends_on: [PLT-006]
   - owned_paths: platform/mlir_backend/, verify/gates/PLT-007.sh

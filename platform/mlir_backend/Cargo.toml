@@ -1,0 +1,25 @@
+[package]
+name = "vex-mlir-backend"
+version = "0.1.0"
+edition = "2021"
+description = "VEX Decoupled Typed Textual MLIR 20 Emitter, Parallel LLVM-20/LLD-20 Driver, and vex CLI"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_mlir_backend"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vex"
+path = "src/main.rs"
+
+[dependencies]
+vex-frontend = { path = "../frontend" }
+vex-hir = { path = "../hir" }
+vex-runtime-mem = { path = "../runtime_mem" }
+vex-pal = { path = "../pal" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

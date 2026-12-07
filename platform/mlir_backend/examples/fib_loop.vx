@@ -1,0 +1,38 @@
+module examples::fib;
+
+fn fib_iter(n: i64) -> i64
+    effect(pure)
+    pre(n >= 0i64)
+    post(res -> res >= 0i64)
+{
+    let mut a: i64 = 0i64;
+    let mut b: i64 = 1i64;
+    let mut i: i64 = 0i64;
+    while i < n {
+        let next: i64 = a + b;
+        a = b;
+        b = next;
+        i += 1i64;
+    }
+    return a;
+}
+
+fn tri_sum(n: i64) -> i64
+    effect(pure)
+    pre(n >= 0i64)
+{
+    let mut acc: i64 = 0i64;
+    for i in 0i64..n {
+        acc += i;
+    }
+    return acc;
+}
+
+fn main() -> i32 effect(pure) {
+    let f30: i64 = fib_iter(30i64);
+    let s100: i64 = tri_sum(100i64);
+    if f30 == 832040i64 && s100 == 4950i64 {
+        return 0i32;
+    }
+    return 1i32;
+}

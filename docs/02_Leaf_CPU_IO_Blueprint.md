@@ -12,7 +12,7 @@ revision: v3
 
 ## Checklist
 
-- [ ] [CIO-001] Implement zero-copy completion async runtime (`io_uring`/`kqueue`/`IOCP`) + Deterministic Simulation Testing (DST) oracle harness
+- [x] [CIO-001] Implement zero-copy completion async runtime (`io_uring`/`kqueue`/`IOCP`) + Deterministic Simulation Testing (DST) oracle harness
   - layer: L3
   - depends_on: [plt#PLT-001, plt#PLT-003, plt#PLT-007]
   - owned_paths: targets/cpu_io/io_runtime/, verify/gates/CIO-001.sh
