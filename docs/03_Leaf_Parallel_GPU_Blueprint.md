@@ -22,7 +22,7 @@ revision: v3
   - capability: gpu_multicore_sched
   - canon: [C-MLIR, C-KOKA]
 
-- [ ] [GPU-002] Build MLIR `linalg`/`vector` auto-tiling and AVX-512/NEON/SVE SIMD micro-kernel lowering passes
+- [x] [GPU-002] Build MLIR `linalg`/`vector` auto-tiling and AVX-512/NEON/SVE SIMD micro-kernel lowering passes
   - layer: L3
   - depends_on: [plt#PLT-007]
   - owned_paths: targets/parallel_gpu/simd_tiling/, verify/gates/GPU-002.sh
