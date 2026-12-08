@@ -1,0 +1,467 @@
+{
+  "schema": "vex.cio006.dogfood_receipt.v1",
+  "item": "cio#CIO-006",
+  "timestamp_utc": "2026-12-08T14:51:32.958481+00:00",
+  "host": {
+    "hostname": "sansha-B850-EAGLE-WIFI7-ICE",
+    "platform": "linux",
+    "arch": "x64",
+    "node_version": "v22.14.0",
+    "bun_version": "1.3.14",
+    "compiler": "/usr/lib/llvm-20/bin/clang-20"
+  },
+  "retired_handwritten_kernels_c": true,
+  "parity_safety_passed": true,
+  "node_parity_checks": 9,
+  "bun_parity_checks": 9,
+  "edge_hostile_isolation": "3/3",
+  "w4_speedup_geomean": 7.8542,
+  "w4_speedup_ci95": [
+    7.8411,
+    7.8642
+  ],
+  "w5_node_speedup_geomean": 17.8744,
+  "w5_node_speedup_ci95": [
+    17.8622,
+    17.8865
+  ],
+  "w5_bun_speedup_geomean": 27.662,
+  "w5_bun_speedup_ci95": [
+    27.55,
+    27.8434
+  ],
+  "w3_speedup_geomean": 11.5475,
+  "w3_speedup_ci95": [
+    11.3689,
+    11.7448
+  ],
+  "density_100_pss_mib": 2.2832,
+  "density_100_pss_kib": 2338,
+  "density_metric": "linux_smaps_rollup_pss_mib",
+  "remote_build_manifest": {
+    "schema": "vex.dogfood.napi_manifest.v1",
+    "retired_handwritten_kernels_c": true,
+    "addon_path": "/tmp/tmp.enBexw0HtA/napi_out/vex_addon_vx.node",
+    "compiler": "/usr/lib/llvm-20/bin/clang-20",
+    "lean_tv_checked": false,
+    "lean_tv_passed": true,
+    "lean_tv_count": 0,
+    "lean_tv_results": [],
+    "modules": [
+      {
+        "name": "w4_bodies",
+        "vx_path": "/home/sansha/vex-work/targets/cpu_io/napi_plug/vx_src/w4_bodies.vx",
+        "vx_sha256": "9786a5b2043e9c07f08d1470f462c25ee1198d2ca950720a9788b00bfe3bfdac",
+        "c_path": "/tmp/tmp.enBexw0HtA/napi_out/gen/w4_bodies.c",
+        "c_sha256": "05ac02df94a8b5f5f94d9150c20bd5eaa4bd77f15fc7d9a201771e4c40db50da",
+        "exports": [
+          "step_bodies_vx"
+        ],
+        "witness_count": 3
+      },
+      {
+        "name": "w5_scan_hash",
+        "vx_path": "/home/sansha/vex-work/targets/cpu_io/napi_plug/vx_src/w5_scan_hash.vx",
+        "vx_sha256": "8c332b7972ee743fd54f202f3fc9f757c023d844ccf75a595de62354bbd77a83",
+        "c_path": "/tmp/tmp.enBexw0HtA/napi_out/gen/w5_scan_hash.c",
+        "c_sha256": "4e571f7fb88e882410776a861a538ad6a46d45adaf460dd74d95f19396845be5",
+        "exports": [
+          "scan_and_hash_vx"
+        ],
+        "witness_count": 2
+      },
+      {
+        "name": "w3_json_edge",
+        "vx_path": "/home/sansha/vex-work/targets/cpu_io/napi_plug/vx_src/w3_json_edge.vx",
+        "vx_sha256": "829417be40b6de61cf91a0e35471bfe0ca51a778d677c7a5b17aa1ac097c6bff",
+        "c_path": "/tmp/tmp.enBexw0HtA/napi_out/gen/w3_json_edge.c",
+        "c_sha256": "a5786b9346b71f4ba392795eef8850eff073faf12e64610b544cda53df21a062",
+        "exports": [
+          "edge_json_route",
+          "parse_json_secure_vx"
+        ],
+        "witness_count": 2
+      }
+    ]
+  },
+  "node_bench": {
+    "runtime": "node",
+    "runtime_version": "v22.14.0",
+    "hostname": "sansha-B850-EAGLE-WIFI7-ICE",
+    "platform": "linux",
+    "arch": "x64",
+    "parity_checks_passed": 9,
+    "parity_safety_passed": true,
+    "addon_info": {
+      "name": "vex_addon_vx",
+      "abiVersion": 8,
+      "hostNapiVersion": 10,
+      "compiledFromVx": true,
+      "retiredHandwrittenKernelsC": true,
+      "arch": "x86_64",
+      "platform": "linux",
+      "hardeningLinked": true,
+      "zeroHashSentinel": "27"
+    },
+    "workloads": {
+      "W4_vx": {
+        "workload": "W4_vx",
+        "design": "paired_ABBA_BAAB",
+        "n_pairs": 7,
+        "warmups_discarded": 2,
+        "parity_passed": true,
+        "checksum": "ke=16034623.662482060",
+        "js_median_ms": 10.565,
+        "vex_median_ms": 1.3444,
+        "speedup_median": 7.8559,
+        "speedup_geomean": 7.8542,
+        "speedup_ci95": [
+          7.8411,
+          7.8642
+        ],
+        "paired_diff_ms_ci95": [
+          9.2119,
+          9.2249
+        ],
+        "paired_diff_excludes_zero": true,
+        "pairs": [
+          {
+            "pair": 0,
+            "order": "ABBA",
+            "js_ms": 10.558,
+            "vex_ms": 1.3444,
+            "speedup": 7.8531
+          },
+          {
+            "pair": 1,
+            "order": "BAAB",
+            "js_ms": 10.545,
+            "vex_ms": 1.3423,
+            "speedup": 7.8559
+          },
+          {
+            "pair": 2,
+            "order": "ABBA",
+            "js_ms": 10.5703,
+            "vex_ms": 1.3444,
+            "speedup": 7.8625
+          },
+          {
+            "pair": 3,
+            "order": "BAAB",
+            "js_ms": 10.5587,
+            "vex_ms": 1.3429,
+            "speedup": 7.8629
+          },
+          {
+            "pair": 4,
+            "order": "ABBA",
+            "js_ms": 10.575,
+            "vex_ms": 1.3434,
+            "speedup": 7.8719
+          },
+          {
+            "pair": 5,
+            "order": "BAAB",
+            "js_ms": 10.5721,
+            "vex_ms": 1.3523,
+            "speedup": 7.8179
+          },
+          {
+            "pair": 6,
+            "order": "ABBA",
+            "js_ms": 10.565,
+            "vex_ms": 1.3449,
+            "speedup": 7.8557
+          }
+        ]
+      },
+      "W5_vx": {
+        "workload": "W5_vx",
+        "design": "paired_ABBA_BAAB",
+        "n_pairs": 7,
+        "warmups_discarded": 2,
+        "parity_passed": true,
+        "checksum": "a67b3c38b6d3a4ca:lines=137472:cp=15108444",
+        "js_median_ms": 185.9805,
+        "vex_median_ms": 10.406,
+        "speedup_median": 17.8758,
+        "speedup_geomean": 17.8744,
+        "speedup_ci95": [
+          17.8622,
+          17.8865
+        ],
+        "paired_diff_ms_ci95": [
+          175.4974,
+          175.6853
+        ],
+        "paired_diff_excludes_zero": true,
+        "pairs": [
+          {
+            "pair": 0,
+            "order": "ABBA",
+            "js_ms": 185.8173,
+            "vex_ms": 10.379,
+            "speedup": 17.9032
+          },
+          {
+            "pair": 1,
+            "order": "BAAB",
+            "js_ms": 186.028,
+            "vex_ms": 10.406,
+            "speedup": 17.877
+          },
+          {
+            "pair": 2,
+            "order": "ABBA",
+            "js_ms": 185.8328,
+            "vex_ms": 10.4002,
+            "speedup": 17.8682
+          },
+          {
+            "pair": 3,
+            "order": "BAAB",
+            "js_ms": 186.2838,
+            "vex_ms": 10.4388,
+            "speedup": 17.8453
+          },
+          {
+            "pair": 4,
+            "order": "ABBA",
+            "js_ms": 186.0412,
+            "vex_ms": 10.4074,
+            "speedup": 17.8758
+          },
+          {
+            "pair": 5,
+            "order": "BAAB",
+            "js_ms": 185.956,
+            "vex_ms": 10.4001,
+            "speedup": 17.8803
+          },
+          {
+            "pair": 6,
+            "order": "ABBA",
+            "js_ms": 185.9805,
+            "vex_ms": 10.407,
+            "speedup": 17.8708
+          }
+        ],
+        "bytes": 16777216,
+        "js_throughput_mib_s": 86.03,
+        "vex_throughput_mib_s": 1537.58
+      },
+      "W3_vx": {
+        "workload": "W3_vx",
+        "design": "paired_ABBA_BAAB",
+        "n_pairs": 7,
+        "warmups_discarded": 2,
+        "parity_passed": true,
+        "checksum": "valid=400:invalid=10:xor=1ad60794e9cb0136",
+        "js_median_ms": 112.224,
+        "vex_median_ms": 9.8286,
+        "speedup_median": 11.5169,
+        "speedup_geomean": 11.5475,
+        "speedup_ci95": [
+          11.3689,
+          11.7448
+        ],
+        "paired_diff_ms_ci95": [
+          102.1475,
+          105.0211
+        ],
+        "paired_diff_excludes_zero": true,
+        "pairs": [
+          {
+            "pair": 0,
+            "order": "ABBA",
+            "js_ms": 115.7032,
+            "vex_ms": 9.9628,
+            "speedup": 11.6136
+          },
+          {
+            "pair": 1,
+            "order": "BAAB",
+            "js_ms": 115.7918,
+            "vex_ms": 9.8437,
+            "speedup": 11.763
+          },
+          {
+            "pair": 2,
+            "order": "ABBA",
+            "js_ms": 115.8274,
+            "vex_ms": 9.619,
+            "speedup": 12.0415
+          },
+          {
+            "pair": 3,
+            "order": "BAAB",
+            "js_ms": 112.224,
+            "vex_ms": 9.7443,
+            "speedup": 11.5169
+          },
+          {
+            "pair": 4,
+            "order": "ABBA",
+            "js_ms": 111.2009,
+            "vex_ms": 9.8152,
+            "speedup": 11.3295
+          },
+          {
+            "pair": 5,
+            "order": "BAAB",
+            "js_ms": 111.4023,
+            "vex_ms": 9.9266,
+            "speedup": 11.2226
+          },
+          {
+            "pair": 6,
+            "order": "ABBA",
+            "js_ms": 111.7147,
+            "vex_ms": 9.8286,
+            "speedup": 11.3663
+          }
+        ],
+        "bytes": 7000905,
+        "js_throughput_mib_s": 59.49,
+        "vex_throughput_mib_s": 679.3
+      }
+    }
+  },
+  "bun_bench": {
+    "runtime": "bun",
+    "runtime_version": "1.3.14",
+    "hostname": "sansha-B850-EAGLE-WIFI7-ICE",
+    "platform": "linux",
+    "arch": "x64",
+    "parity_checks_passed": 9,
+    "parity_safety_passed": true,
+    "addon_info": {
+      "name": "vex_addon_vx",
+      "abiVersion": 8,
+      "hostNapiVersion": 9,
+      "compiledFromVx": true,
+      "retiredHandwrittenKernelsC": true,
+      "arch": "x86_64",
+      "platform": "linux",
+      "hardeningLinked": true,
+      "zeroHashSentinel": "27"
+    },
+    "workloads": {
+      "W5_vx": {
+        "workload": "W5_vx",
+        "design": "paired_ABBA_BAAB",
+        "n_pairs": 7,
+        "warmups_discarded": 2,
+        "parity_passed": true,
+        "checksum": "a67b3c38b6d3a4ca:lines=137472:cp=15108444",
+        "js_median_ms": 286.8987,
+        "vex_median_ms": 10.3908,
+        "speedup_median": 27.5879,
+        "speedup_geomean": 27.662,
+        "speedup_ci95": [
+          27.55,
+          27.8434
+        ],
+        "paired_diff_ms_ci95": [
+          276.2275,
+          278.5913
+        ],
+        "paired_diff_excludes_zero": true,
+        "pairs": [
+          {
+            "pair": 0,
+            "order": "ABBA",
+            "js_ms": 291.7452,
+            "vex_ms": 10.3554,
+            "speedup": 28.1733
+          },
+          {
+            "pair": 1,
+            "order": "BAAB",
+            "js_ms": 287.0831,
+            "vex_ms": 10.3891,
+            "speedup": 27.6331
+          },
+          {
+            "pair": 2,
+            "order": "ABBA",
+            "js_ms": 286.4828,
+            "vex_ms": 10.3843,
+            "speedup": 27.5879
+          },
+          {
+            "pair": 3,
+            "order": "BAAB",
+            "js_ms": 286.5671,
+            "vex_ms": 10.4225,
+            "speedup": 27.4952
+          },
+          {
+            "pair": 4,
+            "order": "ABBA",
+            "js_ms": 286.8987,
+            "vex_ms": 10.4154,
+            "speedup": 27.5456
+          },
+          {
+            "pair": 5,
+            "order": "BAAB",
+            "js_ms": 286.4934,
+            "vex_ms": 10.3908,
+            "speedup": 27.5719
+          },
+          {
+            "pair": 6,
+            "order": "ABBA",
+            "js_ms": 287.2499,
+            "vex_ms": 10.3951,
+            "speedup": 27.6331
+          }
+        ],
+        "bytes": 16777216,
+        "js_throughput_mib_s": 55.77,
+        "vex_throughput_mib_s": 1539.83
+      }
+    }
+  },
+  "edge_serve_self_test": {
+    "self_test_passed": true,
+    "attacks_isolated": "3/3",
+    "health_status": 200,
+    "valid_status": 200,
+    "valid_digest_matched": true,
+    "deep_json_status": 422,
+    "dup_key_status": 422,
+    "lone_surrogate_status": 422,
+    "oversize_status": 413,
+    "spin_dos_status": 408,
+    "spin_dos_elapsed_ms": 52.12,
+    "post_attack_recovery_status": 200
+  },
+  "density_100": {
+    "tenants": 100,
+    "invocations_ok": 100,
+    "pss_kib": 2338,
+    "pss_mib": 2.2832,
+    "per_tenant_kib": 23.38,
+    "metric": "linux_smaps_rollup_pss_mib",
+    "all_ok": true
+  },
+  "lean_tv_passed": true,
+  "lean_tv_count": 7,
+  "lean_tv_results": [
+    "TV_PASS: vex::w4_bodies::step_bodies_vx [deforestation]",
+    "TV_PASS: vex::w4_bodies::step_bodies_vx [auto_soa]",
+    "TV_PASS: vex::w4_bodies::step_bodies_vx [perceus_30bit]",
+    "TV_PASS: vex::w5_scan_hash::scan_and_hash_vx [auto_soa]",
+    "TV_PASS: vex::w5_scan_hash::scan_and_hash_vx [perceus_30bit]",
+    "TV_PASS: vex::w3_json_edge::edge_json_route [auto_soa]",
+    "TV_PASS: vex::w3_json_edge::edge_json_route [perceus_30bit]"
+  ],
+  "vx_source_sha256": {
+    "w4_bodies": "9786a5b2043e9c07f08d1470f462c25ee1198d2ca950720a9788b00bfe3bfdac",
+    "w5_scan_hash": "8c332b7972ee743fd54f202f3fc9f757c023d844ccf75a595de62354bbd77a83",
+    "w3_json_edge": "829417be40b6de61cf91a0e35471bfe0ca51a778d677c7a5b17aa1ac097c6bff"
+  }
+}
