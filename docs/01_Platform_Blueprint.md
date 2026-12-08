@@ -102,7 +102,7 @@ revision: v3
   - capability: sandbox_runtime_hardening
   - canon: [C-V8, C-SOA, C-TB]
 
-- [ ] [PLT-010] Build Lean 4-guided lock-step state-machine fuzzer enforcing 100% reachable transition-cell coverage + 3-way semantic diff + ASan/UBSan/TSan/Miri hardening suite
+- [x] [PLT-010] Build Lean 4-guided lock-step state-machine fuzzer enforcing 100% reachable transition-cell coverage + 3-way semantic diff + ASan/UBSan/TSan/Miri hardening suite
   - layer: L5
   - depends_on: [PLT-007, PLT-008, PLT-009, cio#CIO-001]
   - harvest: true

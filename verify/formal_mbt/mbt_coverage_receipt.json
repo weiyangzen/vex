@@ -1,0 +1,27 @@
+{
+"schema_version": 1,
+"blueprint_item": "plt#PLT-010",
+"seed": 42,
+"total_transitions": 12763,
+"reachable_cells_total": 89,
+"reachable_cells_hit": 89,
+"reachable_coverage_pct": 100.0,
+"unreachable_cells_total": 27,
+"unreachable_cells_triggered": 0,
+"mismatches": 0,
+"three_way_diff_vectors_passed": 45,
+"three_way_diff_mlir20_elf_verified": true,
+"delta_shrinker_verified": true,
+"delta_shrinker_sample": {"original_ops": 65, "shrunk_ops": 4},
+"asan_ubsan_sansha249": "PASS",
+"tsan_sansha249": "PASS",
+"miri": "not_installed_in_toolchain",
+"per_machine": {
+    "PoolU32": {"transitions": 2515, "reachable_hit": 16, "reachable_total": 16, "unreachable_triggered": 0, "unreachable_total": 4},
+    "PerceusI32": {"transitions": 2529, "reachable_hit": 20, "reachable_total": 20, "unreachable_triggered": 0, "unreachable_total": 4},
+    "IoReactor": {"transitions": 2528, "reachable_hit": 16, "reachable_total": 16, "unreachable_triggered": 0, "unreachable_total": 5},
+    "SandboxLease": {"transitions": 2540, "reachable_hit": 21, "reachable_total": 21, "unreachable_triggered": 0, "unreachable_total": 7},
+    "VexCoreSem": {"transitions": 2651, "reachable_hit": 16, "reachable_total": 16, "unreachable_triggered": 0, "unreachable_total": 7}
+  },
+"reachable_cell_hits": {"C01": 210, "C02": 47, "C03": 82, "C04": 286, "C05": 308, "C06": 186, "C07": 53, "C08": 50, "C09": 323, "C10": 284, "C11": 103, "C12": 17, "C13": 28, "C14": 61, "C15": 79, "C16": 534, "I01": 30, "I02": 53, "I03": 151, "I04": 216, "I05": 446, "I06": 25, "I07": 21, "I08": 194, "I09": 531, "I10": 26, "I11": 139, "I12": 95, "I13": 44, "I14": 83, "I15": 203, "I16": 271, "P01": 374, "P02": 263, "P03": 242, "P04": 151, "P05": 106, "P06": 135, "P07": 48, "P08": 2, "P09": 128, "P10": 173, "P11": 1, "P12": 363, "P13": 167, "P14": 1, "P15": 165, "P16": 196, "R01": 15, "R02": 17, "R03": 12, "R04": 19, "R05": 19, "R06": 6, "R07": 8, "R08": 9, "R09": 9, "R10": 12, "R11": 13, "R12": 111, "R13": 6, "R14": 74, "R15": 35, "R16": 75, "R17": 81, "R18": 474, "R19": 1506, "R20": 28, "S01": 16, "S02": 138, "S03": 19, "S04": 161, "S05": 163, "S06": 80, "S07": 106, "S08": 209, "S09": 48, "S10": 64, "S11": 576, "S12": 89, "S13": 35, "S14": 60, "S15": 55, "S16": 434, "S17": 1, "S18": 1, "S19": 157, "S20": 124, "S21": 4}
+}
