@@ -65,7 +65,7 @@ DECIDE web_browser_readiness=webidl_wit_bindgen_plus_reactive_soa because future
   - budget: loc<4500
   - canon: [C-V8]
 
-- [ ] [M-005] Wave 3 Closure: accept 100% Lean 4 state-machine transition coverage (`PLT-010`), hardened platform (`PLT-009`), live Node N-API (`CIO-005`) & Web Wasm/WGSL (`MIG-004`) hot-plug bridges, and 27/27 `StackCert.lean`
+- [x] [M-005] Wave 3 Closure: accept 100% Lean 4 state-machine transition coverage (`PLT-010`), hardened platform (`PLT-009`), live Node N-API (`CIO-005`) & Web Wasm/WGSL (`MIG-004`) hot-plug bridges, and 27/27 `StackCert.lean`
   - layer: L5
   - depends_on: [M-004, plt#PLT-010, cio#CIO-005, mig#MIG-004]
   - owned_paths: verify/waves/wave3_receipt.json, formal/StackCert.lean, verify/gates/M-005.sh

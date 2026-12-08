@@ -1,0 +1,114 @@
+{
+  "schema_version": "vex-wave-receipt/v1",
+  "wave": "Wave3_M-005_HardenedFormalAndHotPlug",
+  "generated_at_utc": "2026-12-08T04:55:05Z",
+  "stack_closure": {
+    "accepted": 27,
+    "submitted": 0,
+    "open": 0,
+    "edges": 58
+  },
+  "formal_certification": {
+    "b3elean_stack_cert": "formal/StackCert.lean",
+    "b3elean_stack_cert_sha256": "8555f292600b8394c345ab9bd067400efdff4f6efd7b0d9552ed23158e3d6754",
+    "vex_formal_oracles": [
+      "lean:VexFormal.core_soundness",
+      "lean:VexModel.model_soundness"
+    ],
+    "axioms_allowlist": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "oracle_contract_sha256": "88a7e854e087623a219ffddb4e1ca0496955de3d297a83291deb7b2925d2a0b5",
+  "wave2_preserved_8arm_geomean_vs_v8": 43.345,
+  "v8_1to1_deep_learn": {
+    "notes_count": 20,
+    "core_files_audited": 16,
+    "gap_clusters_mapped": 13,
+    "matrix_path": "docs/learn/v8_gap_matrix.md"
+  },
+  "lean4_guided_mbt": {
+    "total_transitions": 12763,
+    "reachable_cells": "89/89",
+    "reachable_coverage_pct": 100.0,
+    "unreachable_cells_triggered": 0,
+    "unreachable_cells_proved": 27,
+    "mismatches": 0,
+    "three_way_diff_vectors_passed": 45,
+    "mlir20_elf_verified": true,
+    "delta_shrinker_sample": {
+      "original_ops": 65,
+      "shrunk_ops": 4
+    },
+    "asan_ubsan_sansha249": "PASS",
+    "tsan_sansha249": "PASS",
+    "miri": "not_installed_in_toolchain"
+  },
+  "vex_napi_hotplug_sansha249": {
+    "node_version": "v22.14.0",
+    "simd_isa": "avx512f+bw+vl",
+    "W4_napi_geomean": 8.0007,
+    "W4_napi_ci95": [
+      7.9933,
+      8.0075
+    ],
+    "W5_napi_geomean": 24.1351,
+    "W5_napi_ci95": [
+      23.4021,
+      24.8956
+    ],
+    "W3_json_napi_geomean": 2.5863,
+    "W3_vs_v8_json_parse": 3.0583,
+    "bun_version": "1.3.14",
+    "bun_W4_geomean": 7.9111,
+    "bun_W5_geomean": 35.5552
+  },
+  "vex_web_browser_sansha249": {
+    "node_version": "v22.14.0",
+    "wasm_bytes": 1480,
+    "name_section_bytes": 211,
+    "reactive_10k_vs_js_obj_geomean": 11.145,
+    "reactive_10k_vs_js_soa_geomean": 2.0046,
+    "step_bodies_vs_js_aos_geomean": 1.7288,
+    "step_bodies_vs_js_soa_geomean": 1.7444,
+    "parity_verified": true
+  },
+  "vexlang_reflections": [
+    "vexlang/README.md",
+    "vexlang/00_after_M-004_v8_1to1_learn.md",
+    "vexlang/01_after_PLT-008_lean4_models.md",
+    "vexlang/02_after_PLT-009_runtime_hardening.md",
+    "vexlang/03_after_PLT-010_formal_mbt.md",
+    "vexlang/04_after_CIO-005_napi_hotplug.md",
+    "vexlang/05_after_MIG-004_web_browser.md",
+    "vexlang/06_after_M-005_wave3_synthesis.md"
+  ],
+  "source_receipts": {
+    "wave2": {
+      "path": "verify/waves/wave2_receipt.json",
+      "sha256": "96d31026b4ca3d95ee32686bfc02ffa9b86a28c59c3e5aef00a9e90b73f2aa21"
+    },
+    "obligations": {
+      "path": "formal/coverage_obligations.json",
+      "sha256": "e61e009feba594778ca1b0c575a0cd6a19e36316c60b8ef61bcc18899bbb9eb5"
+    },
+    "mbt": {
+      "path": "verify/formal_mbt/mbt_coverage_receipt.json",
+      "sha256": "839e1cd11ca38251d670464e9a83e58fb05f07ec13fc0c6e74511f4b565709d1"
+    },
+    "napi": {
+      "path": "targets/cpu_io/napi_plug/napi_receipt_sansha249.json",
+      "sha256": "3f3adf3ace35e102e0415deaa517494760bd63045e8a037e20f11e83075facda"
+    },
+    "web": {
+      "path": "targets/migrate/web_plug/web_plug_receipt_sansha249.json",
+      "sha256": "fa1bee7515216ea34413010b2d009228346422a4caec64c7bc55b9f92ba23c26"
+    },
+    "gap_matrix": {
+      "path": "docs/learn/v8_gap_matrix.md",
+      "sha256": "4f7de4c91c346069eb1c5821bb6c976c10e7be599fb8c131b594a4fcda732729"
+    }
+  }
+}

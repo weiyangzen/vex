@@ -12,4 +12,4 @@
 | 03 | `plt#PLT-010`（100% 覆盖率锁步 MBT） | [03_after_PLT-010_formal_mbt.md](03_after_PLT-010_formal_mbt.md) | ✅ 已完成 | 一等 `spec machine`、30 位 Perceus Sticky 保护带、正交缓冲能力位、无隐式时钟/随机源、MLIR 商式边界检查 |
 | 04 | `cio#CIO-005`（`vex-napi` Node/Bun 热插拔） | [04_after_CIO-005_napi_hotplug.md](04_after_CIO-005_napi_hotplug.md) | ✅ 已完成 | `@export(napi)` 指针重定址防线、O(k²) `noalias` 满宽 AVX-512、`no_fma+no_errno`、`batch` 融合 |
 | 05 | `mig#MIG-004`（`vex-web` & WebIDL/WIT） | [05_after_MIG-004_web_browser.md](05_after_MIG-004_web_browser.md) | ✅ 已完成 | 一等 `extern webidl/wit` + `extern host fn`、静态 CSR `signal/derived`、`pure` 消 `memory.grow` 校验、统一 `@shader` |
-| 06 | `top#M-005`（Wave 3 封板总览） | `06_after_M-005_wave3_synthesis.md` | ⏳ 待该项验收 | Vex v2.0 语言演进路线图与 ROI 优先级总排序 |
+| 06 | `top#M-005`（Wave 3 封板总览） | [06_after_M-005_wave3_synthesis.md](06_after_M-005_wave3_synthesis.md) | ✅ 已完成 | Vex v1.1 → v2.0 Top-10 深度优化总表与三阶段落地路线图 |
