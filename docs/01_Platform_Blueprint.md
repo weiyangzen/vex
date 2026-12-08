@@ -123,7 +123,7 @@ revision: v3
   - capability: vex_v11_language_core
   - canon: [C-MVS, C-KOKA, C-SOA, C-ZIG]
 
-- [ ] [PLT-012] Build zero-dependency `VexHIR -> C11` fallback backend (`< 2.5k LOC`), unified `vex run`/`vex build --backend auto|c11|mlir` CLI (sub-0.3s Mac/Linux zero-LLVM execution), and lightweight syntax/diagnostics LSP (`lsp_lite`)
+- [x] [PLT-012] Build zero-dependency `VexHIR -> C11` fallback backend (`< 2.5k LOC`), unified `vex run`/`vex build --backend auto|c11|mlir` CLI (sub-0.3s Mac/Linux zero-LLVM execution), and lightweight syntax/diagnostics LSP (`lsp_lite`)
   - layer: L6
   - depends_on: [PLT-007, PLT-009, PLT-011]
   - owned_paths: platform/c11_backend/, platform/lsp_lite/, verify/gates/PLT-012.sh

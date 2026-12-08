@@ -1,0 +1,23 @@
+[package]
+name = "vex-lsp-lite"
+version = "0.1.2"
+edition = "2021"
+description = "Zero-dependency JSON-RPC 2.0 LSP server and TextMate grammar for VEX v1.0-v1.2"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_lsp_lite"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vex-lsp-lite"
+path = "src/main.rs"
+
+[dependencies]
+vex-v12 = { path = "../vex_v12" }
+vex-frontend = { path = "../frontend" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

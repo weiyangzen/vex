@@ -1,0 +1,24 @@
+[package]
+name = "vex-c11"
+version = "0.1.2"
+edition = "2021"
+description = "Zero-dependency VexHIR v1.2 to ISO C11 fallback backend and unified vex CLI"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_c11"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vex"
+path = "src/main.rs"
+
+[dependencies]
+vex-v12 = { path = "../vex_v12" }
+vex-frontend = { path = "../frontend" }
+vex-hardening = { path = "../hardening" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
