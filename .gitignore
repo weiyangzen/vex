@@ -6,6 +6,7 @@ dist/
 *.a
 *.so
 *.dylib
+*.node
 *.exe
 *.metallib
 *.spv
