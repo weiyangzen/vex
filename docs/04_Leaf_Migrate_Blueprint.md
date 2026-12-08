@@ -52,7 +52,7 @@ revision: v3
   - capability: mig_web_hotplug
   - canon: [C-V8, C-MLIR, C-ZIG]
 
-- [ ] [MIG-005] Dogfood Phase 2: upgrade pure-Rust Wasm32 emitter to a zero-LLVM `VexHIR -> Wasm32` compiler (retiring hand-assembled bytecode prototype) + ship interactive 10,000-node `.vx` Web Canvas/Grid Demo (`signal`/`derived` + `extern webidl/wit`, V8 Wasm == C11 native parity)
+- [x] [MIG-005] Dogfood Phase 2: upgrade pure-Rust Wasm32 emitter to a zero-LLVM `VexHIR -> Wasm32` compiler (retiring hand-assembled bytecode prototype) + ship interactive 10,000-node `.vx` Web Canvas/Grid Demo (`signal`/`derived` + `extern webidl/wit`, V8 Wasm == C11 native parity)
   - layer: L7
   - depends_on: [MIG-004, plt#PLT-011, plt#PLT-012, plt#PLT-013]
   - owned_paths: targets/migrate/wasm_backend/, targets/migrate/web_demo/, verify/gates/MIG-005.sh

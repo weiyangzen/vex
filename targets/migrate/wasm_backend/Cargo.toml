@@ -1,0 +1,24 @@
+[package]
+name = "vex-wasm32"
+version = "0.1.2"
+edition = "2021"
+description = "Zero-LLVM pure-Rust VexHIR v1.2 to Wasm32 compiler, ESM/TS/WGSL emitter, and Lean 4 TV verifier"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_wasm32"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vex-wasm"
+path = "src/main.rs"
+
+[dependencies]
+vex-v12 = { path = "../../../platform/vex_v12" }
+vex-c11 = { path = "../../../platform/c11_backend" }
+vex-frontend = { path = "../../../platform/frontend" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
