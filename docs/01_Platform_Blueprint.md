@@ -82,7 +82,7 @@ revision: v3
   - capability: decoupled_mlir_backend
   - canon: [C-MLIR, C-ZIG]
 
-- [ ] [PLT-008] Build Lean 4 finite-width executable state machines (`PoolU32`, `PerceusI32`, `IoReactor`, `SandboxLease`, `VexCoreSem`) & export `coverage_obligations.json`
+- [x] [PLT-008] Build Lean 4 finite-width executable state machines (`PoolU32`, `PerceusI32`, `IoReactor`, `SandboxLease`, `VexCoreSem`) & export `coverage_obligations.json`
   - layer: L4
   - depends_on: [top#M-004, PLT-002]
   - owned_paths: formal/Specs/Models/, formal/Proofs/VexModel/, formal/coverage_obligations.json, verify/gates/PLT-008.sh
@@ -92,7 +92,7 @@ revision: v3
   - capability: lean4_executable_models
   - canon: [C-V8, C-MVS, C-KOKA, C-SOA, C-TB]
 
-- [ ] [PLT-009] Close V8 1:1 non-API runtime gaps: per-sandbox OOM quota, cooperative StackGuard loop watchdog, zero-copy `ExternalBufferLease`, IEEE/int edge semantics & hardened JSON/UTF-8 security validator
+- [x] [PLT-009] Close V8 1:1 non-API runtime gaps: per-sandbox OOM quota, cooperative StackGuard loop watchdog, zero-copy `ExternalBufferLease`, IEEE/int edge semantics & hardened JSON/UTF-8 security validator
   - layer: L4
   - depends_on: [top#M-004, PLT-004, PLT-008]
   - owned_paths: platform/hardening/, verify/gates/PLT-009.sh

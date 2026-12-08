@@ -1,13 +1,39 @@
 name = "vex_formal"
 version = "1.0.0"
-defaultTargets = ["Specs", "VexFormal"]
+defaultTargets = ["Specs", "VexFormal", "VexModel"]
 
 [[lean_lib]]
 name = "Specs"
-roots = ["Specs.EffectSoundness", "Specs.HandleSafety"]
+roots = [
+  "Specs.EffectSoundness",
+  "Specs.HandleSafety",
+  "Specs.Models.PoolU32Model",
+  "Specs.Models.PerceusI32Model",
+  "Specs.Models.IoReactorModel",
+  "Specs.Models.SandboxLeaseModel",
+  "Specs.Models.VexCoreSemModel",
+]
 
 [[lean_lib]]
 name = "VexFormal"
 srcDir = "Proofs"
 roots = ["VexFormal"]
 globs = ["VexFormal", "VexFormal.*"]
+
+[[lean_lib]]
+name = "VexModel"
+srcDir = "Proofs"
+roots = ["VexModel"]
+globs = [
+  "VexModel",
+  "VexModel.PoolU32Proof",
+  "VexModel.PerceusI32Proof",
+  "VexModel.IoReactorProof",
+  "VexModel.SandboxLeaseProof",
+  "VexModel.VexCoreSemProof",
+]
+
+[[lean_exe]]
+name = "vex_model_oracle"
+srcDir = "Proofs"
+root = "VexModel.OracleCli"

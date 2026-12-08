@@ -1,0 +1,15 @@
+# `vexlang/` — Vex 语言深度优化反思报告总览
+
+> **定位**：随着 **VexCore** 引擎蓝图（Wave 3: `M-004` → `PLT-008` → `PLT-009` → `PLT-010` → `CIO-005` → `MIG-004` → `M-005`）每完成一项，从底层引擎、形式化验证、安全沙箱、热插拔桥接与 Web/浏览器场景反向审视 **Vex 语言自身（`platform/spec/vex_spec_v1.md`）** 的语法、类型系统、效应格、内存模型与 AI 友好度，沉淀可直接驱动 Vex v1.x/v2.0 演进的高 ROI 语言优化提案。
+
+## 阶段报告目录
+
+| 序号 | 对应 VexCore 蓝图项 | 报告文件 | 状态 | 核心语言反思主题 |
+| :---: | :--- | :--- | :---: | :--- |
+| 00 | `top#M-004`（V8 1:1 源码学习） | [00_after_M-004_v8_1to1_learn.md](00_after_M-004_v8_1to1_learn.md) | ✅ 已完成 | 12 宽度原语 (`u8/i16/f16`)、`Result<T,E>`、`AtomicSlice<T>`、`effect(noalloc/bounded)` |
+| 01 | `plt#PLT-008`（Lean 4 可执行状态机） | [01_after_PLT-008_lean4_models.md](01_after_PLT-008_lean4_models.md) | ✅ 已完成 | 无溢出减法右移边界、单调状态枚举、`unique` 消分支、严格 IEEE 自动 SoA |
+| 02 | `plt#PLT-009`（运行时安全加固） | [02_after_PLT-009_runtime_hardening.md](02_after_PLT-009_runtime_hardening.md) | ✅ 已完成 | 词法 `lease(...)`、`SharedSlice<T>`、不可捕获 `!Terminate`、`@max_depth` |
+| 03 | `plt#PLT-010`（100% 覆盖率锁步 MBT） | `03_after_PLT-010_formal_mbt.md` | ⏳ 待该项验收 | 一等 `spec` 状态机块、确定性仿真 `effect(sim)`、零 UB 编译降级 |
+| 04 | `cio#CIO-005`（`vex-napi` Node/Bun 热插拔） | `04_after_CIO-005_napi_hotplug.md` | ⏳ 待该项验收 | `@export(napi)` 零样板导出、跨边界批量调用融合、零拷贝 SoA 共享 |
+| 05 | `mig#MIG-004`（`vex-web` & WebIDL/WIT） | `05_after_MIG-004_web_browser.md` | ⏳ 待该项验收 | 原生 `extern webidl/wit`、静态拓扑响应式 `signal/derived`、统一 `@shader` |
+| 06 | `top#M-005`（Wave 3 封板总览） | `06_after_M-005_wave3_synthesis.md` | ⏳ 待该项验收 | Vex v2.0 语言演进路线图与 ROI 优先级总排序 |
