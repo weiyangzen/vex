@@ -1,0 +1,20 @@
+module gpu::body_step_gpu;
+
+struct Body {
+    x: f32,
+    y: f32,
+    vx: f32,
+    vy: f32,
+    mass: f32,
+}
+
+@shader(workgroup = 256)
+fn body_step_gpu(bodies: inout Table<Body>, dt: f32) -> void
+    effect(pure)
+    pre(dt > 0.0f32)
+{
+    bodies.where(b -> b.mass > 0.0f32).update(b -> {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+    });
+}

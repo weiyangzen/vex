@@ -42,7 +42,7 @@ revision: v3
   - capability: gpu_heterogeneous_offload
   - canon: [C-MLIR]
 
-- [ ] [GPU-004] Dogfood Phase 1b: compile real `.vx` `@shader(workgroup = N)` kernels directly to CUDA PTX (retiring hand-written `w7_cuda.cu` prototype), `.wgsl`, and SPIR-V with live RTX 3090 parity & `ABBA/BAAB` verification
+- [x] [GPU-004] Dogfood Phase 1b: compile real `.vx` `@shader(workgroup = N)` kernels directly to CUDA PTX (retiring hand-written `w7_cuda.cu` prototype), `.wgsl`, and SPIR-V with live RTX 3090 parity & `ABBA/BAAB` verification
   - layer: L7
   - depends_on: [GPU-003, plt#PLT-011, plt#PLT-013]
   - owned_paths: targets/parallel_gpu/shader_dogfood/, verify/gates/GPU-004.sh

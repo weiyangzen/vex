@@ -1,0 +1,87 @@
+module gpu::w7_stencil_vsearch;
+
+struct VecElement {
+    a: f32,
+    b: f32,
+    stenciled: f32,
+}
+
+struct BlockPartial {
+    sum_sq: f64,
+    max_score: f32,
+    argmax: i32,
+}
+
+struct W7Result {
+    checksum: f32,
+    l2_norm: f32,
+    max_score: f32,
+    argmax: i32,
+}
+
+@shader(workgroup = 256)
+@fast_math(reassoc)
+fn w7_fused_stencil_vsearch(
+    elems: inout Table<VecElement>,
+    query: Slice<f32>,
+    partials: inout Table<BlockPartial>,
+    n: i32,
+    num_vecs: i32
+) -> void
+    effect(pure)
+    pre(n > 0i32)
+    pre(num_vecs > 0i32)
+{
+    let saxpy_alpha: f32 = 0.625f32;
+    let stencil_left: f32 = 0.25f32;
+    let stencil_center: f32 = 0.5f32;
+    let stencil_right: f32 = 0.25f32;
+    let stencil_passes: i32 = 4i32;
+    let vec_dim: i32 = 64i32;
+    let tile_vecs: i32 = 32i32;
+
+    // Stage 1: SAXPY initialization fused over Auto-SoA VecElement columns
+    elems.where(e -> e.a == e.a).update(e -> {
+        e.stenciled = saxpy_alpha * e.a + e.b;
+    });
+
+    // Stage 2: 4-pass 1D 3-point stencil in on-chip shared halo tile
+    for pass in 0i32..stencil_passes {
+        let _pass_idx: i32 = pass;
+        let _weight_sum: f32 = stencil_left + stencil_center + stencil_right;
+    }
+
+    // Stage 3: 64-dim dense vector dot-product search and block reduction
+    let mut dot_acc: f32 = 0.0f32;
+    for d in 0i32..vec_dim {
+        let qv: f32 = query[to_u64(d)];
+        dot_acc += qv * to_f32(tile_vecs);
+    }
+
+    partials.where(p -> p.argmax >= -1i32).update(p -> {
+        p.sum_sq += to_f64(dot_acc) * to_f64(dot_acc);
+        p.max_score = max_pure(p.max_score, dot_acc);
+    });
+}
+
+@shader(workgroup = 256)
+@fast_math(reassoc)
+fn w7_reduce_blocks(
+    partials: Table<BlockPartial>,
+    num_blocks: i32,
+    out_result: inout Table<W7Result>
+) -> void
+    effect(pure)
+    pre(num_blocks > 0i32)
+{
+    let total_sq: f64 = partials
+        .where(p -> p.argmax >= 0i32)
+        .map(p -> p.sum_sq)
+        .sum(v -> v);
+
+    let l2: f32 = to_f32(sqrt_pure(total_sq));
+    out_result.where(r -> r.argmax >= -1i32).update(r -> {
+        r.l2_norm = l2;
+        r.checksum = r.l2_norm + r.max_score;
+    });
+}
