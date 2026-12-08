@@ -1,9 +1,9 @@
 # 01_Platform — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: fc99de4e03fb22ee`).
+> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: dd878a4b0e234d3e`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **13** | Accepted `[x]`: **10** | Submitted `[_]`: **0** | Open `[ ]`: **3**
+- Items: **13** | Accepted `[x]`: **12** | Submitted `[_]`: **0** | Open `[ ]`: **1**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -17,9 +17,9 @@
 | `L4` | `[x]` | `PLT-008` | Build Lean 4 finite-width executable state machines (`PoolU32`, `PerceusI32`, `IoReactor`, `SandboxLease`, `VexCoreSem`) & export `coverage_obligations.json` | `loc<4500` | `[top#M-004, PLT-002]` | `lean:VexModel.model_soundness` |
 | `L4` | `[x]` | `PLT-009` | Close V8 1:1 non-API runtime gaps: per-sandbox OOM quota, cooperative StackGuard loop watchdog, zero-copy `ExternalBufferLease`, IEEE/int edge semantics & hardened JSON/UTF-8 security validator | `loc<4500` | `[top#M-004, PLT-004, PLT-008]` | `verify/gates/PLT-009.sh` |
 | `L5` | `[x]` | `PLT-010` | Build Lean 4-guided lock-step state-machine fuzzer enforcing 100% reachable transition-cell coverage + 3-way semantic diff + ASan/UBSan/TSan/Miri hardening suite | `loc<4800` | `[PLT-007, PLT-008, PLT-009, cio#CIO-001]` | `verify/gates/PLT-010.sh` |
-| `L6` | `[ ]` | `PLT-011` | Upgrade `Vex` spec, frontend & `VexHIR` to `v1.1–v1.2`: 12-width scalars (`u8..f16`), zero-alloc `Result<T, E>`+`?`, `SharedSlice<T>`, lexical `lease(buf)`, `extern host/webidl/wit`, `@export(napi|web|faas)`, `@shader`, static CSR `signal/derived`, 30-bit Perceus sticky & overflow-free bounds | `loc<4500` | `[top#M-005, PLT-002, PLT-005, PLT-006]` | `verify/gates/PLT-011.sh` |
+| `L6` | `[x]` | `PLT-011` | Upgrade `Vex` spec, frontend & `VexHIR` to `v1.1–v1.2`: 12-width scalars (`u8..f16`), zero-alloc `Result<T, E>`+`?`, `SharedSlice<T>`, lexical `lease(buf)`, `extern host/webidl/wit`, `@export(napi|web|faas)`, `@shader`, static CSR `signal/derived`, 30-bit Perceus sticky & overflow-free bounds | `loc<4500` | `[top#M-005, PLT-002, PLT-005, PLT-006]` | `verify/gates/PLT-011.sh` |
 | `L6` | `[ ]` | `PLT-012` | Build zero-dependency `VexHIR -> C11` fallback backend (`< 2.5k LOC`), unified `vex run`/`vex build --backend auto|c11|mlir` CLI (sub-0.3s Mac/Linux zero-LLVM execution), and lightweight syntax/diagnostics LSP (`lsp_lite`) | `loc<3500` | `[PLT-007, PLT-009, PLT-011]` | `verify/gates/PLT-012.sh` |
-| `L6` | `[ ]` | `PLT-013` | Prove Lean 4 Translation Validation for `VexHIR` passes (Deforestation fusion, Auto-SoA columnar transform, Perceus 30-bit FBIP reuse) (`VexHirTV.hir_passes_sound`, 0 `sorry`) + executable `vex_hir_tv` pass validator | `loc<4500` | `[PLT-008, PLT-011]` | `lean:VexHirTV.hir_passes_sound` |
+| `L6` | `[x]` | `PLT-013` | Prove Lean 4 Translation Validation for `VexHIR` passes (Deforestation fusion, Auto-SoA columnar transform, Perceus 30-bit FBIP reuse) (`VexHirTV.hir_passes_sound`, 0 `sorry`) + executable `vex_hir_tv` pass validator | `loc<4500` | `[PLT-008, PLT-011]` | `lean:VexHirTV.hir_passes_sound` |
 
 ```mermaid
 flowchart LR
@@ -33,9 +33,9 @@ flowchart LR
     PLT_008["PLT-008 [x]"]
     PLT_009["PLT-009 [x]"]
     PLT_010["PLT-010 [x]"]
-    PLT_011["PLT-011 [ ]"]
+    PLT_011["PLT-011 [x]"]
     PLT_012["PLT-012 [ ]"]
-    PLT_013["PLT-013 [ ]"]
+    PLT_013["PLT-013 [x]"]
     PLT_001 --> PLT_003
     PLT_002 --> PLT_004
     PLT_003 --> PLT_004

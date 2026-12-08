@@ -1,6 +1,6 @@
 name = "vex_formal"
 version = "1.0.0"
-defaultTargets = ["Specs", "VexFormal", "VexModel"]
+defaultTargets = ["Specs", "VexFormal", "VexModel", "VexHirTV"]
 
 [[lean_lib]]
 name = "Specs"
@@ -12,6 +12,9 @@ roots = [
   "Specs.Models.IoReactorModel",
   "Specs.Models.SandboxLeaseModel",
   "Specs.Models.VexCoreSemModel",
+  "Specs.HirTV.DeforestationSpec",
+  "Specs.HirTV.AutoSoaSpec",
+  "Specs.HirTV.Perceus30BitSpec",
 ]
 
 [[lean_lib]]
@@ -37,3 +40,19 @@ globs = [
 name = "vex_model_oracle"
 srcDir = "Proofs"
 root = "VexModel.OracleCli"
+
+[[lean_lib]]
+name = "VexHirTV"
+srcDir = "Proofs"
+roots = ["VexHirTV"]
+globs = [
+  "VexHirTV",
+  "VexHirTV.DeforestationProof",
+  "VexHirTV.AutoSoaProof",
+  "VexHirTV.Perceus30BitProof",
+]
+
+[[lean_exe]]
+name = "vex_hir_tv"
+srcDir = "Proofs"
+root = "VexHirTV.ValidatorCli"

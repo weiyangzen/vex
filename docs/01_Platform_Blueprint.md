@@ -113,10 +113,10 @@ revision: v3
   - capability: formal_mbt_coverage_gate
   - canon: [C-V8, C-KOKA, C-SOA, C-TB]
 
-- [ ] [PLT-011] Upgrade `Vex` spec, frontend & `VexHIR` to `v1.1–v1.2`: 12-width scalars (`u8..f16`), zero-alloc `Result<T, E>`+`?`, `SharedSlice<T>`, lexical `lease(buf)`, `extern host/webidl/wit`, `@export(napi|web|faas)`, `@shader`, static CSR `signal/derived`, 30-bit Perceus sticky & overflow-free bounds
+- [x] [PLT-011] Upgrade `Vex` spec, frontend & `VexHIR` to `v1.1–v1.2`: 12-width scalars (`u8..f16`), zero-alloc `Result<T, E>`+`?`, `SharedSlice<T>`, lexical `lease(buf)`, `extern host/webidl/wit`, `@export(napi|web|faas)`, `@shader`, static CSR `signal/derived`, 30-bit Perceus sticky & overflow-free bounds
   - layer: L6
   - depends_on: [top#M-005, PLT-002, PLT-005, PLT-006]
-  - owned_paths: platform/spec/vex_spec_v1_2.md, platform/frontend/src/v12/, platform/hir/src/v12/, verify/gates/PLT-011.sh
+  - owned_paths: platform/spec/vex_spec_v1_2.md, platform/vex_v12/, verify/gates/PLT-011.sh
   - oracle: verify/gates/PLT-011.sh
   - tier: T2
   - budget: loc<4500
@@ -133,7 +133,7 @@ revision: v3
   - capability: zero_dep_c11_backend_and_cli
   - canon: [C-ZIG, C-MLIR]
 
-- [ ] [PLT-013] Prove Lean 4 Translation Validation for `VexHIR` passes (Deforestation fusion, Auto-SoA columnar transform, Perceus 30-bit FBIP reuse) (`VexHirTV.hir_passes_sound`, 0 `sorry`) + executable `vex_hir_tv` pass validator
+- [x] [PLT-013] Prove Lean 4 Translation Validation for `VexHIR` passes (Deforestation fusion, Auto-SoA columnar transform, Perceus 30-bit FBIP reuse) (`VexHirTV.hir_passes_sound`, 0 `sorry`) + executable `vex_hir_tv` pass validator
   - layer: L6
   - depends_on: [PLT-008, PLT-011]
   - owned_paths: formal/Specs/HirTV/, formal/Proofs/VexHirTV.lean, formal/Proofs/VexHirTV/, verify/gates/PLT-013.sh

@@ -1,0 +1,61 @@
+module edge::napi_bodies;
+
+extern host fn host_emit_metric(code: u32, energy: f64) -> void effect(io);
+extern wit "wasi/edge-metrics.wit" as edge_wit;
+
+struct Body {
+    x: f64,
+    y: f64,
+    vx: f64,
+    vy: f64,
+    mass: f64,
+}
+
+@export(napi, batch)
+@max_depth(32)
+fn step_bodies(bodies: inout Table<Body>, scratch: inout Slice<u8>, dt: f64) -> Result<f64, i32>
+    effect(pure)
+    pre(dt > 0.0)
+{
+    let step_ratio: i64 = div_checked(1000i64, 10i64)?;
+    let shifted: u64 = shl_masked(1u64, to_u64(step_ratio));
+    let _clamped_tag: u8_clamped = to_u8_clamp(260.5);
+    let _wrapped: i32 = to_i32_wrap(dt);
+    let _half: f16 = 0.5f16;
+    let _small_i8: i8 = -1i8;
+    let _small_u16: u16 = 16u16;
+    let _small_i16: i16 = -16i16;
+    let _f32_scale: f32 = 1.0f32;
+
+    bodies.where(b -> b.mass > 0.0).update(b -> {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+    });
+
+    let ke: f64 = bodies
+        .where(b -> b.mass > 0.0)
+        .map(b -> 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy))
+        .sum(v -> v);
+
+    let _sub: Slice<u8> = scratch.subslice(0u64, shifted)?;
+    return ok(ke);
+}
+
+@export(faas)
+fn inspect_leased_frame(raw_buf: Buffer<u8>, shared_seq: SharedSlice<u32>, off: u64, n: u64) -> Result<u64, i32>
+    effect(io)
+{
+    let mut observed: u64 = 0u64;
+    let prev: u32 = shared_seq.atomic_load(0u64);
+    let swapped: bool = shared_seq.cas(0u64, prev, prev + 1u32);
+    if swapped {
+        let _woken: i32 = shared_seq.futex_wake(0u64, 1i32);
+    }
+    lease(raw_buf) |view| {
+        let sub: Slice<u8> = view.subslice(off, n)?;
+        observed = sub.len();
+    }
+    host_emit_metric(prev, to_f64(observed));
+    edge_wit.record_frame(observed);
+    return ok(observed);
+}

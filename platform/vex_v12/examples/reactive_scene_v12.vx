@@ -1,0 +1,49 @@
+module web::reactive_scene;
+
+extern webidl "web/canvas2d.webidl" as canvas2d;
+
+signal viewport_w: u32 = 1920u32;
+signal viewport_h: u32 = 1080u32;
+signal zoom_pct: u16 = 100u16;
+
+derived pixel_count: u64 = to_u64(viewport_w) * to_u64(viewport_h);
+derived scaled_w: u32 = to_u32_wrap((to_u64(viewport_w) * to_u64(zoom_pct)) / 100u64);
+derived render_budget: u64 = pixel_count + to_u64(scaled_w);
+
+struct NodeCell {
+    x: f32,
+    y: f32,
+    r: u8_clamped,
+    g: u8_clamped,
+    b: u8_clamped,
+    alpha: u8,
+}
+
+@export(web)
+fn render_grid(cells: inout Table<NodeCell>, scale: f32) -> f32
+    effect(pure, noalloc)
+    pre(scale > 0.0f32)
+{
+    cells.where(c -> c.alpha > 0u8).update(c -> {
+        c.x = c.x * scale;
+        c.y = c.y * scale;
+        c.r = to_u8_clamp(c.x);
+    });
+    let total_x: f32 = cells
+        .where(c -> c.alpha > 0u8)
+        .map(c -> c.x + c.y)
+        .sum(v -> v);
+    return total_x;
+}
+
+@export(web)
+fn update_viewport(w: u32, h: u32) -> Result<u64, i32>
+    effect(io)
+{
+    let checked_w: u32 = div_checked(w, 1u32)?;
+    viewport_w = checked_w;
+    viewport_h.set(h);
+    canvas2d.resize(w, h);
+    let budget: u64 = render_budget;
+    return ok(budget);
+}

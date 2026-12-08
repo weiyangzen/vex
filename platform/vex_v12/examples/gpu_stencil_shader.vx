@@ -1,0 +1,43 @@
+module gpu::stencil_shader;
+
+struct StencilCell {
+    temp: f32,
+    flux: f32,
+    coeff: f16,
+    mask: u8,
+}
+
+@shader(workgroup = 256)
+fn stencil_step(grid: inout Table<StencilCell>, dt: f32) -> void
+    effect(pure)
+    pre(dt > 0.0f32)
+{
+    grid.where(c -> c.mask > 0u8).update(c -> {
+        let damp: f32 = to_f32(c.coeff);
+        c.temp += c.flux * dt * damp;
+    });
+}
+
+@shader(workgroup = 128)
+@fast_math(reassoc)
+fn stencil_energy(grid: Table<StencilCell>) -> f32
+    effect(pure)
+{
+    let energy: f32 = grid
+        .where(c -> c.mask > 0u8)
+        .map(c -> c.temp * c.temp)
+        .sum(v -> v);
+    return energy;
+}
+
+@export(faas)
+fn dispatch_stencil(grid: inout Table<StencilCell>, shared_flags: SharedSlice<u32>, dt: f32) -> Result<f32, i32>
+    effect(pure)
+{
+    let epoch: u32 = shared_flags.atomic_load(0u64);
+    let _checked: u32 = div_checked(epoch + 1u32, 1u32)?;
+    stencil_step(inout grid, dt);
+    let energy: f32 = stencil_energy(grid);
+    shared_flags.atomic_store(0u64, epoch + 1u32);
+    return ok(energy);
+}
