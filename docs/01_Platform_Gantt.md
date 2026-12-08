@@ -1,9 +1,9 @@
 # 01_Platform — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: 41e41cadb9eebde3`).
+> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: de33bb89ceb1cf32`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **20** | Accepted `[x]`: **13** | Submitted `[_]`: **0** | Open `[ ]`: **7**
+- Items: **23** | Accepted `[x]`: **13** | Submitted `[_]`: **0** | Open `[ ]`: **10**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -11,6 +11,9 @@
 | `L0` | `[x]` | `PLT-002` | Author canonical `Vex` language spec + Lean 4 formal soundness contracts (`EffectSoundness`, `HandleSafety`) | `loc<3000` | `[top#M-001]` | `lean:VexFormal.core_soundness` |
 | `L1` | `[x]` | `PLT-003` | Implement minimal cross-OS PAL (`< 3k LOC`: VM, futex/atomics, `io_uring`/IOCP/kqueue primitives, cross-target sysroot config) | `loc<3000` | `[PLT-001]` | `verify/gates/PLT-003.sh` |
 | `L1` | `[x]` | `PLT-004` | Build Zero-GC memory substrate (`Arena`, generational `Pool<T>/Handle<T>`, columnar `Table<T>` SoA slabs, Perceus FBIP, native UTF-8) | `loc<4500` | `[PLT-002, PLT-003]` | `verify/gates/PLT-004.sh` |
+| `L11` | `[ ]` | `PLT-021` | Upgrade `Vex v1.4` to General-Purpose Zero-GC App Core (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, stackless `async/await` state-machine lowering onto `PLT-019`, and Perceus FBIP stdlib `Vec<T>`/`HashMap<K,V>`/`String`/RE2 Regex/`JsonValue`/`Date`) | `loc<4800` | `[top#M-007, PLT-011, PLT-013, PLT-019]` | `verify/gates/PLT-021.sh` |
+| `L11` | `[ ]` | `PLT-022` | Build `Vex` Package Manager, Lockfile, Multi-File Incremental Module Linker & Content-Addressed `.vxb` Verified Bytecode/Wasm Module Format (`vex.toml`, SRI SHA-384 integrity, DWARF/SourceMap symbols & `<50 ms` incremental HMR emit) | `loc<4500` | `[top#M-007, PLT-015, PLT-020, PLT-021]` | `verify/gates/PLT-022.sh` |
+| `L11` | `[ ]` | `PLT-023` | Build Batch W3C/WHATWG `WebIDL -> VexWebABI v1` Spec Compiler (DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard) + Declarative `VexUI` Reactive Scene-Tree & Layout Protocol (Apache-2.0 open web spec) | `loc<4800` | `[top#M-007, PLT-015, PLT-018, PLT-021]` | `verify/gates/PLT-023.sh` |
 | `L2` | `[x]` | `PLT-005` | Build 32-thread parallel Rust frontend (acyclic module DAG, zero-sugar parser, MVS/type/effect/contract checker, JSON fix-hints) | `loc<5000` | `[PLT-002]` | `verify/gates/PLT-005.sh` |
 | `L2` | `[x]` | `PLT-006` | Build `VexHIR` semantic optimizer (Deforestation loop fusion, auto-SoA layout transform, Perceus reuse insertion, `pure` dependency graph) | `loc<5000` | `[PLT-004, PLT-005]` | `verify/gates/PLT-006.sh` |
 | `L3` | `[x]` | `PLT-007` | Build decoupled typed textual MLIR emitter + 9950X3D2 parallel `mlir-opt`/LLVM driver (`-O0` Dev fast path & `-O3/ThinLTO/PGO` Release) | `loc<4500` | `[PLT-006]` | `verify/gates/PLT-007.sh` |
@@ -50,6 +53,9 @@ flowchart LR
     PLT_018["PLT-018 [ ]"]
     PLT_019["PLT-019 [ ]"]
     PLT_020["PLT-020 [ ]"]
+    PLT_021["PLT-021 [ ]"]
+    PLT_022["PLT-022 [ ]"]
+    PLT_023["PLT-023 [ ]"]
     PLT_001 --> PLT_003
     PLT_002 --> PLT_004
     PLT_003 --> PLT_004
@@ -88,4 +94,13 @@ flowchart LR
     PLT_014 --> PLT_020
     PLT_015 --> PLT_020
     PLT_018 --> PLT_020
+    PLT_011 --> PLT_021
+    PLT_013 --> PLT_021
+    PLT_019 --> PLT_021
+    PLT_015 --> PLT_022
+    PLT_020 --> PLT_022
+    PLT_021 --> PLT_022
+    PLT_015 --> PLT_023
+    PLT_018 --> PLT_023
+    PLT_021 --> PLT_023
 ```

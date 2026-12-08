@@ -61,3 +61,33 @@ revision: v3
   - budget: loc<4800
   - capability: mig_pure_rust_wasm_dogfood
   - canon: [C-V8, C-ZIG, C-SOA]
+
+- [ ] [MIG-006] Upgrade JS/TS Frontend to Full ES2024 + TypeScript 5.x + JSX/TSX Parser & Control-Flow Type Narrower (Apache-2.0/MIT `oxc` AST or equivalent full grammar with generics, destructuring, spread, template literals, optional chaining, regex literals, classes/private fields, `enum`, `switch`, `.d.ts` resolution — retiring 686-LOC toy `ts_parser.rs`)
+  - layer: L11
+  - depends_on: [top#M-007, MIG-001, plt#PLT-021]
+  - owned_paths: targets/migrate/ts_frontend_v2/, verify/gates/MIG-006.sh
+  - oracle: verify/gates/MIG-006.sh
+  - tier: T2
+  - budget: loc<4800
+  - capability: mig_industrial_ts_js_frontend
+  - canon: [C-V8, C-MVS]
+
+- [ ] [MIG-007] Build 3-Tier Hybrid JS/TS Partitioner & Zero-Copy Interop Compiler (Tier A Pure Static AOT `.vx` + Tier B `VexWebABI v1` Host-Bridged `.vx` + Tier C Dynamic JS Fallback Partition for `eval`/`Proxy`/`with`/dynamic npm packages with auto-generated zero-copy `VexHostABI v2`/N-API/ESM glue — retiring stub `vex_emit.rs` shims)
+  - layer: L11
+  - depends_on: [MIG-006, plt#PLT-015, plt#PLT-021, plt#PLT-022, plt#PLT-023]
+  - owned_paths: targets/migrate/hybrid_partitioner/, verify/gates/MIG-007.sh
+  - oracle: verify/gates/MIG-007.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: mig_hybrid_tiered_js_partitioner
+  - canon: [C-V8, C-MVS, C-KOKA]
+
+- [ ] [MIG-008] Build JS/TS Semantic Completeness & Ecosystem Parity Oracle (Test262 static-subset conformance suite + Top-50 real npm algorithm/UI/codec library V8-vs-VEX differential oracle + `.vxb`/Wasm+JS progressive fallback parity gate)
+  - layer: L11
+  - depends_on: [MIG-002, MIG-005, MIG-007, plt#PLT-022, plt#PLT-023]
+  - owned_paths: targets/migrate/ecosystem_oracle/, verify/gates/MIG-008.sh
+  - oracle: verify/gates/MIG-008.sh
+  - tier: T3
+  - budget: loc<4500
+  - capability: mig_test262_npm50_parity_oracle
+  - canon: [C-V8, C-TB]

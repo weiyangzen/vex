@@ -212,3 +212,33 @@ revision: v3
   - budget: loc<4200
   - capability: vex_dev_agent_compat_pack
   - canon: [C-ZIG, C-MLIR]
+
+- [ ] [PLT-021] Upgrade `Vex v1.4` to General-Purpose Zero-GC App Core (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, stackless `async/await` state-machine lowering onto `PLT-019`, and Perceus FBIP stdlib `Vec<T>`/`HashMap<K,V>`/`String`/RE2 Regex/`JsonValue`/`Date`)
+  - layer: L11
+  - depends_on: [top#M-007, PLT-011, PLT-013, PLT-019]
+  - owned_paths: platform/vex_v14_core/, verify/gates/PLT-021.sh
+  - oracle: verify/gates/PLT-021.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: vex_v14_general_app_language
+  - canon: [C-MVS, C-KOKA, C-ZIG, C-MLIR]
+
+- [ ] [PLT-022] Build `Vex` Package Manager, Lockfile, Multi-File Incremental Module Linker & Content-Addressed `.vxb` Verified Bytecode/Wasm Module Format (`vex.toml`, SRI SHA-384 integrity, DWARF/SourceMap symbols & `<50 ms` incremental HMR emit)
+  - layer: L11
+  - depends_on: [top#M-007, PLT-015, PLT-020, PLT-021]
+  - owned_paths: platform/vex_pkg_vxb/, verify/gates/PLT-022.sh
+  - oracle: verify/gates/PLT-022.sh
+  - tier: T2
+  - budget: loc<4500
+  - capability: vex_pkg_vxb_verified_module_format
+  - canon: [C-ZIG, C-V8]
+
+- [ ] [PLT-023] Build Batch W3C/WHATWG `WebIDL -> VexWebABI v1` Spec Compiler (DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard) + Declarative `VexUI` Reactive Scene-Tree & Layout Protocol (Apache-2.0 open web spec)
+  - layer: L11
+  - depends_on: [top#M-007, PLT-015, PLT-018, PLT-021]
+  - owned_paths: platform/web_abi_v1/, verify/gates/PLT-023.sh
+  - oracle: verify/gates/PLT-023.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: vex_batch_webidl_vexui_protocol
+  - canon: [C-V8, C-MVS, C-SOA]

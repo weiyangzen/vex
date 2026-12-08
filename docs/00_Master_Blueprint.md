@@ -94,3 +94,12 @@ DECIDE wave4_formal_boundary=tcb_plus_vexhir_translation_validation because exte
   - tier: T3
   - budget: loc<1500
   - canon: [C-V8, C-MVS, C-KOKA, C-ZIG, C-SOA]
+
+- [ ] [M-008] Wave 6 General-Purpose App Readiness & Industrial Hybrid JS/TS Transpilation Closure: accept `Vex v1.4` language/stdlib (`PLT-021`), `.vxb` package/module format (`PLT-022`), batch `WebIDL -> VexWebABI v1` & `VexUI` protocol (`PLT-023`), industrial ES2024/TS 5.x parser (`MIG-006`), 3-tier Hybrid JS↔VEX partitioner (`MIG-007`), Test262 + Top-50 npm semantic parity oracle (`MIG-008`), and 49/49 `StackCert.lean`
+  - layer: L12
+  - depends_on: [M-007, plt#PLT-021, plt#PLT-022, plt#PLT-023, mig#MIG-006, mig#MIG-007, mig#MIG-008]
+  - owned_paths: verify/waves/wave6_receipt.json, formal/StackCert.lean, verify/gates/M-008.sh
+  - oracle: verify/gates/M-008.sh
+  - tier: T3
+  - budget: loc<1500
+  - canon: [C-V8, C-MVS, C-KOKA, C-ZIG, C-SOA]
