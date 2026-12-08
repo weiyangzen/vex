@@ -51,3 +51,13 @@ revision: v3
   - budget: loc<3000
   - capability: cio_ffi_wasm
   - canon: [C-ZIG]
+
+- [ ] [CIO-005] Build zero-copy Node-API (N-API v8) hot-plug bridge (`vex-napi` `.node` addon) with `ExternalBufferLease` guards & live Node v22/Bun paired ABBA/BAAB speedup verification
+  - layer: L5
+  - depends_on: [CIO-002, CIO-003, CIO-004, plt#PLT-009]
+  - owned_paths: targets/cpu_io/napi_plug/, verify/gates/CIO-005.sh
+  - oracle: verify/gates/CIO-005.sh
+  - tier: T2
+  - budget: loc<4000
+  - capability: cio_napi_hotplug
+  - canon: [C-V8, C-ZIG]

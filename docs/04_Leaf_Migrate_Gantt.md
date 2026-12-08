@@ -1,20 +1,24 @@
 # 04_Leaf_Migrate — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/04_Leaf_Migrate_Blueprint.md` (`blueprint_id: mig`, `sha256: 8b85861f911c242e`).
+> **READ-ONLY PROJECTION** generated from `docs/04_Leaf_Migrate_Blueprint.md` (`blueprint_id: mig`, `sha256: ee120b099638113d`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **3** | Accepted `[x]`: **3** | Submitted `[_]`: **0** | Open `[ ]`: **0**
+- Items: **4** | Accepted `[x]`: **3** | Submitted `[_]`: **0** | Open `[ ]`: **1**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
 | `L3` | `[x]` | `MIG-001` | Build offline `b3ehive learn transform` TS/JS -> `Vex` codemod with automatic `Pool<T>`/`Table<T>` refactoring suggestions | `loc<3500` | `[plt#PLT-001, plt#PLT-005, plt#PLT-007]` | `verify/gates/MIG-001.sh` |
 | `L4` | `[x]` | `MIG-002` | Build automated V8 vs `Vex` differential fuzzer verifying semantic parity and speedup multipliers | `loc<2500` | `[MIG-001]` | `verify/gates/MIG-002.sh` |
 | `L4` | `[x]` | `MIG-003` | Build 9950X3D2 single-host cross-OS release matrix (Linux x86_64/ARM64/RISC-V, Windows, macOS/iOS, Android, WASI) and verify `W8` compile speed | `loc<2500` | `[plt#PLT-003, plt#PLT-007]` | `verify/gates/MIG-003.sh` |
+| `L5` | `[ ]` | `MIG-004` | Build browser hot-plug bundler (`vex-web`: `.wasm` + `.wgsl` WebGPU compute + auto `.mjs`/`.d.ts`) verified live inside V8 WebAssembly with zero-copy linear memory guards | `loc<3500` | `[MIG-002, MIG-003, plt#PLT-009]` | `verify/gates/MIG-004.sh` |
 
 ```mermaid
 flowchart LR
     MIG_001["MIG-001 [x]"]
     MIG_002["MIG-002 [x]"]
     MIG_003["MIG-003 [x]"]
+    MIG_004["MIG-004 [ ]"]
     MIG_001 --> MIG_002
+    MIG_002 --> MIG_004
+    MIG_003 --> MIG_004
 ```

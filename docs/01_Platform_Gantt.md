@@ -1,9 +1,9 @@
 # 01_Platform — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: d539ee4a6d07602a`).
+> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: 2c03a45c8fe4f1e2`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **7** | Accepted `[x]`: **7** | Submitted `[_]`: **0** | Open `[ ]`: **0**
+- Items: **10** | Accepted `[x]`: **7** | Submitted `[_]`: **0** | Open `[ ]`: **3**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -14,6 +14,9 @@
 | `L2` | `[x]` | `PLT-005` | Build 32-thread parallel Rust frontend (acyclic module DAG, zero-sugar parser, MVS/type/effect/contract checker, JSON fix-hints) | `loc<5000` | `[PLT-002]` | `verify/gates/PLT-005.sh` |
 | `L2` | `[x]` | `PLT-006` | Build `VexHIR` semantic optimizer (Deforestation loop fusion, auto-SoA layout transform, Perceus reuse insertion, `pure` dependency graph) | `loc<5000` | `[PLT-004, PLT-005]` | `verify/gates/PLT-006.sh` |
 | `L3` | `[x]` | `PLT-007` | Build decoupled typed textual MLIR emitter + 9950X3D2 parallel `mlir-opt`/LLVM driver (`-O0` Dev fast path & `-O3/ThinLTO/PGO` Release) | `loc<4500` | `[PLT-006]` | `verify/gates/PLT-007.sh` |
+| `L4` | `[ ]` | `PLT-008` | Build Lean 4 finite-width executable state machines (`PoolU32`, `PerceusI32`, `IoReactor`, `SandboxLease`, `VexCoreSem`) & export `coverage_obligations.json` | `loc<4500` | `[top#M-004, PLT-002]` | `lean:VexModel.model_soundness` |
+| `L4` | `[ ]` | `PLT-009` | Close V8 1:1 non-API runtime gaps: per-sandbox OOM quota, cooperative StackGuard loop watchdog, zero-copy `ExternalBufferLease`, IEEE/int edge semantics & hardened JSON/UTF-8 security validator | `loc<4500` | `[top#M-004, PLT-004, PLT-008]` | `verify/gates/PLT-009.sh` |
+| `L5` | `[ ]` | `PLT-010` | Build Lean 4-guided lock-step state-machine fuzzer enforcing 100% reachable transition-cell coverage + 3-way semantic diff + ASan/UBSan/TSan/Miri hardening suite | `loc<4800` | `[PLT-007, PLT-008, PLT-009, cio#CIO-001]` | `verify/gates/PLT-010.sh` |
 
 ```mermaid
 flowchart LR
@@ -24,6 +27,9 @@ flowchart LR
     PLT_005["PLT-005 [x]"]
     PLT_006["PLT-006 [x]"]
     PLT_007["PLT-007 [x]"]
+    PLT_008["PLT-008 [ ]"]
+    PLT_009["PLT-009 [ ]"]
+    PLT_010["PLT-010 [ ]"]
     PLT_001 --> PLT_003
     PLT_002 --> PLT_004
     PLT_003 --> PLT_004
@@ -31,4 +37,10 @@ flowchart LR
     PLT_004 --> PLT_006
     PLT_005 --> PLT_006
     PLT_006 --> PLT_007
+    PLT_002 --> PLT_008
+    PLT_004 --> PLT_009
+    PLT_008 --> PLT_009
+    PLT_007 --> PLT_010
+    PLT_008 --> PLT_010
+    PLT_009 --> PLT_010
 ```

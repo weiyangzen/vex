@@ -41,3 +41,13 @@ revision: v3
   - budget: loc<2500
   - capability: mig_cross_os_dist
   - canon: [C-ZIG]
+
+- [ ] [MIG-004] Build browser hot-plug bundler (`vex-web`: `.wasm` + `.wgsl` WebGPU compute + auto `.mjs`/`.d.ts`) verified live inside V8 WebAssembly with zero-copy linear memory guards
+  - layer: L5
+  - depends_on: [MIG-002, MIG-003, plt#PLT-009]
+  - owned_paths: targets/migrate/web_plug/, verify/gates/MIG-004.sh
+  - oracle: verify/gates/MIG-004.sh
+  - tier: T2
+  - budget: loc<3500
+  - capability: mig_web_hotplug
+  - canon: [C-V8, C-MLIR, C-ZIG]

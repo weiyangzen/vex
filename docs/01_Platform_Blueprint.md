@@ -81,3 +81,34 @@ revision: v3
   - budget: loc<4500
   - capability: decoupled_mlir_backend
   - canon: [C-MLIR, C-ZIG]
+
+- [ ] [PLT-008] Build Lean 4 finite-width executable state machines (`PoolU32`, `PerceusI32`, `IoReactor`, `SandboxLease`, `VexCoreSem`) & export `coverage_obligations.json`
+  - layer: L4
+  - depends_on: [top#M-004, PLT-002]
+  - owned_paths: formal/Specs/Models/, formal/Proofs/VexModel/, formal/coverage_obligations.json, verify/gates/PLT-008.sh
+  - oracle: lean:VexModel.model_soundness
+  - tier: T2
+  - budget: loc<4500
+  - capability: lean4_executable_models
+  - canon: [C-V8, C-MVS, C-KOKA, C-SOA, C-TB]
+
+- [ ] [PLT-009] Close V8 1:1 non-API runtime gaps: per-sandbox OOM quota, cooperative StackGuard loop watchdog, zero-copy `ExternalBufferLease`, IEEE/int edge semantics & hardened JSON/UTF-8 security validator
+  - layer: L4
+  - depends_on: [top#M-004, PLT-004, PLT-008]
+  - owned_paths: platform/hardening/, verify/gates/PLT-009.sh
+  - oracle: verify/gates/PLT-009.sh
+  - tier: T2
+  - budget: loc<4500
+  - capability: sandbox_runtime_hardening
+  - canon: [C-V8, C-SOA, C-TB]
+
+- [ ] [PLT-010] Build Lean 4-guided lock-step state-machine fuzzer enforcing 100% reachable transition-cell coverage + 3-way semantic diff + ASan/UBSan/TSan/Miri hardening suite
+  - layer: L5
+  - depends_on: [PLT-007, PLT-008, PLT-009, cio#CIO-001]
+  - harvest: true
+  - owned_paths: verify/formal_mbt/, verify/gates/PLT-010.sh
+  - oracle: verify/gates/PLT-010.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: formal_mbt_coverage_gate
+  - canon: [C-V8, C-KOKA, C-SOA, C-TB]
