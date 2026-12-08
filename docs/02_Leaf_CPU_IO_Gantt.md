@@ -1,9 +1,9 @@
 # 02_Leaf_CPU_IO — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/02_Leaf_CPU_IO_Blueprint.md` (`blueprint_id: cio`, `sha256: a5ecac6a98068fa7`).
+> **READ-ONLY PROJECTION** generated from `docs/02_Leaf_CPU_IO_Blueprint.md` (`blueprint_id: cio`, `sha256: 6fef042644e596c2`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **5** | Accepted `[x]`: **5** | Submitted `[_]`: **0** | Open `[ ]`: **0**
+- Items: **6** | Accepted `[x]`: **5** | Submitted `[_]`: **0** | Open `[ ]`: **1**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -12,6 +12,7 @@
 | `L4` | `[x]` | `CIO-003` | Optimize cold-start binary layout, dead-strip packaging, and 1,000-sandbox RSS density (beats V8 on `W1`, `W2`, `W4`) | `loc<2500` | `[plt#PLT-004, plt#PLT-007]` | `verify/gates/CIO-003.sh` |
 | `L4` | `[x]` | `CIO-004` | Build zero-copy C-ABI and Wasm Component Model native ecosystem interop layer | `loc<3000` | `[CIO-001, plt#PLT-007]` | `verify/gates/CIO-004.sh` |
 | `L5` | `[x]` | `CIO-005` | Build zero-copy Node-API (N-API v8) hot-plug bridge (`vex-napi` `.node` addon) with `ExternalBufferLease` guards & live Node v22/Bun paired ABBA/BAAB speedup verification | `loc<4000` | `[CIO-002, CIO-003, CIO-004, plt#PLT-009]` | `verify/gates/CIO-005.sh` |
+| `L7` | `[ ]` | `CIO-006` | Dogfood Phase 1: compile real `.vx` `@export(napi)` modules directly to `.node` (retiring hand-written C11 `kernels.c` prototype) + ship single-command multi-tenant `VEX Edge Sandbox Runner` (`vex serve`) verified live on `sansha-249` | `loc<4500` | `[CIO-005, plt#PLT-011, plt#PLT-012, plt#PLT-013]` | `verify/gates/CIO-006.sh` |
 
 ```mermaid
 flowchart LR
@@ -20,9 +21,11 @@ flowchart LR
     CIO_003["CIO-003 [x]"]
     CIO_004["CIO-004 [x]"]
     CIO_005["CIO-005 [x]"]
+    CIO_006["CIO-006 [ ]"]
     CIO_001 --> CIO_002
     CIO_001 --> CIO_004
     CIO_002 --> CIO_005
     CIO_003 --> CIO_005
     CIO_004 --> CIO_005
+    CIO_005 --> CIO_006
 ```

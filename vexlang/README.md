@@ -1,6 +1,8 @@
 # `vexlang/` — Vex 语言深度优化反思报告总览
 
-> **定位**：随着 **VexCore** 引擎蓝图（Wave 3: `M-004` → `PLT-008` → `PLT-009` → `PLT-010` → `CIO-005` → `MIG-004` → `M-005`）每完成一项，从底层引擎、形式化验证、安全沙箱、热插拔桥接与 Web/浏览器场景反向审视 **Vex 语言自身（`platform/spec/vex_spec_v1.md`）** 的语法、类型系统、效应格、内存模型与 AI 友好度，沉淀可直接驱动 Vex v1.x/v2.0 演进的高 ROI 语言优化提案。
+> **定位**：随着 **VexCore** 引擎蓝图（Wave 3: `M-004` → `M-005`）每完成一项，反向审视 **Vex 语言自身（`platform/spec/vex_spec_v1.md`）** 的语法、类型系统、效应格、内存模型与 AI 友好度，沉淀驱动 Vex v1.1 → v2.0 与 Wave 4 演进的高 ROI 语言优化提案。
+>
+> **战略宪法与 Wave 4 总纲**：[ARCHITECTURE_CONSTITUTION.md](ARCHITECTURE_CONSTITUTION.md)（已锁定强 Dogfood 铁律、零依赖 C11 + 纯 Rust Wasm32 + MLIR-20 三后端脊梁、以及 Lean 4 `VexHIR` 翻译验证边界）
 
 ## 阶段报告目录
 

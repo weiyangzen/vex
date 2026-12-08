@@ -25,6 +25,9 @@ DECIDE w6_1t_target_calibration=18.0x_roofline_grounded because measured 9950X3D
 DECIDE wave3_roi_scope=v8_1to1_gap_plus_lean4_mbt_plus_hotplug because in non-trivial web/Node/edge/AI workloads V8 consumes 75-99% while browser HTML/CSS/DOM is negative ROI; 1:1 V8 learn exposes non-API invariants (OOM quotas, StackGuard interrupts, ArrayBuffer detach leases, NaN/overflow, JSON DoS) that Lean 4 executable state machines turn into 100% transition coverage obligations; else build browser from scratch (rejected)
 DECIDE pluggability_strategy=napi_and_web_bridges because zero-copy N-API (.node) and Wasm+WGSL (.mjs/.d.ts) drop directly into existing Node/Bun/Electron/Chrome hosts with <5k LOC per bridge and zero v8.h C++ ABI coupling; else implement 250k LOC dynamic ECMA-262 VM
 DECIDE web_browser_readiness=webidl_wit_bindgen_plus_reactive_soa because future browser & web-API velocity requires declarative WebIDL/WIT->VEX instant API codegen (emitting typed Vex effect headers, Chrome .mjs/.d.ts glue, native browser C-ABI host stubs, and Lean 4 contract stubs) paired with web-dev-friendly zero-GC fine-grained Signal<T>/Handle<Node> SoA scene trees targeting both --target web today and --target native future VEX browsers; else manual per-API bindings
+DECIDE wave4_dogfood_single_source_of_truth=replace_handwritten_prototypes_with_vx because keeping 64k LOC of hand-written C11/CUDA/Wasm prototypes disconnected from .vx creates a prototype museum; every backend opened in v1.1-v1.2 MUST compile real .vx kernels and retire hand-written prototype kernels while keeping every single subsystem strictly <100k LOC and every item <5k LOC; else permanent language-engine split
+DECIDE wave4_tri_backend_zero_friction=c11_fallback_plus_pure_rust_wasm_plus_mlir20_turbo because local Mac/Linux developers without 2GB LLVM-20 must run vex run/build in <0.3s via zero-dep VexHIR->C11 and emit ultra-tiny .wasm via pure-Rust VexHIR->Wasm32, while LLVM/MLIR-20/CUDA hosts auto-engage full AVX-512/PTX turbo; else high local onboarding cliff
+DECIDE wave4_formal_boundary=tcb_plus_vexhir_translation_validation because extending Lean 4 one layer up to verify VexHIR Deforestation, Auto-SoA, and Perceus 30-bit reuse passes delivers unique end-to-end soundness in <10k LOC without CompCert-scale >100k LOC machine-backend bloat; else runtime-only TCB
 ```
 
 ## Checklist
@@ -73,3 +76,12 @@ DECIDE web_browser_readiness=webidl_wit_bindgen_plus_reactive_soa because future
   - tier: T3
   - budget: loc<1500
   - canon: [C-V8, C-MVS, C-KOKA, C-TB]
+
+- [ ] [M-006] Wave 4 Dogfood & Translation-Validation Closure: accept `.vx` v1.1–v1.2 single-source-of-truth replacements across Edge/N-API (`CIO-006`), GPU `@shader` (`GPU-004`), and pure-Rust Wasm Web Demo (`MIG-005`), Lean 4 `VexHirTV.hir_passes_sound` (`PLT-013`), and 34/34 `StackCert.lean`
+  - layer: L8
+  - depends_on: [M-005, plt#PLT-013, cio#CIO-006, gpu#GPU-004, mig#MIG-005]
+  - owned_paths: verify/waves/wave4_receipt.json, formal/StackCert.lean, verify/gates/M-006.sh
+  - oracle: verify/gates/M-006.sh
+  - tier: T3
+  - budget: loc<1500
+  - canon: [C-V8, C-MVS, C-KOKA, C-MLIR, C-SOA]

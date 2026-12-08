@@ -3,7 +3,7 @@
   "stack_id": "vex-v3-full-spectrum",
   "owned_paths_policy": "dag_ordered",
   "default_budget_loc_cap": 5000,
-  "layers": ["L0", "L1", "L2", "L3", "L4", "L5"],
+  "layers": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8"],
   "blueprints": [
     {
       "blueprint_id": "top",
@@ -52,7 +52,10 @@
     "decoupled_mlir_backend",
     "lean4_executable_models",
     "sandbox_runtime_hardening",
-    "formal_mbt_coverage_gate"
+    "formal_mbt_coverage_gate",
+    "vex_v11_language_core",
+    "zero_dep_c11_backend_and_cli",
+    "lean4_hir_translation_validation"
   ],
   "boundaries": {
     "platform_root": "platform",

@@ -61,3 +61,13 @@ revision: v3
   - budget: loc<4000
   - capability: cio_napi_hotplug
   - canon: [C-V8, C-ZIG]
+
+- [ ] [CIO-006] Dogfood Phase 1: compile real `.vx` `@export(napi)` modules directly to `.node` (retiring hand-written C11 `kernels.c` prototype) + ship single-command multi-tenant `VEX Edge Sandbox Runner` (`vex serve`) verified live on `sansha-249`
+  - layer: L7
+  - depends_on: [CIO-005, plt#PLT-011, plt#PLT-012, plt#PLT-013]
+  - owned_paths: targets/cpu_io/edge_runner/, targets/cpu_io/napi_plug/vx_src/, verify/gates/CIO-006.sh
+  - oracle: verify/gates/CIO-006.sh
+  - tier: T2
+  - budget: loc<4500
+  - capability: cio_vx_dogfood_edge_napi
+  - canon: [C-V8, C-ZIG, C-TB]
