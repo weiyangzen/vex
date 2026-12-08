@@ -1,0 +1,112 @@
+{
+  "schema_version": "vex-wave-receipt/v1",
+  "wave": "Wave4_M-006_SingleSourceDogfoodAndTranslationValidation",
+  "generated_at_utc": "2026-12-08T15:08:13Z",
+  "stack_closure": {
+    "accepted": 34,
+    "submitted": 0,
+    "open": 0,
+    "edges": 83
+  },
+  "zero_external_crates_verified": true,
+  "cargo_manifests_audited": 24,
+  "core_loc_by_area": {
+    "platform": 25807,
+    "formal": 6953,
+    "targets": 39925,
+    "verify": 10441
+  },
+  "total_core_loc": 83126,
+  "formal_certification": {
+    "b3elean_stack_cert": "formal/StackCert.lean",
+    "b3elean_stack_cert_sha256": "8e420302595400f019e11efb6cd37be6d8bd4e9c34462d7dc88ae58ea3f7cb72",
+    "vex_formal_oracles": [
+      "lean:VexFormal.core_soundness",
+      "lean:VexModel.model_soundness",
+      "lean:VexHirTV.hir_passes_sound"
+    ],
+    "theorem_counts": {
+      "VexFormal": 18,
+      "VexModel": 47,
+      "VexHirTV": 37
+    },
+    "total_public_theorems": 102,
+    "sorry_count": 0,
+    "custom_axiom_count": 0,
+    "native_decide_count": 0,
+    "axioms_allowlist": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "live_dogfood_tv_witnesses_passed": 19
+  },
+  "oracle_contract_sha256": "88a7e854e087623a219ffddb4e1ca0496955de3d297a83291deb7b2925d2a0b5",
+  "wave2_preserved_6arm_cpu_geomean": 22.7,
+  "wave2_preserved_8arm_composite_geomean": 43.345,
+  "wave3_preserved_mbt_reachable_coverage_pct": 100.0,
+  "wave4_dogfood_cio006": {
+    "retired_handwritten_kernels_c": true,
+    "lean_tv_count": 7,
+    "node_parity_checks": 9,
+    "bun_parity_checks": 9,
+    "W4_vx_node_geomean": 7.8542,
+    "W4_vx_node_ci95": [
+      7.8411,
+      7.8642
+    ],
+    "W5_vx_node_geomean": 17.8744,
+    "W5_vx_node_ci95": [
+      17.8622,
+      17.8865
+    ],
+    "W5_vx_bun_geomean": 27.662,
+    "W5_vx_bun_ci95": [
+      27.55,
+      27.8434
+    ],
+    "W3_vx_node_geomean": 11.5475,
+    "W3_vx_node_ci95": [
+      11.3689,
+      11.7448
+    ],
+    "edge_hostile_isolation": "3/3",
+    "density_100_pss_mib": 2.2832,
+    "density_100_pss_kib": 2338
+  },
+  "wave4_dogfood_gpu004": {
+    "retired_handwritten_cu": true,
+    "gpu": "NVIDIA GeForce RTX 3090",
+    "lean_tv_witnesses_passed": 6,
+    "argmax_exact_match": true,
+    "max_rel_err": 1.83548782265469e-07,
+    "kernel_speedup_geomean": 697.087453,
+    "kernel_speedup_ci95": [
+      678.615999,
+      716.061688
+    ],
+    "elapsed_speedup_geomean": 513.903338,
+    "v8_elapsed_ms_mean": 83.893757,
+    "vex_kernel_ms_mean": 0.120386,
+    "vex_wall_ms_mean": 251.941629,
+    "v8_wall_ms_mean": 179.751629
+  },
+  "wave4_dogfood_mig005": {
+    "retired_hand_assembled_wasm": true,
+    "nodes": 10000,
+    "frames": 30,
+    "wasm_bytes": 7005,
+    "wasm_sha256": "0b0569ccf8f941511707b91e6b6c5042ff4afa568304141d3261826fb42e7773",
+    "name_section_bytes": 817,
+    "dead_stripped_funcs": 3,
+    "bit_exact_crc32": "0xcdd752c7",
+    "memory_grow_epoch_guard_passed": true,
+    "speedup_geomean": 5.5355,
+    "speedup_ci95": [
+      5.4292,
+      5.6439
+    ],
+    "wasm_mean_ms": 3.9546,
+    "js_mean_ms": 21.8959
+  }
+}

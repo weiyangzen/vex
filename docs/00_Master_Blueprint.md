@@ -77,7 +77,7 @@ DECIDE wave4_formal_boundary=tcb_plus_vexhir_translation_validation because exte
   - budget: loc<1500
   - canon: [C-V8, C-MVS, C-KOKA, C-TB]
 
-- [ ] [M-006] Wave 4 Dogfood & Translation-Validation Closure: accept `.vx` v1.1–v1.2 single-source-of-truth replacements across Edge/N-API (`CIO-006`), GPU `@shader` (`GPU-004`), and pure-Rust Wasm Web Demo (`MIG-005`), Lean 4 `VexHirTV.hir_passes_sound` (`PLT-013`), and 34/34 `StackCert.lean`
+- [x] [M-006] Wave 4 Dogfood & Translation-Validation Closure: accept `.vx` v1.1–v1.2 single-source-of-truth replacements across Edge/N-API (`CIO-006`), GPU `@shader` (`GPU-004`), and pure-Rust Wasm Web Demo (`MIG-005`), Lean 4 `VexHirTV.hir_passes_sound` (`PLT-013`), and 34/34 `StackCert.lean`
   - layer: L8
   - depends_on: [M-005, plt#PLT-013, cio#CIO-006, gpu#GPU-004, mig#MIG-005]
   - owned_paths: verify/waves/wave4_receipt.json, formal/StackCert.lean, verify/gates/M-006.sh
