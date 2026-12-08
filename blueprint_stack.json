@@ -3,7 +3,7 @@
   "stack_id": "vex-v3-full-spectrum",
   "owned_paths_policy": "dag_ordered",
   "default_budget_loc_cap": 5000,
-  "layers": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12"],
+  "layers": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12", "L13", "L14"],
   "blueprints": [
     {
       "blueprint_id": "top",
@@ -65,7 +65,8 @@
     "vex_dev_agent_compat_pack",
     "vex_v14_general_app_language",
     "vex_pkg_vxb_verified_module_format",
-    "vex_batch_webidl_vexui_protocol"
+    "vex_batch_webidl_vexui_protocol",
+    "vex_sovereign_registry_zero_npm_toolchain"
   ],
   "boundaries": {
     "platform_root": "platform",

@@ -1,9 +1,9 @@
 # 01_Platform — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: de33bb89ceb1cf32`).
+> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: f5a35673632fde14`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **23** | Accepted `[x]`: **13** | Submitted `[_]`: **0** | Open `[ ]`: **10**
+- Items: **24** | Accepted `[x]`: **13** | Submitted `[_]`: **0** | Open `[ ]`: **11**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -11,9 +11,10 @@
 | `L0` | `[x]` | `PLT-002` | Author canonical `Vex` language spec + Lean 4 formal soundness contracts (`EffectSoundness`, `HandleSafety`) | `loc<3000` | `[top#M-001]` | `lean:VexFormal.core_soundness` |
 | `L1` | `[x]` | `PLT-003` | Implement minimal cross-OS PAL (`< 3k LOC`: VM, futex/atomics, `io_uring`/IOCP/kqueue primitives, cross-target sysroot config) | `loc<3000` | `[PLT-001]` | `verify/gates/PLT-003.sh` |
 | `L1` | `[x]` | `PLT-004` | Build Zero-GC memory substrate (`Arena`, generational `Pool<T>/Handle<T>`, columnar `Table<T>` SoA slabs, Perceus FBIP, native UTF-8) | `loc<4500` | `[PLT-002, PLT-003]` | `verify/gates/PLT-004.sh` |
-| `L11` | `[ ]` | `PLT-021` | Upgrade `Vex v1.4` to General-Purpose Zero-GC App Core (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, stackless `async/await` state-machine lowering onto `PLT-019`, and Perceus FBIP stdlib `Vec<T>`/`HashMap<K,V>`/`String`/RE2 Regex/`JsonValue`/`Date`) | `loc<4800` | `[top#M-007, PLT-011, PLT-013, PLT-019]` | `verify/gates/PLT-021.sh` |
-| `L11` | `[ ]` | `PLT-022` | Build `Vex` Package Manager, Lockfile, Multi-File Incremental Module Linker & Content-Addressed `.vxb` Verified Bytecode/Wasm Module Format (`vex.toml`, SRI SHA-384 integrity, DWARF/SourceMap symbols & `<50 ms` incremental HMR emit) | `loc<4500` | `[top#M-007, PLT-015, PLT-020, PLT-021]` | `verify/gates/PLT-022.sh` |
-| `L11` | `[ ]` | `PLT-023` | Build Batch W3C/WHATWG `WebIDL -> VexWebABI v1` Spec Compiler (DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard) + Declarative `VexUI` Reactive Scene-Tree & Layout Protocol (Apache-2.0 open web spec) | `loc<4800` | `[top#M-007, PLT-015, PLT-018, PLT-021]` | `verify/gates/PLT-023.sh` |
+| `L11` | `[ ]` | `PLT-021` | Upgrade `Vex v1.4` to General-Purpose Zero-GC App Core & NPM-Evicting Batteries-Included Stdlib (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, stackless `async/await` onto `PLT-019`, plus Perceus FBIP `Vec`/`HashMap`/`String`/RE2 Regex/`JsonValue`/`Date`/Crypto/Schema/CLI/Test replacing 80% of micro-npm packages natively) | `loc<4800` | `[top#M-007, PLT-011, PLT-013, PLT-019]` | `verify/gates/PLT-021.sh` |
+| `L11` | `[ ]` | `PLT-022` | Build Hermetic Zero-`postinstall` Package Manager & Content-Addressed `.vxb` Verified Module Format (`vex.toml`, Merkle lockfile, compile-time `effect(...)` supply-chain firewall banning unauthorized FS/net access in dependencies, SRI SHA-384, DWARF/SourceMap symbols & `<50 ms` incremental HMR) | `loc<4500` | `[top#M-007, PLT-015, PLT-020, PLT-021]` | `verify/gates/PLT-022.sh` |
+| `L11` | `[ ]` | `PLT-023` | Build Single-Source Batch W3C/WHATWG `WebIDL -> VexWebABI v1` Spec Compiler (DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard — eliminating `O(N)` hand-written bindings) + Columnar `VexUI` Dirty-Patch Scene Protocol | `loc<4800` | `[top#M-007, PLT-015, PLT-018, PLT-021]` | `verify/gates/PLT-023.sh` |
+| `L13` | `[ ]` | `PLT-024` | Build Sovereign Capability-Signed `VexRegistry` Protocol & `--pure-sovereign` Zero-JS/Zero-NPM Toolchain (`Vex v2.0`: content-addressed Merkle package registry with mandatory static `effect` attestations + full-stack native/WebGPU/`.vxb` build mode emitting `0` bytes `.js`, `0` `package.json`, `0` `node_modules`) | `loc<4800` | `[top#M-008, PLT-017, PLT-021, PLT-022, PLT-023]` | `verify/gates/PLT-024.sh` |
 | `L2` | `[x]` | `PLT-005` | Build 32-thread parallel Rust frontend (acyclic module DAG, zero-sugar parser, MVS/type/effect/contract checker, JSON fix-hints) | `loc<5000` | `[PLT-002]` | `verify/gates/PLT-005.sh` |
 | `L2` | `[x]` | `PLT-006` | Build `VexHIR` semantic optimizer (Deforestation loop fusion, auto-SoA layout transform, Perceus reuse insertion, `pure` dependency graph) | `loc<5000` | `[PLT-004, PLT-005]` | `verify/gates/PLT-006.sh` |
 | `L3` | `[x]` | `PLT-007` | Build decoupled typed textual MLIR emitter + 9950X3D2 parallel `mlir-opt`/LLVM driver (`-O0` Dev fast path & `-O3/ThinLTO/PGO` Release) | `loc<4500` | `[PLT-006]` | `verify/gates/PLT-007.sh` |
@@ -29,7 +30,7 @@
 | `L9` | `[ ]` | `PLT-017` | Build real OS-level sandbox substrate (`macOS Seatbelt`, `Linux seccomp-bpf + Landlock + userns`, `Windows AppContainer` + Wasm/process memory guard) replacing in-process-only isolation | `loc<4800` | `[PLT-003, PLT-009, PLT-015]` | `verify/gates/PLT-017.sh` |
 | `L9` | `[ ]` | `PLT-018` | Publish Apache-2.0/CC0 open protocol WIT IDLs (`SemanticMembrane.wit`, `HitlSignedReceipt.wit`, `AgentCapabilityManifest.wit`) — schemas & generated bindings only | `loc<2500` | `[PLT-015]` | `verify/gates/PLT-018.sh` |
 | `L9` | `[ ]` | `PLT-019` | Build production multi-op async network & TLS 1.3 reactor (`io_uring`/`kqueue`/`IOCP` + TLS + SSRF-pinned DNS + DST deterministic replay, retiring 4-op `pal_uring.c` limit) | `loc<4800` | `[PLT-003, PLT-015, PLT-017]` | `verify/gates/PLT-019.sh` |
-| `L9` | `[ ]` | `PLT-020` | Build max-compatibility Developer & AI-Agent Pack (`vex-napi` v2 async worker bridge, `vex-wasm` surface hooks, `vex-lsp` v1.3 + MCP codegen server) | `loc<4200` | `[PLT-014, PLT-015, PLT-018]` | `verify/gates/PLT-020.sh` |
+| `L9` | `[ ]` | `PLT-020` | Build Vibe-Coder & AI-Agent Zero-Friction Pack (`vex check --json-fix` deterministic AST repair oracle for `>=98%` LLM 1-shot compile rate, `vex-lsp` v1.3, local `vex-mcp` boost server, `vex-napi` v2 async bridge & `vex vibe init` 1-command skill injector for Cursor/Claude/Antigravity/Windsurf) | `loc<4500` | `[PLT-014, PLT-015, PLT-018]` | `verify/gates/PLT-020.sh` |
 
 ```mermaid
 flowchart LR
@@ -56,6 +57,7 @@ flowchart LR
     PLT_021["PLT-021 [ ]"]
     PLT_022["PLT-022 [ ]"]
     PLT_023["PLT-023 [ ]"]
+    PLT_024["PLT-024 [ ]"]
     PLT_001 --> PLT_003
     PLT_002 --> PLT_004
     PLT_003 --> PLT_004
@@ -103,4 +105,8 @@ flowchart LR
     PLT_015 --> PLT_023
     PLT_018 --> PLT_023
     PLT_021 --> PLT_023
+    PLT_017 --> PLT_024
+    PLT_021 --> PLT_024
+    PLT_022 --> PLT_024
+    PLT_023 --> PLT_024
 ```

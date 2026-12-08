@@ -62,7 +62,7 @@ revision: v3
   - capability: mig_pure_rust_wasm_dogfood
   - canon: [C-V8, C-ZIG, C-SOA]
 
-- [ ] [MIG-006] Upgrade JS/TS Frontend to Full ES2024 + TypeScript 5.x + JSX/TSX Parser & Control-Flow Type Narrower (Apache-2.0/MIT `oxc` AST or equivalent full grammar with generics, destructuring, spread, template literals, optional chaining, regex literals, classes/private fields, `enum`, `switch`, `.d.ts` resolution — retiring 686-LOC toy `ts_parser.rs`)
+- [ ] [MIG-006] Upgrade JS/TS Frontend to Full ES2024 + TypeScript 5.x + JSX/TSX Parser & Control-Flow Type Narrower (Apache-2.0/MIT `oxc` AST or equivalent full grammar with generics, destructuring, spread, template literals, optional chaining, regex literals, classes/private fields, `enum`, `switch`, `.d.ts` resolution — retiring 686-LOC toy `ts_parser.rs` while keeping `platform/*` 0 external crates)
   - layer: L11
   - depends_on: [top#M-007, MIG-001, plt#PLT-021]
   - owned_paths: targets/migrate/ts_frontend_v2/, verify/gates/MIG-006.sh
@@ -72,7 +72,7 @@ revision: v3
   - capability: mig_industrial_ts_js_frontend
   - canon: [C-V8, C-MVS]
 
-- [ ] [MIG-007] Build 3-Tier Hybrid JS/TS Partitioner & Zero-Copy Interop Compiler (Tier A Pure Static AOT `.vx` + Tier B `VexWebABI v1` Host-Bridged `.vx` + Tier C Dynamic JS Fallback Partition for `eval`/`Proxy`/`with`/dynamic npm packages with auto-generated zero-copy `VexHostABI v2`/N-API/ESM glue — retiring stub `vex_emit.rs` shims)
+- [ ] [MIG-007] Build Single-Source `vex adapt` 3-Tier Hybrid JS/TS Partitioner & `vex absorb` NPM Dependency Evaporator (splits any real repo into Tier A Pure `.vx` + Tier B `VexWebABI v1` `.vx` + Tier C Dynamic JS Fallback over zero-copy `VexHostABI v2`/N-API/ESM glue, AND AOT-absorbs pure TS/JS npm packages into zero-`node_modules` hermetic `.vx`/`.vxb` bundles)
   - layer: L11
   - depends_on: [MIG-006, plt#PLT-015, plt#PLT-021, plt#PLT-022, plt#PLT-023]
   - owned_paths: targets/migrate/hybrid_partitioner/, verify/gates/MIG-007.sh
@@ -82,12 +82,32 @@ revision: v3
   - capability: mig_hybrid_tiered_js_partitioner
   - canon: [C-V8, C-MVS, C-KOKA]
 
-- [ ] [MIG-008] Build JS/TS Semantic Completeness & Ecosystem Parity Oracle (Test262 static-subset conformance suite + Top-50 real npm algorithm/UI/codec library V8-vs-VEX differential oracle + `.vxb`/Wasm+JS progressive fallback parity gate)
+- [ ] [MIG-008] Build Orthogonal `6×6` (36-Case) Migration Speedup Showcase Matrix & Test262 Parity Oracle (anti-Cartesian: 1 unified `ABBA/BAAB` differential runner driving 36 real-world TS->VEX cases across API/Schema, AI/RAG, 120Hz UI/CRDT, FinTech/ETL, ECS/WebGPU, and Serverless Bill-Slashers + Test262 static-subset conformance with `0` semantic divergence vs V8)
   - layer: L11
   - depends_on: [MIG-002, MIG-005, MIG-007, plt#PLT-022, plt#PLT-023]
-  - owned_paths: targets/migrate/ecosystem_oracle/, verify/gates/MIG-008.sh
+  - owned_paths: targets/migrate/showcase_36_oracle/, verify/gates/MIG-008.sh
   - oracle: verify/gates/MIG-008.sh
   - tier: T3
-  - budget: loc<4500
-  - capability: mig_test262_npm50_parity_oracle
-  - canon: [C-V8, C-TB]
+  - budget: loc<4800
+  - capability: mig_orthogonal_36_showcase_and_test262_oracle
+  - canon: [C-V8, C-TB, C-SOA]
+
+- [ ] [MIG-009] Build 2-Tier Vibe-Coder Online Adaptation Studio & Sandboxed Speedup Proof Service (Tier 1: `<2 MB` pure in-browser Wasm instant TS->VEX playground with `0` code upload; Tier 2: `PLT-017` OS-sandboxed `vex adapt --serve` benchmark runner emitting signed `Speedup & Cloud-Bill Savings` cards + 1-click GitHub PR generator, 100% Apache-2.0 self-hostable)
+  - layer: L11
+  - depends_on: [MIG-007, MIG-008, plt#PLT-017, plt#PLT-020, plt#PLT-022]
+  - owned_paths: targets/migrate/vibe_adapt_studio/, verify/gates/MIG-009.sh
+  - oracle: verify/gates/MIG-009.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: mig_vibe_online_adaptation_studio
+  - canon: [C-V8, C-ZIG, C-TB]
+
+- [ ] [MIG-010] Build Full-Stack TS+NPM -> Pure Sovereign VEX Graduation Pipeline & 12 Zero-JS/Zero-NPM Reference Apps (automated Tier-C dynamic-JS burn-down codemods + 12 full-stack web/API/agent/GPU apps compiled under `PLT-024` `--pure-sovereign` with `0` `.js`, `0` `node_modules`, formal `pre/post` contracts & `ABBA/BAAB` speedup receipts)
+  - layer: L13
+  - depends_on: [top#M-008, MIG-008, MIG-009, plt#PLT-024]
+  - owned_paths: targets/migrate/sovereign_graduation/, verify/gates/MIG-010.sh
+  - oracle: verify/gates/MIG-010.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: mig_post_npm_sovereign_graduation
+  - canon: [C-V8, C-MVS, C-ZIG]

@@ -203,17 +203,17 @@ revision: v3
   - capability: vex_async_io_tls_reactor
   - canon: [C-TB, C-ZIG]
 
-- [ ] [PLT-020] Build max-compatibility Developer & AI-Agent Pack (`vex-napi` v2 async worker bridge, `vex-wasm` surface hooks, `vex-lsp` v1.3 + MCP codegen server)
+- [ ] [PLT-020] Build Vibe-Coder & AI-Agent Zero-Friction Pack (`vex check --json-fix` deterministic AST repair oracle for `>=98%` LLM 1-shot compile rate, `vex-lsp` v1.3, local `vex-mcp` boost server, `vex-napi` v2 async bridge & `vex vibe init` 1-command skill injector for Cursor/Claude/Antigravity/Windsurf)
   - layer: L9
   - depends_on: [PLT-014, PLT-015, PLT-018]
   - owned_paths: platform/dev_compat_pack/, verify/gates/PLT-020.sh
   - oracle: verify/gates/PLT-020.sh
   - tier: T2
-  - budget: loc<4200
+  - budget: loc<4500
   - capability: vex_dev_agent_compat_pack
   - canon: [C-ZIG, C-MLIR]
 
-- [ ] [PLT-021] Upgrade `Vex v1.4` to General-Purpose Zero-GC App Core (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, stackless `async/await` state-machine lowering onto `PLT-019`, and Perceus FBIP stdlib `Vec<T>`/`HashMap<K,V>`/`String`/RE2 Regex/`JsonValue`/`Date`)
+- [ ] [PLT-021] Upgrade `Vex v1.4` to General-Purpose Zero-GC App Core & NPM-Evicting Batteries-Included Stdlib (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, stackless `async/await` onto `PLT-019`, plus Perceus FBIP `Vec`/`HashMap`/`String`/RE2 Regex/`JsonValue`/`Date`/Crypto/Schema/CLI/Test replacing 80% of micro-npm packages natively)
   - layer: L11
   - depends_on: [top#M-007, PLT-011, PLT-013, PLT-019]
   - owned_paths: platform/vex_v14_core/, verify/gates/PLT-021.sh
@@ -223,7 +223,7 @@ revision: v3
   - capability: vex_v14_general_app_language
   - canon: [C-MVS, C-KOKA, C-ZIG, C-MLIR]
 
-- [ ] [PLT-022] Build `Vex` Package Manager, Lockfile, Multi-File Incremental Module Linker & Content-Addressed `.vxb` Verified Bytecode/Wasm Module Format (`vex.toml`, SRI SHA-384 integrity, DWARF/SourceMap symbols & `<50 ms` incremental HMR emit)
+- [ ] [PLT-022] Build Hermetic Zero-`postinstall` Package Manager & Content-Addressed `.vxb` Verified Module Format (`vex.toml`, Merkle lockfile, compile-time `effect(...)` supply-chain firewall banning unauthorized FS/net access in dependencies, SRI SHA-384, DWARF/SourceMap symbols & `<50 ms` incremental HMR)
   - layer: L11
   - depends_on: [top#M-007, PLT-015, PLT-020, PLT-021]
   - owned_paths: platform/vex_pkg_vxb/, verify/gates/PLT-022.sh
@@ -233,7 +233,7 @@ revision: v3
   - capability: vex_pkg_vxb_verified_module_format
   - canon: [C-ZIG, C-V8]
 
-- [ ] [PLT-023] Build Batch W3C/WHATWG `WebIDL -> VexWebABI v1` Spec Compiler (DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard) + Declarative `VexUI` Reactive Scene-Tree & Layout Protocol (Apache-2.0 open web spec)
+- [ ] [PLT-023] Build Single-Source Batch W3C/WHATWG `WebIDL -> VexWebABI v1` Spec Compiler (DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard — eliminating `O(N)` hand-written bindings) + Columnar `VexUI` Dirty-Patch Scene Protocol
   - layer: L11
   - depends_on: [top#M-007, PLT-015, PLT-018, PLT-021]
   - owned_paths: platform/web_abi_v1/, verify/gates/PLT-023.sh
@@ -242,3 +242,13 @@ revision: v3
   - budget: loc<4800
   - capability: vex_batch_webidl_vexui_protocol
   - canon: [C-V8, C-MVS, C-SOA]
+
+- [ ] [PLT-024] Build Sovereign Capability-Signed `VexRegistry` Protocol & `--pure-sovereign` Zero-JS/Zero-NPM Toolchain (`Vex v2.0`: content-addressed Merkle package registry with mandatory static `effect` attestations + full-stack native/WebGPU/`.vxb` build mode emitting `0` bytes `.js`, `0` `package.json`, `0` `node_modules`)
+  - layer: L13
+  - depends_on: [top#M-008, PLT-017, PLT-021, PLT-022, PLT-023]
+  - owned_paths: platform/sovereign_registry/, verify/gates/PLT-024.sh
+  - oracle: verify/gates/PLT-024.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: vex_sovereign_registry_zero_npm_toolchain
+  - canon: [C-ZIG, C-MVS, C-KOKA]

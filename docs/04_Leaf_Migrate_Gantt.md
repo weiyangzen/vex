@@ -1,15 +1,17 @@
 # 04_Leaf_Migrate — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/04_Leaf_Migrate_Blueprint.md` (`blueprint_id: mig`, `sha256: 6f0e430ab5a1cf6e`).
+> **READ-ONLY PROJECTION** generated from `docs/04_Leaf_Migrate_Blueprint.md` (`blueprint_id: mig`, `sha256: 9a50223ace62e10f`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **8** | Accepted `[x]`: **5** | Submitted `[_]`: **0** | Open `[ ]`: **3**
+- Items: **10** | Accepted `[x]`: **5** | Submitted `[_]`: **0** | Open `[ ]`: **5**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
-| `L11` | `[ ]` | `MIG-006` | Upgrade JS/TS Frontend to Full ES2024 + TypeScript 5.x + JSX/TSX Parser & Control-Flow Type Narrower (Apache-2.0/MIT `oxc` AST or equivalent full grammar with generics, destructuring, spread, template literals, optional chaining, regex literals, classes/private fields, `enum`, `switch`, `.d.ts` resolution — retiring 686-LOC toy `ts_parser.rs`) | `loc<4800` | `[top#M-007, MIG-001, plt#PLT-021]` | `verify/gates/MIG-006.sh` |
-| `L11` | `[ ]` | `MIG-007` | Build 3-Tier Hybrid JS/TS Partitioner & Zero-Copy Interop Compiler (Tier A Pure Static AOT `.vx` + Tier B `VexWebABI v1` Host-Bridged `.vx` + Tier C Dynamic JS Fallback Partition for `eval`/`Proxy`/`with`/dynamic npm packages with auto-generated zero-copy `VexHostABI v2`/N-API/ESM glue — retiring stub `vex_emit.rs` shims) | `loc<4800` | `[MIG-006, plt#PLT-015, plt#PLT-021, plt#PLT-022, plt#PLT-023]` | `verify/gates/MIG-007.sh` |
-| `L11` | `[ ]` | `MIG-008` | Build JS/TS Semantic Completeness & Ecosystem Parity Oracle (Test262 static-subset conformance suite + Top-50 real npm algorithm/UI/codec library V8-vs-VEX differential oracle + `.vxb`/Wasm+JS progressive fallback parity gate) | `loc<4500` | `[MIG-002, MIG-005, MIG-007, plt#PLT-022, plt#PLT-023]` | `verify/gates/MIG-008.sh` |
+| `L11` | `[ ]` | `MIG-006` | Upgrade JS/TS Frontend to Full ES2024 + TypeScript 5.x + JSX/TSX Parser & Control-Flow Type Narrower (Apache-2.0/MIT `oxc` AST or equivalent full grammar with generics, destructuring, spread, template literals, optional chaining, regex literals, classes/private fields, `enum`, `switch`, `.d.ts` resolution — retiring 686-LOC toy `ts_parser.rs` while keeping `platform/*` 0 external crates) | `loc<4800` | `[top#M-007, MIG-001, plt#PLT-021]` | `verify/gates/MIG-006.sh` |
+| `L11` | `[ ]` | `MIG-007` | Build Single-Source `vex adapt` 3-Tier Hybrid JS/TS Partitioner & `vex absorb` NPM Dependency Evaporator (splits any real repo into Tier A Pure `.vx` + Tier B `VexWebABI v1` `.vx` + Tier C Dynamic JS Fallback over zero-copy `VexHostABI v2`/N-API/ESM glue, AND AOT-absorbs pure TS/JS npm packages into zero-`node_modules` hermetic `.vx`/`.vxb` bundles) | `loc<4800` | `[MIG-006, plt#PLT-015, plt#PLT-021, plt#PLT-022, plt#PLT-023]` | `verify/gates/MIG-007.sh` |
+| `L11` | `[ ]` | `MIG-008` | Build Orthogonal `6×6` (36-Case) Migration Speedup Showcase Matrix & Test262 Parity Oracle (anti-Cartesian: 1 unified `ABBA/BAAB` differential runner driving 36 real-world TS->VEX cases across API/Schema, AI/RAG, 120Hz UI/CRDT, FinTech/ETL, ECS/WebGPU, and Serverless Bill-Slashers + Test262 static-subset conformance with `0` semantic divergence vs V8) | `loc<4800` | `[MIG-002, MIG-005, MIG-007, plt#PLT-022, plt#PLT-023]` | `verify/gates/MIG-008.sh` |
+| `L11` | `[ ]` | `MIG-009` | Build 2-Tier Vibe-Coder Online Adaptation Studio & Sandboxed Speedup Proof Service (Tier 1: `<2 MB` pure in-browser Wasm instant TS->VEX playground with `0` code upload; Tier 2: `PLT-017` OS-sandboxed `vex adapt --serve` benchmark runner emitting signed `Speedup & Cloud-Bill Savings` cards + 1-click GitHub PR generator, 100% Apache-2.0 self-hostable) | `loc<4800` | `[MIG-007, MIG-008, plt#PLT-017, plt#PLT-020, plt#PLT-022]` | `verify/gates/MIG-009.sh` |
+| `L13` | `[ ]` | `MIG-010` | Build Full-Stack TS+NPM -> Pure Sovereign VEX Graduation Pipeline & 12 Zero-JS/Zero-NPM Reference Apps (automated Tier-C dynamic-JS burn-down codemods + 12 full-stack web/API/agent/GPU apps compiled under `PLT-024` `--pure-sovereign` with `0` `.js`, `0` `node_modules`, formal `pre/post` contracts & `ABBA/BAAB` speedup receipts) | `loc<4800` | `[top#M-008, MIG-008, MIG-009, plt#PLT-024]` | `verify/gates/MIG-010.sh` |
 | `L3` | `[x]` | `MIG-001` | Build offline `b3ehive learn transform` TS/JS -> `Vex` codemod with automatic `Pool<T>`/`Table<T>` refactoring suggestions | `loc<3500` | `[plt#PLT-001, plt#PLT-005, plt#PLT-007]` | `verify/gates/MIG-001.sh` |
 | `L4` | `[x]` | `MIG-002` | Build automated V8 vs `Vex` differential fuzzer verifying semantic parity and speedup multipliers | `loc<2500` | `[MIG-001]` | `verify/gates/MIG-002.sh` |
 | `L4` | `[x]` | `MIG-003` | Build 9950X3D2 single-host cross-OS release matrix (Linux x86_64/ARM64/RISC-V, Windows, macOS/iOS, Android, WASI) and verify `W8` compile speed | `loc<2500` | `[plt#PLT-003, plt#PLT-007]` | `verify/gates/MIG-003.sh` |
@@ -26,6 +28,8 @@ flowchart LR
     MIG_006["MIG-006 [ ]"]
     MIG_007["MIG-007 [ ]"]
     MIG_008["MIG-008 [ ]"]
+    MIG_009["MIG-009 [ ]"]
+    MIG_010["MIG-010 [ ]"]
     MIG_001 --> MIG_002
     MIG_002 --> MIG_004
     MIG_003 --> MIG_004
@@ -35,4 +39,8 @@ flowchart LR
     MIG_002 --> MIG_008
     MIG_005 --> MIG_008
     MIG_007 --> MIG_008
+    MIG_007 --> MIG_009
+    MIG_008 --> MIG_009
+    MIG_008 --> MIG_010
+    MIG_009 --> MIG_010
 ```
