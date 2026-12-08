@@ -1,0 +1,25 @@
+[package]
+name = "vex-open-idls"
+version = "0.1.0"
+edition = "2021"
+description = "Apache-2.0/CC0 open protocol WIT IDLs (SemanticMembrane, HitlSignedReceipt, AgentCapabilityManifest) and deterministic VEX/Rust/C11 binding generator"
+license = "Apache-2.0 OR CC0-1.0"
+
+[lib]
+name = "vex_open_idls"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "vex-wit-gen"
+path = "src/main.rs"
+
+[dependencies]
+
+[dev-dependencies]
+vex-v12 = { path = "../vex_v12" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

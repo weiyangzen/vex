@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0 OR CC0-1.0
+// VEX Open Protocol IDL: Agent Capability Manifest (WASI Component Model WIT)
+
+package vex:agent-capability-manifest@0.1.0;
+
+interface capability {
+    /// Privilege separation role in a Dual/Multi-LLM capability architecture.
+    enum llm-role { quarantined-reader, planner-drafter, verified-executor, hitl-supervisor }
+
+    /// Resource access mode granted on a scoped namespace pattern.
+    enum scope-permission { read-only, append-only, read-write, execute }
+
+    /// Outbound URL construction policy controlling exfiltration resistance.
+    enum egress-url-policy { static-exact, pinned-prefix, dynamic-tainted-url }
+
+    /// Deterministic policy or cryptographic failure discovered during manifest validation.
+    enum manifest-error {
+        invalid-frame, expired-manifest, untrusted-issuer, manifest-sha256-mismatch,
+        invalid-ed25519-signature, quarantined-write-forbidden, quarantined-egress-forbidden,
+        dynamic-tainted-egress-forbidden, unapproved-tainted-write, invalid-quota,
+    }
+
+    /// Scoped capability grant over a logical namespace and path glob.
+    record resource-scope { scope-ns: string, path-pattern: string, permission: scope-permission, max-input-taint: u8, requires-hitl: bool }
+
+    /// Network egress allowlist rule with explicit TLS and URL-taint policy.
+    record egress-rule { host-pattern: string, port: u16, tls-required: bool, url-policy: egress-url-policy, max-response-bytes: u64 }
+
+    /// Hard execution resource ceilings enforced per capability manifest invocation.
+    record resource-quota { max-wall-ms: u64, max-cpu-ms: u64, max-memory-bytes: u64, max-tool-calls: u32, max-egress-bytes: u64 }
+
+    /// Signed capability manifest binding an agent identity and role to scopes, egress, and quotas.
+    record capability-manifest {
+        manifest-id: string, agent-id: string, role: llm-role,
+        issued-at-ms: u64, expires-at-ms: u64,
+        scopes: list<resource-scope>, egress-rules: list<egress-rule>, quota: resource-quota,
+        issuer-pubkey: list<u8>, manifest-sha256: list<u8>, ed25519-signature: list<u8>,
+    }
+
+    validate-manifest: func(manifest: capability-manifest, now-unix-ms: u64) -> result<bool, manifest-error>;
+}
+
+world agent-capability-manifest-world { export capability; }

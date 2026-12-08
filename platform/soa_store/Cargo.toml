@@ -1,0 +1,25 @@
+[package]
+name = "vex-soa-store"
+version = "0.1.0"
+edition = "2021"
+description = "Persistent mmap-backed SoaStore<T> columnar bridge with 30-bit Perceus sticky read pinning, CRC32C WAL, Roaring BM25 FTS, SIMD i8 Top-K vector search, and RRF hybrid executor"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_soa_store"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "vex-soa-bench"
+path = "src/main.rs"
+
+[dependencies]
+vex-runtime-mem = { path = "../runtime_mem" }
+vex-hardening = { path = "../hardening" }
+vex-host-abi-v2 = { path = "../host_abi_v2" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

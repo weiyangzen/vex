@@ -88,7 +88,7 @@ DECIDE post_npm_eviction_strategy=embrace_3tier_then_absorb_hermetic_then_pure_s
   - budget: loc<1500
   - canon: [C-V8, C-MVS, C-KOKA, C-MLIR, C-SOA]
 
-- [ ] [M-007] Wave 5 Open-Core Systems & Vibe-Coder AI Tooling Closure (`Vex v1.3`): accept Apache-2.0 `VexHostABI v2` (`PLT-015`), streaming SIMD byte cursors (`PLT-014`), persistent `SoaStore` (`PLT-016`), real OS sandboxing (`PLT-017`), open protocol WIT IDLs (`PLT-018`), async TLS/TCP reactor (`PLT-019`), Vibe-Coder & AI-Agent zero-friction pack (`PLT-020`), and 42/42 Wave-5 `StackCert.lean`
+- [x] [M-007] Wave 5 Open-Core Systems & Vibe-Coder AI Tooling Closure (`Vex v1.3`): accept Apache-2.0 `VexHostABI v2` (`PLT-015`), streaming SIMD byte cursors (`PLT-014`), persistent `SoaStore` (`PLT-016`), real OS sandboxing (`PLT-017`), open protocol WIT IDLs (`PLT-018`), async TLS/TCP reactor (`PLT-019`), Vibe-Coder & AI-Agent zero-friction pack (`PLT-020`), and 42/42 Wave-5 `StackCert.lean`
   - layer: L10
   - depends_on: [M-006, plt#PLT-014, plt#PLT-015, plt#PLT-016, plt#PLT-017, plt#PLT-018, plt#PLT-019, plt#PLT-020]
   - owned_paths: verify/waves/wave5_receipt.json, formal/StackCert.lean, verify/gates/M-007.sh

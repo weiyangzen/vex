@@ -1,0 +1,24 @@
+[package]
+name = "vex-host-abi-v2"
+version = "0.1.0"
+edition = "2021"
+description = "VexHostABI v2 shared-memory ring IPC, zero-copy Arena slab slots, cross-process ExternalBufferLeaseV2, and WebIDL/WIT -> VEX/Rust/C11 boundary"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_host_abi_v2"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "vex-shm-bench"
+path = "src/main.rs"
+
+[dependencies]
+vex-hardening = { path = "../hardening" }
+vex-runtime-mem = { path = "../runtime_mem" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

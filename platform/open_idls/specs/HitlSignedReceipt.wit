@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0 OR CC0-1.0
+// VEX Open Protocol IDL: Human-in-the-Loop (HITL) Signed Receipt (WASI Component Model WIT)
+
+package vex:hitl-signed-receipt@0.1.0;
+
+interface hitl {
+    /// Physical or platform authenticator class attesting human presence.
+    enum authenticator-kind { hardware-security-key, platform-biometric, secure-enclave-pin, threshold-cosigner }
+
+    /// Monotonic operational risk tier governing minimum authenticator strength.
+    enum risk-tier { low, elevated, critical, irreversible }
+
+    /// Deterministic rejection reason when verifying and consuming a signed receipt.
+    enum verify-error {
+        invalid-frame, untrusted-signer, authenticator-insufficient, expired-receipt,
+        clock-skew-future, nonce-replayed, payload-sha256-mismatch, invalid-ed25519-signature,
+    }
+
+    /// Human-reviewed capability proposal bound to a 32-byte SHA-256 payload digest.
+    record hitl-proposal {
+        proposal-id: string, capability-scope: string, action-summary: string,
+        risk: risk-tier, payload-sha256: list<u8>, issued-at-ms: u64, expires-at-ms: u64,
+    }
+
+    /// Cryptographically signed single-use HITL approval receipt.
+    record hitl-signed-receipt {
+        proposal: hitl-proposal, authenticator: authenticator-kind,
+        signer-pubkey: list<u8>, nonce: list<u8>, signed-at-ms: u64, ed25519-signature: list<u8>,
+    }
+
+    verify-and-consume: func(receipt: hitl-signed-receipt, expected-payload-sha256: list<u8>, now-unix-ms: u64) -> result<hitl-proposal, verify-error>;
+}
+
+world hitl-signed-receipt-world { export hitl; }

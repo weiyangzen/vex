@@ -1,0 +1,28 @@
+[package]
+name = "vex-dev-compat"
+version = "0.1.3"
+edition = "2021"
+description = "VEX Vibe-Coder & AI-Agent Zero-Friction Pack: deterministic AST repair oracle, vex-lsp v1.3, vex-mcp server, vex-napi v2 async TypedArray bridge, and 1-command skill injector"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_dev_compat"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vex-vibe"
+path = "src/main.rs"
+
+[dependencies]
+vex-frontend = { path = "../frontend" }
+vex-v12 = { path = "../vex_v12" }
+vex-c11 = { path = "../c11_backend" }
+vex-lsp-lite = { path = "../lsp_lite" }
+vex-v13-bytes = { path = "../vex_v13_bytes" }
+vex-host-abi-v2 = { path = "../host_abi_v2" }
+vex-open-idls = { path = "../open_idls" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

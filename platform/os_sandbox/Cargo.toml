@@ -1,0 +1,24 @@
+[package]
+name = "vex-os-sandbox"
+version = "0.1.0"
+edition = "2021"
+description = "VEX OS-level process and Wasm linear-memory sandbox substrate (macOS Seatbelt SBPL, Linux seccomp-bpf + Landlock + userns, Windows AppContainer, PROT_NONE guard cage)"
+license = "Apache-2.0"
+
+[lib]
+name = "vex_os_sandbox"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "vex-sandbox-run"
+path = "src/main.rs"
+
+[dependencies]
+vex-pal = { path = "../pal" }
+vex-hardening = { path = "../hardening" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

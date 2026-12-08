@@ -1,9 +1,9 @@
 # 01_Platform — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: f5a35673632fde14`).
+> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: df5b6360dc94f187`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **24** | Accepted `[x]`: **13** | Submitted `[_]`: **0** | Open `[ ]`: **11**
+- Items: **24** | Accepted `[x]`: **20** | Submitted `[_]`: **0** | Open `[ ]`: **4**
 
 | Layer | Mark | ID | Title | Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -24,13 +24,13 @@
 | `L6` | `[x]` | `PLT-011` | Upgrade `Vex` spec, frontend & `VexHIR` to `v1.1–v1.2`: 12-width scalars (`u8..f16`), zero-alloc `Result<T, E>`+`?`, `SharedSlice<T>`, lexical `lease(buf)`, `extern host/webidl/wit`, `@export(napi|web|faas)`, `@shader`, static CSR `signal/derived`, 30-bit Perceus sticky & overflow-free bounds | `loc<4500` | `[top#M-005, PLT-002, PLT-005, PLT-006]` | `verify/gates/PLT-011.sh` |
 | `L6` | `[x]` | `PLT-012` | Build zero-dependency `VexHIR -> C11` fallback backend (`< 2.5k LOC`), unified `vex run`/`vex build --backend auto|c11|mlir` CLI (sub-0.3s Mac/Linux zero-LLVM execution), and lightweight syntax/diagnostics LSP (`lsp_lite`) | `loc<3500` | `[PLT-007, PLT-009, PLT-011]` | `verify/gates/PLT-012.sh` |
 | `L6` | `[x]` | `PLT-013` | Prove Lean 4 Translation Validation for `VexHIR` passes (Deforestation fusion, Auto-SoA columnar transform, Perceus 30-bit FBIP reuse) (`VexHirTV.hir_passes_sound`, 0 `sorry`) + executable `vex_hir_tv` pass validator | `loc<4500` | `[PLT-008, PLT-011]` | `lean:VexHirTV.hir_passes_sound` |
-| `L9` | `[ ]` | `PLT-014` | Build `Vex v1.3` streaming `ByteCursor` & zero-copy SIMD header/boundary scanner kernels compiled via `VexHIR` + Lean 4 TV (Apache-2.0 open core) | `loc<4200` | `[top#M-006, PLT-011, PLT-012, PLT-013]` | `verify/gates/PLT-014.sh` |
-| `L9` | `[ ]` | `PLT-015` | Build `VexHostABI v2` shared-memory ring IPC & cross-process `ExternalBufferLease` (`WebIDL/WIT -> VEX/Rust/C11` zero-copy host boundary) | `loc<4000` | `[top#M-006, PLT-009, PLT-011, PLT-012]` | `verify/gates/PLT-015.sh` |
-| `L9` | `[ ]` | `PLT-016` | Build persistent mmap-backed `SoaStore<T>` columnar bridge (zero-copy `Table<T>` views over WAL/FTS/vector blocks with 30-bit Perceus sticky read pinning) | `loc<4500` | `[PLT-015]` | `verify/gates/PLT-016.sh` |
-| `L9` | `[ ]` | `PLT-017` | Build real OS-level sandbox substrate (`macOS Seatbelt`, `Linux seccomp-bpf + Landlock + userns`, `Windows AppContainer` + Wasm/process memory guard) replacing in-process-only isolation | `loc<4800` | `[PLT-003, PLT-009, PLT-015]` | `verify/gates/PLT-017.sh` |
-| `L9` | `[ ]` | `PLT-018` | Publish Apache-2.0/CC0 open protocol WIT IDLs (`SemanticMembrane.wit`, `HitlSignedReceipt.wit`, `AgentCapabilityManifest.wit`) — schemas & generated bindings only | `loc<2500` | `[PLT-015]` | `verify/gates/PLT-018.sh` |
-| `L9` | `[ ]` | `PLT-019` | Build production multi-op async network & TLS 1.3 reactor (`io_uring`/`kqueue`/`IOCP` + TLS + SSRF-pinned DNS + DST deterministic replay, retiring 4-op `pal_uring.c` limit) | `loc<4800` | `[PLT-003, PLT-015, PLT-017]` | `verify/gates/PLT-019.sh` |
-| `L9` | `[ ]` | `PLT-020` | Build Vibe-Coder & AI-Agent Zero-Friction Pack (`vex check --json-fix` deterministic AST repair oracle for `>=98%` LLM 1-shot compile rate, `vex-lsp` v1.3, local `vex-mcp` boost server, `vex-napi` v2 async bridge & `vex vibe init` 1-command skill injector for Cursor/Claude/Antigravity/Windsurf) | `loc<4500` | `[PLT-014, PLT-015, PLT-018]` | `verify/gates/PLT-020.sh` |
+| `L9` | `[x]` | `PLT-014` | Build `Vex v1.3` streaming `ByteCursor` & zero-copy SIMD header/boundary scanner kernels compiled via `VexHIR` + Lean 4 TV (Apache-2.0 open core) | `loc<4200` | `[top#M-006, PLT-011, PLT-012, PLT-013]` | `verify/gates/PLT-014.sh` |
+| `L9` | `[x]` | `PLT-015` | Build `VexHostABI v2` shared-memory ring IPC & cross-process `ExternalBufferLease` (`WebIDL/WIT -> VEX/Rust/C11` zero-copy host boundary) | `loc<4000` | `[top#M-006, PLT-009, PLT-011, PLT-012]` | `verify/gates/PLT-015.sh` |
+| `L9` | `[x]` | `PLT-016` | Build persistent mmap-backed `SoaStore<T>` columnar bridge (zero-copy `Table<T>` views over WAL/FTS/vector blocks with 30-bit Perceus sticky read pinning) | `loc<4500` | `[PLT-015]` | `verify/gates/PLT-016.sh` |
+| `L9` | `[x]` | `PLT-017` | Build real OS-level sandbox substrate (`macOS Seatbelt`, `Linux seccomp-bpf + Landlock + userns`, `Windows AppContainer` + Wasm/process memory guard) replacing in-process-only isolation | `loc<4800` | `[PLT-003, PLT-009, PLT-015]` | `verify/gates/PLT-017.sh` |
+| `L9` | `[x]` | `PLT-018` | Publish Apache-2.0/CC0 open protocol WIT IDLs (`SemanticMembrane.wit`, `HitlSignedReceipt.wit`, `AgentCapabilityManifest.wit`) — schemas & generated bindings only | `loc<2500` | `[PLT-015]` | `verify/gates/PLT-018.sh` |
+| `L9` | `[x]` | `PLT-019` | Build production multi-op async network & TLS 1.3 reactor (`io_uring`/`kqueue`/`IOCP` + TLS + SSRF-pinned DNS + DST deterministic replay, retiring 4-op `pal_uring.c` limit) | `loc<4800` | `[PLT-003, PLT-015, PLT-017]` | `verify/gates/PLT-019.sh` |
+| `L9` | `[x]` | `PLT-020` | Build Vibe-Coder & AI-Agent Zero-Friction Pack (`vex check --json-fix` deterministic AST repair oracle for `>=98%` LLM 1-shot compile rate, `vex-lsp` v1.3, local `vex-mcp` boost server, `vex-napi` v2 async bridge & `vex vibe init` 1-command skill injector for Cursor/Claude/Antigravity/Windsurf) | `loc<4500` | `[PLT-014, PLT-015, PLT-018]` | `verify/gates/PLT-020.sh` |
 
 ```mermaid
 flowchart LR
@@ -47,13 +47,13 @@ flowchart LR
     PLT_011["PLT-011 [x]"]
     PLT_012["PLT-012 [x]"]
     PLT_013["PLT-013 [x]"]
-    PLT_014["PLT-014 [ ]"]
-    PLT_015["PLT-015 [ ]"]
-    PLT_016["PLT-016 [ ]"]
-    PLT_017["PLT-017 [ ]"]
-    PLT_018["PLT-018 [ ]"]
-    PLT_019["PLT-019 [ ]"]
-    PLT_020["PLT-020 [ ]"]
+    PLT_014["PLT-014 [x]"]
+    PLT_015["PLT-015 [x]"]
+    PLT_016["PLT-016 [x]"]
+    PLT_017["PLT-017 [x]"]
+    PLT_018["PLT-018 [x]"]
+    PLT_019["PLT-019 [x]"]
+    PLT_020["PLT-020 [x]"]
     PLT_021["PLT-021 [ ]"]
     PLT_022["PLT-022 [ ]"]
     PLT_023["PLT-023 [ ]"]
