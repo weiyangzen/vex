@@ -10,4 +10,4 @@ bun-jsc	sansha-249	present	Bun 1.3.14 ($HOME/.bun/bin/bun)	ssh sansha-249 "$HOME
 rustc-cargo	sansha-249	present	rustc 1.100.1 / cargo 1.100.1 ($HOME/.cargo/bin/rustc)	ssh sansha-249 "$HOME/.cargo/bin/rustc --version"	32-thread VexCore Rust frontend & parallel workspace compilation	docs/oracle_contract.md#build
 hyperfine	sansha-249	present	hyperfine 1.18.0	ssh sansha-249 "hyperfine --version"	Cold-start W1 paired timing	docs/oracle_contract.md#w1
 liburing	sansha-249	present	liburing-dev on Linux 7.0.0-44-generic	ssh sansha-249 "pkg-config --modversion liburing"	Zero-copy io_uring completion async I/O (CIO-001/W3)	docs/oracle_contract.md#w3
-lean-lake	local-mac	present	elan lean + lake (/Users/wangweiyang/.elan/bin/lake)	lake --version && lean --version	b3elean stack certification and Lean 4 formal oracle proofs	formal/Specs/README.md
+lean-lake	local-mac	present	elan lean + lake ($HOME/.elan/bin/lake)	lake --version && lean --version	b3elean stack certification and Lean 4 formal oracle proofs	formal/Specs/README.md
