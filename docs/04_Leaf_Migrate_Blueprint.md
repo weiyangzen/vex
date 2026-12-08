@@ -42,12 +42,12 @@ revision: v3
   - capability: mig_cross_os_dist
   - canon: [C-ZIG]
 
-- [ ] [MIG-004] Build browser hot-plug bundler (`vex-web`: `.wasm` + `.wgsl` WebGPU compute + auto `.mjs`/`.d.ts`) verified live inside V8 WebAssembly with zero-copy linear memory guards
+- [ ] [MIG-004] Build browser & future-browser web layer (`vex-web`: declarative `WebIDL/WIT -> VEX` instant API generator + reactive `Signal<T>`/`Handle<Node>` SoA scene tree + `.wasm`/`name` + `.wgsl` WebGPU + auto `.mjs`/`.d.ts`) verified live in V8 WebAssembly & native C-ABI parity
   - layer: L5
   - depends_on: [MIG-002, MIG-003, plt#PLT-009]
   - owned_paths: targets/migrate/web_plug/, verify/gates/MIG-004.sh
   - oracle: verify/gates/MIG-004.sh
   - tier: T2
-  - budget: loc<3500
+  - budget: loc<4800
   - capability: mig_web_hotplug
   - canon: [C-V8, C-MLIR, C-ZIG]

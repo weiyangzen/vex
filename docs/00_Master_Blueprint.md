@@ -24,6 +24,7 @@ DECIDE co_design=monorepo_3tier_stack because language invariants and MLIR lower
 DECIDE w6_1t_target_calibration=18.0x_roofline_grounded because measured 9950X3D2 96MiB L3 V-Cache read-only gather roofline on 8-core CCD0 is 6.884ms (22.0x vs V8 1T 151.63ms) and dual-CCD Infinity Fabric barrier roofline is 5.56ms (27.3x) — canon L-001; VEX 19.16x [18.63x, 19.70x] hits 87% of hardware ceiling while W6_pool clears >=6.0x at 8.17x [7.32x, 9.13x]; else scale W6 graph > 256MiB DRAM-bound
 DECIDE wave3_roi_scope=v8_1to1_gap_plus_lean4_mbt_plus_hotplug because in non-trivial web/Node/edge/AI workloads V8 consumes 75-99% while browser HTML/CSS/DOM is negative ROI; 1:1 V8 learn exposes non-API invariants (OOM quotas, StackGuard interrupts, ArrayBuffer detach leases, NaN/overflow, JSON DoS) that Lean 4 executable state machines turn into 100% transition coverage obligations; else build browser from scratch (rejected)
 DECIDE pluggability_strategy=napi_and_web_bridges because zero-copy N-API (.node) and Wasm+WGSL (.mjs/.d.ts) drop directly into existing Node/Bun/Electron/Chrome hosts with <5k LOC per bridge and zero v8.h C++ ABI coupling; else implement 250k LOC dynamic ECMA-262 VM
+DECIDE web_browser_readiness=webidl_wit_bindgen_plus_reactive_soa because future browser & web-API velocity requires declarative WebIDL/WIT->VEX instant API codegen (emitting typed Vex effect headers, Chrome .mjs/.d.ts glue, native browser C-ABI host stubs, and Lean 4 contract stubs) paired with web-dev-friendly zero-GC fine-grained Signal<T>/Handle<Node> SoA scene trees targeting both --target web today and --target native future VEX browsers; else manual per-API bindings
 ```
 
 ## Checklist
@@ -55,7 +56,7 @@ DECIDE pluggability_strategy=napi_and_web_bridges because zero-copy N-API (.node
   - budget: loc<1500
   - canon: [C-V8, C-ZIG, C-MLIR, C-TB]
 
-- [ ] [M-004] Execute 1:1 `b3ehive learn` (`depth=why`) across 16 core V8 source files (8 subsystems) and synthesize VEX-vs-V8 gap & Lean 4 obligation matrix
+- [x] [M-004] Execute 1:1 `b3ehive learn` (`depth=why`) across 16 core V8 source files (8 subsystems) and synthesize VEX-vs-V8 gap & Lean 4 obligation matrix
   - layer: L4
   - depends_on: [M-001, M-003]
   - owned_paths: docs/learn/files/v8_deep/, docs/learn/v8_gap_matrix.md, verify/gates/M-004.sh
