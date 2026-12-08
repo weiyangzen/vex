@@ -85,3 +85,12 @@ DECIDE wave4_formal_boundary=tcb_plus_vexhir_translation_validation because exte
   - tier: T3
   - budget: loc<1500
   - canon: [C-V8, C-MVS, C-KOKA, C-MLIR, C-SOA]
+
+- [ ] [M-007] Wave 5 Open-Core `Vex v1.3` Ecosystem Compatibility & Real-OS-Sandbox Closure: accept Apache-2.0 `VexHostABI v2` (`PLT-015`), streaming SIMD byte cursors (`PLT-014`), persistent `SoaStore` (`PLT-016`), real OS sandboxing (`PLT-017`), open protocol WIT IDLs (`PLT-018`), async TLS/TCP reactor (`PLT-019`), dev/AI-agent compat pack (`PLT-020`), and 42/42 `StackCert.lean`
+  - layer: L10
+  - depends_on: [M-006, plt#PLT-014, plt#PLT-015, plt#PLT-016, plt#PLT-017, plt#PLT-018, plt#PLT-019, plt#PLT-020]
+  - owned_paths: verify/waves/wave5_receipt.json, formal/StackCert.lean, verify/gates/M-007.sh
+  - oracle: verify/gates/M-007.sh
+  - tier: T3
+  - budget: loc<1500
+  - canon: [C-V8, C-MVS, C-KOKA, C-ZIG, C-SOA]

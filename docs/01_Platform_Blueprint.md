@@ -142,3 +142,73 @@ revision: v3
   - budget: loc<4500
   - capability: lean4_hir_translation_validation
   - canon: [C-KOKA, C-SOA, C-MLIR]
+
+- [ ] [PLT-014] Build `Vex v1.3` streaming `ByteCursor` & zero-copy SIMD header/boundary scanner kernels compiled via `VexHIR` + Lean 4 TV (Apache-2.0 open core)
+  - layer: L9
+  - depends_on: [top#M-006, PLT-011, PLT-012, PLT-013]
+  - owned_paths: platform/vex_v13_bytes/, verify/gates/PLT-014.sh
+  - oracle: verify/gates/PLT-014.sh
+  - tier: T2
+  - budget: loc<4200
+  - capability: vex_streaming_byte_simd_kernels
+  - canon: [C-MVS, C-SOA, C-ZIG]
+
+- [ ] [PLT-015] Build `VexHostABI v2` shared-memory ring IPC & cross-process `ExternalBufferLease` (`WebIDL/WIT -> VEX/Rust/C11` zero-copy host boundary)
+  - layer: L9
+  - depends_on: [top#M-006, PLT-009, PLT-011, PLT-012]
+  - owned_paths: platform/host_abi_v2/, verify/gates/PLT-015.sh
+  - oracle: verify/gates/PLT-015.sh
+  - tier: T2
+  - budget: loc<4000
+  - capability: vex_host_abi_v2_shm_ipc
+  - canon: [C-V8, C-ZIG]
+
+- [ ] [PLT-016] Build persistent mmap-backed `SoaStore<T>` columnar bridge (zero-copy `Table<T>` views over WAL/FTS/vector blocks with 30-bit Perceus sticky read pinning)
+  - layer: L9
+  - depends_on: [PLT-015]
+  - owned_paths: platform/soa_store/, verify/gates/PLT-016.sh
+  - oracle: verify/gates/PLT-016.sh
+  - tier: T2
+  - budget: loc<4500
+  - capability: vex_persistent_soa_store_bridge
+  - canon: [C-SOA, C-KOKA]
+
+- [ ] [PLT-017] Build real OS-level sandbox substrate (`macOS Seatbelt`, `Linux seccomp-bpf + Landlock + userns`, `Windows AppContainer` + Wasm/process memory guard) replacing in-process-only isolation
+  - layer: L9
+  - depends_on: [PLT-003, PLT-009, PLT-015]
+  - owned_paths: platform/os_sandbox/, verify/gates/PLT-017.sh
+  - oracle: verify/gates/PLT-017.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: vex_real_os_sandbox_substrate
+  - canon: [C-V8, C-TB]
+
+- [ ] [PLT-018] Publish Apache-2.0/CC0 open protocol WIT IDLs (`SemanticMembrane.wit`, `HitlSignedReceipt.wit`, `AgentCapabilityManifest.wit`) — schemas & generated bindings only
+  - layer: L9
+  - depends_on: [PLT-015]
+  - owned_paths: platform/open_idls/, verify/gates/PLT-018.sh
+  - oracle: verify/gates/PLT-018.sh
+  - tier: T1
+  - budget: loc<2500
+  - capability: open_protocol_wit_idls
+  - canon: [C-MVS, C-ZIG]
+
+- [ ] [PLT-019] Build production multi-op async network & TLS 1.3 reactor (`io_uring`/`kqueue`/`IOCP` + TLS + SSRF-pinned DNS + DST deterministic replay, retiring 4-op `pal_uring.c` limit)
+  - layer: L9
+  - depends_on: [PLT-003, PLT-015, PLT-017]
+  - owned_paths: platform/async_net_tls/, verify/gates/PLT-019.sh
+  - oracle: verify/gates/PLT-019.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: vex_async_io_tls_reactor
+  - canon: [C-TB, C-ZIG]
+
+- [ ] [PLT-020] Build max-compatibility Developer & AI-Agent Pack (`vex-napi` v2 async worker bridge, `vex-wasm` surface hooks, `vex-lsp` v1.3 + MCP codegen server)
+  - layer: L9
+  - depends_on: [PLT-014, PLT-015, PLT-018]
+  - owned_paths: platform/dev_compat_pack/, verify/gates/PLT-020.sh
+  - oracle: verify/gates/PLT-020.sh
+  - tier: T2
+  - budget: loc<4200
+  - capability: vex_dev_agent_compat_pack
+  - canon: [C-ZIG, C-MLIR]
