@@ -3,191 +3,207 @@
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Lean 4: 65 Theorems · 0 sorry](https://img.shields.io/badge/Lean_4-65_Theorems_%C2%B7_0_sorry-2ea44f.svg)](formal/Proofs/VexModel.lean)
+[![Lean 4: 102 Theorems · 0 sorry](https://img.shields.io/badge/Lean_4-102_Theorems_%C2%B7_0_sorry-2ea44f.svg)](formal/Proofs/VexHirTV.lean)
+[![VexHIR TV: 19/19 Certified](https://img.shields.io/badge/VexHIR_TV-19%2F19_Certified-2ea44f.svg)](verify/waves/wave4_receipt.json)
 [![State Coverage: 100%](https://img.shields.io/badge/Lean_4_MBT-89%2F89_Reachable_(100%25)-2ea44f.svg)](verify/formal_mbt/mbt_coverage_receipt.json)
-[![Zero External Crates](https://img.shields.io/badge/Rust_Deps-0_External_Crates-informational.svg)](platform/hardening/Cargo.toml)
+[![Zero External Crates](https://img.shields.io/badge/Rust_Deps-0_External_Crates-informational.svg)](verify/waves/wave4_receipt.json)
 
 > **A 16-core 3D V-Cache workstation with two RTX 3090s should not spend 90% of its time waiting on a 1995 single-threaded dynamic object graph.**
 
-**VEX** is a co-designed **AI-native, zero-GC, pure-static language (`Vex`)** and **decoupled MLIR-20 / LLVM-20 / GPU / Wasm engine (`VexCore`)**. Instead of bolting another JIT tier onto JavaScript's dynamic heap, VEX leaves 1995 dynamic scripting baggage behind — dedicating that complexity budget to columnar SoA memory, Lean 4-proved parallel pure effects, finite-width sandbox state machines, and zero-copy hot-plug bridges into Node.js, Bun, and browsers.
+**VEX** is a co-designed **compiler-friendly, AI-native, zero-GC, pure-static language (`Vex v1.2`)** and **decoupled tri-backend engine (`VexCore`)**. Instead of bolting another JIT tier onto JavaScript's dynamic heap, VEX drops 1995 dynamic scripting baggage and compiles a **single `.vx` source of truth** through Lean 4 translation-validated `VexHIR` into:
 
-| Dimension (Measured vs Node.js `v22.14.0` V8) | Result | Scope & Receipt |
+- **Zero-LLVM C11 native binaries (`< 0.1 s` cold `vex run`)** using only system `cc`,
+- **Zero-copy Node.js / Bun `.node` addons & multi-tenant HTTP Edge sandboxes** (`@export(napi | faas)`, zero `node-gyp`),
+- **Direct CUDA PTX (`sm_86`), WebGPU `.wgsl`, and binary SPIR-V** (`@shader(workgroup = N)`, zero `nvcc` / zero `.cu`), and
+- **Pure-Rust zero-LLVM WebAssembly (`.wasm` + `.mjs`/`.d.ts`)** with bit-exact Web == Native `CRC32` parity.
+
+| Dimension (vs Node.js `v22.14.0` V8 & Standalone Gates) | Result | Scope & Receipt |
 | :--- | :---: | :--- |
-| **Native CPU Latency** (6-arm geomean: `W1, W3–W6_pool`) | **`22.70x`** | Cold start, I/O, SoA, SIMD, multi-core ([receipt](verify/waves/wave2_receipt.json)) |
-| **100-Sandbox Memory Density** (`W2` Linux PSS) | **`159.11x`** (`6.21 MiB` vs `987.71 MiB`) | `/proc/smaps_rollup` PSS ([receipt](targets/cpu_io/edge_pack/w1_w2_w4_receipt_sansha249.json)) |
-| **GPU Kernel Offload** (`W7`, RTX 3090 CUDA) | **`572.54x`** kernel (`0.146 ms` vs `83.46 ms`) | Kernel-only; see wall-time note below ([receipt](targets/parallel_gpu/gpu_offload/w7_receipt_sansha249.json)) |
-| **Node.js / Bun Hot-Plug** (`vex-napi` `.node`) | **`8.00x–24.14x`** (Bun **`35.56x`**) | Zero-copy N-API v8, no `node-gyp` ([receipt](targets/cpu_io/napi_plug/napi_receipt_sansha249.json)) |
-| **Browser Wasm Scene Tree** (`vex-web`, 10k nodes) | **`11.15x`** vs JS VDOM (Web == Native CRC32) | Live V8 Wasm + WebIDL/WIT codegen ([receipt](targets/migrate/web_plug/web_plug_receipt_sansha249.json)) |
-| **Lean 4 Proofs & Lock-Step MBT** | **`65`** public theorems · **`89/89 (100%)`** cells | `0 sorry`, ASan/UBSan/TSan PASS ([receipt](verify/formal_mbt/mbt_coverage_receipt.json)) |
+| **Zero-LLVM Local Run** (`vex run`, C11 fallback) | **`45.6 ms`** Linux / **`86.6 ms`** Mac cold (`6.0 ms` cached) | Representative `PLT-012` gate timings (`< 300 ms` budget), zero LLVM-20 ([gate](verify/gates/PLT-012.sh)) |
+| **`.vx` -> Node/Bun Hot-Plug** (`@export(napi)` `.node`) | **`7.85x–17.87x`** Node · **`27.66x`** Bun | 100% `.vx`-compiled (retired `kernels.c` in Wave 4), 9/9 safety ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
+| **Multi-Tenant Edge Runner** (`vex-edge-serve`) | **`2.28 MiB`** / 100 tenants · **`3/3`** hostile attacks isolated | Linux `/proc/smaps_rollup` PSS (`23.38 KiB/tenant`) ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
+| **`.vx @shader` GPU Offload** (RTX 3090 direct PTX) | **`697.09x`** kernel (`0.120 ms` vs `83.89 ms`) | 100% `.vx -> PTX` (zero `nvcc`/`.cu`), exact `argmax` ([receipt](targets/parallel_gpu/shader_dogfood/gpu004_receipt_sansha249.json)) |
+| **`.vx` -> Pure-Rust Wasm32** (10k-node interactive demo) | **`5.54x`** vs JS VDOM · **`7,005 B`** `.wasm` | 5-way bit-exact `CRC32 0xcdd752c7` (macOS/Linux Wasm == C11 == JS) ([receipt](targets/migrate/web_demo/mig005_receipt_sansha249.json)) |
+| **Native CPU Baseline** (`W1, W3–W6_pool` 6-arm geomean) | **`22.70x`** · `W2` 100-sandbox PSS **`159.11x`** | Full-spectrum native suite + `100,828 LOC` compile in `1.05 s` ([receipt](verify/waves/wave2_receipt.json)) |
+| **Lean 4 Proofs, `VexHIR` TV & Lock-Step MBT** | **`102`** theorems · **`19/19`** live TV · **`89/89 (100%)`** MBT | `0 sorry`, `0` custom axioms, ASan/UBSan/TSan PASS ([receipt](verify/waves/wave4_receipt.json)) |
 
 ---
 
-## What `Vex` Looks Like
+## What `Vex v1.2` Looks Like
 
-No tracing GC. No Rust `'a` lifetime annotations. No hidden object shapes. Every function declares its effect locally, and `Table<T>` stores structs in 64-byte-aligned Struct-of-Arrays (SoA) columns that lower directly into strided MLIR/LLVM loops:
+No tracing GC. No Rust `'a` lifetime puzzles. No hidden object shapes. Every function states its effect and deployment boundary in plain syntax, while `Table<T>` stores structs in 64-byte-aligned Struct-of-Arrays (SoA) columns that `VexHIR` fuses into single-pass loops — verified by Lean 4 before codegen:
 
 ```vex
-module physics::integrator;
+module vex::w4_bodies;
 
 struct Body {
     x: f64, y: f64,
     vx: f64, vy: f64,
-    mass: f64,
+    mass: f64, dt_inv_m: f64,
 }
 
-fn step_bodies(bodies: inout Table<Body>, dt: f64) -> f64
+@export(napi, batch)
+fn step_bodies_vx(bodies: inout Table<Body>, dt: f64, steps: i64) -> Result<f64, i32>
     effect(pure)
     pre(dt > 0.0)
-    post(ke -> ke >= 0.0)
 {
-    bodies.where(b -> b.mass > 0.0).update(b -> {
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-    });
-    return bodies
-        .where(b -> b.mass > 0.0)
+    let checked_steps: i64 = div_checked(steps, 1i64)?;
+    if checked_steps > 0i64 {
+        bodies.where(b -> b.mass > 0.0).update(b -> {
+            b.dt_inv_m = dt / b.mass;
+        });
+        for _s in 0i64..checked_steps {
+            bodies.update(b -> {
+                let r2: f64 = (b.x * b.x + b.y * b.y) + 1.0;
+                let inv_r: f64 = 1.0 / sqrt_pure(r2);
+                let coeff: f64 = (-16.0 * inv_r * inv_r * inv_r - 0.0625) * b.dt_inv_m;
+                b.vx = (b.vx + b.x * coeff) * 0.99609375;
+                b.vy = (b.vy + (b.y * coeff - 9.8125 * dt)) * 0.99609375;
+                b.x = b.x + b.vx * dt;
+                b.y = b.y + b.vy * dt;
+            });
+        }
+    }
+    return ok(bodies.where(b -> b.mass > 0.0)
         .map(b -> 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy))
-        .sum(v -> v);
+        .sum(v -> v));
 }
 ```
 
-Four co-designed rules do the heavy lifting:
+Four co-designed rules make `Vex` simultaneously **compiler-friendly** and **AI-friendly**:
 
-1. **Canonical zero-sugar syntax** — one unambiguous form per construct, strictly acyclic module DAGs, and structured JSON `fix_hint` diagnostics built for parallel compilation (`100,828 LOC` across 100 modules in `1.05 s` Dev / `4.13 s` Release on 32 threads).
-2. **Mutable Value Semantics (MVS) + `Pool<T>` / `Handle<T>`** — flat C-ABI value structs, explicit `inout` exclusivity, Perceus reuse, and finite 32-bit generational handles (`RETIRED_GEN = 0xFFFFFFFF`) immune to use-after-free and ABA bugs.
-3. **Algebraic Effect Lattice (`pure <= io <= async`)** — `VexFormal.pure_disjoint_commute` proves in Lean 4 that disjoint `effect(pure)` passes commute across arbitrary thread schedules, breaking JavaScript's single-thread lock safely.
-4. **Columnar `Table<T>` Deforestation** — `.where` / `.update` / `.map` / `.sum` chains fuse in `VexHIR` into single-pass SIMD loops with zero intermediate heap allocations.
+1. **Canonical zero-sugar syntax + structured diagnostics** — one unambiguous form per construct, 12 explicit scalar widths (`u8..f64`, `f16`, `u8_clamped`) with zero implicit coercion (`VEX3101`), strictly acyclic module DAGs (`100,828 LOC` across 100 modules in `1.05 s` Dev / `4.13 s` Release on 32 threads), and JSON `fix_hint` + `vex-lsp-lite` quick-fixes built for both humans and coding agents.
+2. **Mutable Value Semantics (MVS) + lexical `lease` + `Pool<T>` / `Handle<T>`** — flat C-ABI structs, explicit `inout` exclusivity with automatic $O(k^2)$ `noalias` guards, and zero-alloc `Result<T, E>` + `?` with uncatchable `!Terminate`. Lexical `lease(buf)` blocks `detach`/`resize`/`memory.grow` while borrowed, paired with unified 30-bit Perceus sticky reuse (`RC_STICKY = -0x4000_0000`) and finite 32-bit generational handles (`RETIRED_GEN = 0xFFFFFFFF`).
+3. **Algebraic Effect Lattice (`pure <= io <= async`)** — `VexFormal.pure_disjoint_commute` proves in Lean 4 that disjoint `effect(pure)` passes commute across arbitrary thread schedules, breaking JavaScript's single-thread lock without data races (`SharedSlice<T>` enforces atomic-only access).
+4. **Columnar `Table<T>` Deforestation + Static CSR Reactives + `@shader`** — `.where` / `.update` / `.map` / `.sum` chains fuse into single-pass loops with zero temporary heap allocations; `signal` / `derived` lower to static CSR `u64` dirty-bitsets; `@shader(workgroup = N)` lowers one `.vx` kernel straight to CUDA PTX, WGSL, and SPIR-V.
 
 ---
 
 ## Architecture at a Glance
 
 ```text
-  .vx Source / .webidl & .wit Interface Specs
+  .vx v1.2 Source (14 real .vx programs, 1,004 LOC) / .webidl & .wit Interface Specs
                  │
                  ▼
-  ┌──────────────────────────────┐   32-thread acyclic Rust frontend (0 external crates)
-  │  platform/frontend + spec    │   MVS exclusivity · Effect lattice · pre/post contracts
-  └──────────────┬───────────────┘
+  ┌─────────────────────────────────┐  Acyclic zero-dep Rust frontend + vex-lsp-lite
+  │ platform/{spec,frontend,vex_v12,│  12 scalars · MVS · Result+? · lease · SharedSlice
+  │          lsp_lite}              │  @export · @shader · signal/derived CSR · fix_hint
+  └──────────────┬──────────────────┘
                  ▼
-  ┌──────────────────────────────┐   Deforestation · Auto-SoA · Perceus FBIP reuse
-  │       platform/hir           │   Pure dependency graph · Strict IEEE-754 parity
-  └──────────────┬───────────────┘
+  ┌─────────────────────────────────┐  Deforestation · Auto-SoA (64B) · 30-bit Perceus
+  │  platform/hir + VexHIR v1.2     │══▶ formal/ vex_hir_tv (Lean 4 Translation Validation:
+  └──────────────┬──────────────────┘    37 theorems, 19/19 live TV_PASS before codegen)
                  ▼
-  ┌─────────────────────────────────────────────────────────────────────┐
-  │                 Decoupled Backends & Hot-Plug Bridges               │
-  │  MLIR-20 / LLVM-20 (-O3, AVX-512, Cross-OS)  │  CUDA PTX / SPIR-V   │
-  │  vex-napi (Node-API v8 .node, zero node-gyp) │  vex-web (.wasm/.wgsl)│
-  └──────────────┬──────────────────────────────────────────────────────┘
+  ┌─────────────────────────────────────────────────────────────────────────┐
+  │                 Tri-Backend Zero-Friction Execution Spine               │
+  │  1. Fast Path: VexHIR -> ISO C11 (<0.1s vex run, zero LLVM, napi/faas)  │
+  │  2. Web Path:  Pure-Rust VexHIR -> Wasm32 + .mjs/.d.ts + .wgsl (0 LLVM) │
+  │  3. Turbo:     MLIR-20 / LLVM-20 (-O3, AVX-512) · Direct PTX / SPIR-V   │
+  └──────────────┬──────────────────────────────────────────────────────────┘
                  ▼
-  ┌──────────────────────────────┐   VirtualCage (PROT_NONE) · TaggedHandle · StackGuard
-  │ platform/{pal,runtime_mem,   │   SandboxQuota · ExternalBufferLease · RFC 8259 JSON
-  │          hardening}          │   Fair FutexQueue · Seeded SipHash-1-3
-  └──────────────┬───────────────┘
+  ┌─────────────────────────────────┐  VirtualCage (PROT_NONE) · TaggedHandle · StackGuard
+  │ platform/{pal,runtime_mem,      │  SandboxQuota · ExternalBufferLease · RFC 8259 JSON
+  │          hardening}             │  Fair FutexQueue · Seeded SipHash-1-3
+  └──────────────┬──────────────────┘
                  ▼
-  ┌──────────────────────────────┐   Lean 4: VexFormal + VexModel (65 theorems, 0 sorry)
-  │   formal/ + verify/          │   Lock-step MBT (89/89 = 100% cells) · ASan/UBSan/TSan
-  └──────────────────────────────┘
+  ┌─────────────────────────────────┐  Lean 4: VexFormal(18) + VexModel(47) + VexHirTV(37)
+  │   formal/ + verify/             │  = 102 theorems (0 sorry) · MBT 89/89 (100%) · TSan
+  └─────────────────────────────────┘
 ```
 
 | Directory | Role | Contents |
 | :--- | :--- | :--- |
-| [platform/](platform/) | Language & engine core | `spec/`, `pal/`, `runtime_mem/`, `hardening/`, `frontend/`, `hir/`, `mlir_backend/` |
-| [targets/cpu_io/](targets/cpu_io/) | CPU, I/O & Node/Bun bridge | `io_runtime/` (`io_uring`/DST), `codecs/` (SIMD JSON/BLAKE3), `edge_pack/`, `ffi_wasm/`, `napi_plug/` |
-| [targets/parallel_gpu/](targets/parallel_gpu/) | Multi-core & GPU offload | `multicore/` (M:N work-stealing), `simd_tiling/`, `gpu_offload/` (CUDA PTX / SPIR-V) |
-| [targets/migrate/](targets/migrate/) | Migration, Cross-OS & Web | `ts_to_vex/`, `diff_fuzz/` (60/60 parity), `cross_dist/` (8 targets), `web_plug/` (WebIDL/WIT + Wasm/WGSL) |
-| [formal/](formal/) | Lean 4 proofs & oracle | `VexFormal` (18 theorems), `VexModel` (47 theorems), `coverage_obligations.json`, `StackCert.lean` |
-| [verify/](verify/) | Oracle harness & MBT | Frozen `W1–W8` runner, `formal_mbt/` (100% Lean-guided coverage + sanitizers), `gates/`, `waves/` |
-| [vexlang/](vexlang/) | Language evolution log | 7 engineering reflections + index charting Vex `v1.1 -> v2.0` |
+| [platform/](platform/) | Language, tri-backend core & LSP | `spec/`, `pal/`, `runtime_mem/`, `hardening/`, `frontend/`, `hir/`, `mlir_backend/`, `vex_v12/`, `c11_backend/` (`vex` CLI), `lsp_lite/` (`vex-lsp-lite`) |
+| [targets/cpu_io/](targets/cpu_io/) | CPU, I/O, N-API & Edge Runner | `io_runtime/`, `codecs/`, `edge_pack/`, `ffi_wasm/`, `napi_plug/` (`vx_src/*.vx`), `edge_runner/` (`vex-edge-serve`) |
+| [targets/parallel_gpu/](targets/parallel_gpu/) | Multi-core & `.vx @shader` GPU | `multicore/` (M:N work-stealing), `simd_tiling/`, `gpu_offload/`, `shader_dogfood/` (`.vx -> PTX/WGSL/SPIR-V`, zero `.cu`) |
+| [targets/migrate/](targets/migrate/) | Migration, Cross-OS & Web Wasm | `ts_to_vex/`, `diff_fuzz/` (60/60 parity), `cross_dist/` (8 targets), `web_plug/`, `wasm_backend/` (`vex-wasm`), `web_demo/` (`scene_grid.vx` + `index.html`) |
+| [formal/](formal/) | Lean 4 proofs & TV validator | `VexFormal` (18), `VexModel` (47), `VexHirTV` (37) = **102 theorems**, `vex_model_oracle`, `vex_hir_tv`, `StackCert.lean` (34/34) |
+| [verify/](verify/) | Oracle harness, MBT & closures | Frozen `W1–W8` runner, `formal_mbt/` (100% Lean-guided MBT), `gates/` (34 gates), `waves/wave{2,3,4}_receipt.json` |
+| [vexlang/](vexlang/) | Constitution & evolution log | [ARCHITECTURE_CONSTITUTION.md](vexlang/ARCHITECTURE_CONSTITUTION.md) + 7 engineering reflections + `v1.1 -> v2.0` roadmap |
 
-Codebase footprint: **64,426 LOC** across Rust, C11, Lean 4, MLIR, JS/Wasm, and WebIDL/WIT — **zero external crates.io packages**, **zero npm packages**, and **zero `node-gyp`**.
+Codebase footprint: **`83,126 LOC`** (`platform: 25,807` · `formal: 6,953` · `targets: 39,925` · `verify: 10,441`) across **`24` Cargo manifests** — **zero external crates.io packages**, **zero npm packages**, and **zero `node-gyp`**.
 
 ---
 
-## Benchmarks: Native, Node/Bun Hot-Plug, and Browser Wasm
+## Benchmarks: Single-Source `.vx` Dogfooding & Native Suite
 
-All timed comparisons use paired **`ABBA/BAAB`** trials (`N = 7` valid pairs, warmups discarded, 95% bootstrap CI) against pinned **Node.js `v22.14.0` (V8)** and **Bun `1.3.14` (JSC)** on an **AMD Ryzen 9 9950X3D2** (16C/32T, 192 MiB L3 3D V-Cache, AVX-512) + **2× NVIDIA RTX 3090**, governed by [docs/oracle_contract.md](docs/oracle_contract.md). Every row below explicitly states its statistic (`mean` or `median`) and exact code path so you can separate `.vx` compiler output from hand-written runtime/bridge kernels.
+All head-to-head benchmark comparisons vs pinned **Node.js `v22.14.0` (V8)** and **Bun `1.3.14` (JSC)** use paired **`ABBA/BAAB`** trials (`N = 7` valid pairs, warmups discarded, 95% CI, serialized via `flock`) on an **AMD Ryzen 9 9950X3D2** (16C/32T, 192 MiB L3 3D V-Cache, AVX-512) + **2× NVIDIA RTX 3090**, governed by frozen [docs/oracle_contract.md](docs/oracle_contract.md).
 
-### 1. Native `VexCore` Full-Spectrum Suite (`W1–W8`)
+### 1. Wave 4 Single-Source-of-Truth `.vx` Dogfooding (Zero Hand-Written Kernels)
 
-| Workload | V8 (`Node v22.14.0`, mean) | `VexCore` (mean) | Geomean Speedup (95% CI) | Code Path & Measurement Notes |
+Every benchmark below compiles directly from real `.vx` files in this repository — passing Lean 4 `vex_hir_tv` translation validation before emitting native C11, `.node`, CUDA PTX, or `.wasm` (retiring `kernels.c`, `w7_cuda.cu`, and hand-assembled Wasm from all Wave 4 paths; Wave 3 prototypes stay frozen only for historical gates):
+
+| Target & `.vx` Source | JS / V8 Baseline | `.vx`-Compiled Output | Geomean Speedup (95% CI) | Parity, Memory & Verification Notes |
 | :--- | ---: | ---: | :---: | :--- |
-| **`W1`** Cold Start (`200` spawns) | `2,288.4 ms` (`11.44 ms/ea`) | `62.5 ms` (`0.313 ms/ea`) | **`36.59x`** `[36.01x, 37.18x]` | Dead-stripped AOT ELF (`edge_pack` prototype) |
-| **`W2`** 100-Sandbox Memory (`PSS`) | `987.71 MiB` (`1,011,419 KiB`) | `6.21 MiB` (`6,357 KiB`) | **`159.11x`** `[158.88x, 159.35x]` | `/proc/smaps_rollup` PSS across 100 live sandboxes (projected 1,000: `9,876 MiB` vs `61.95 MiB`) |
+| **`vex run`** (`hello_physics.vx`, C11 fallback) | — | **`45.6 ms`** Linux / **`86.6 ms`** Mac | **Zero LLVM** (`6.0 ms` cached) | Representative `PLT-012` gate timings (`< 300 ms` budget, system `cc` only); `3/3` Lean TV PASS in `M-006` ([gate](verify/gates/PLT-012.sh), [receipt](verify/waves/wave4_receipt.json)) |
+| **`W4_vx` N-API** (`w4_bodies.vx -> .node`, Node v22) | `10.57 ms` (med) | `1.34 ms` (med) | **`7.85x`** `[7.84x, 7.86x]` | 65,536 bodies × 50 steps, `rel_err < 1e-11`, 9/9 safety PASS, zero `kernels.c` ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
+| **`W5_vx` N-API** (`w5_scan_hash.vx -> .node`, Node / Bun) | `185.98 ms` / `286.90 ms` (med) | `10.41 ms` / `10.39 ms` (med) | Node **`17.87x`** `[17.86x, 17.89x]` · Bun **`27.66x`** `[27.55x, 27.84x]` | 16 MiB strict RFC 3629 UTF-8 + SipHash-1-3 (`1,539.8 MiB/s` on Bun) ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
+| **`W3_vx` N-API** (`w3_json_edge.vx -> .node`, Node v22) | `112.22 ms` (med) | `9.83 ms` (med) | **`11.55x`** `[11.37x, 11.74x]` | Strict RFC 8259 depth-64 + duplicate keys + lone surrogates + SipHash-1-3 ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
+| **Edge Runner** (`vex-edge-serve` + `w3_json_edge.vx`) | — | **`2.28 MiB`** / 100 tenants | **`3/3`** hostile attacks isolated | Linux `/proc/smaps_rollup` PSS (`2,338 KiB`); blocks depth-128 (`422`), oversize/quota (`413`), spin-DoS (`408` in `52.1 ms`) ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
+| **`W7_vx` GPU** (`w7_stencil_vsearch.vx -> PTX`, RTX 3090) | `83.89 ms` (mean) | `0.120 ms` kernel / `0.163 ms` launch+sync+D2H (mean) | **`697.09x`** `[678.62x, 716.06x]` | Direct `.vx -> PTX sm_86` (zero `nvcc`/`.cu`), `max_rel_err 1.84e-7`, 7/7 exact `argmax`; launch+sync+D2H (excl. 80 MiB H2D) **`513.90x`**; cold in-process `wall_ms`: `251.94 ms` (`303.82 ms` proc-wall incl. `cuCtxDestroy`) vs Node `179.75 ms` ([receipt](targets/parallel_gpu/shader_dogfood/gpu004_receipt_sansha249.json)) |
+| **`Web Demo`** (`scene_grid.vx -> Wasm32`, 10k nodes × 30f) | `21.90 ms` (mean) | `3.95 ms` (mean) | **`5.54x`** `[5.43x, 5.64x]` | Pure-Rust zero-LLVM `7,005 B` `.wasm` (`817 B` `name` sec); **5-way bit-exact `CRC32 0xcdd752c7`** (macOS & Linux Wasm == macOS & Linux C11 Native == JS Ref; Linux receipt + `MIG-005.sh` cross-OS gate); `memory.grow` epoch guard PASS ([receipt](targets/migrate/web_demo/mig005_receipt_sansha249.json)) |
+
+### 2. Full-Spectrum Native `VexCore` Baseline (`W1–W8`, Wave 2)
+
+Preserved native engine measurements against Node.js `v22.14.0` ([wave2_receipt.json](verify/waves/wave2_receipt.json)):
+
+| Workload | V8 (`Node v22.14.0`, mean) | `VexCore` (mean) | Geomean Speedup (95% CI) | Scope & Notes |
+| :--- | ---: | ---: | :---: | :--- |
+| **`W1`** Cold Start (`200` spawns) | `2,288.4 ms` (`11.44 ms/ea`) | `62.5 ms` (`0.313 ms/ea`) | **`36.59x`** `[36.01x, 37.18x]` | Dead-stripped AOT ELF (`edge_pack`) |
+| **`W2`** 100-Sandbox Memory (`PSS`) | `987.71 MiB` (`1,011,419 KiB`) | `6.21 MiB` (`6,357 KiB`) | **`159.11x`** `[158.88x, 159.35x]` | `/proc/smaps_rollup` PSS across 100 live sandboxes |
 | **`W3`** Zero-Copy HTTP/JSON I/O | `49.75 ms` | `3.63 ms` | **`13.72x`** `[12.91x, 14.58x]` | Schema-specialized Rust SIMD codecs + `io_uring` |
 | **`W4`** ECS / SoA Compute | `157.50 ms` | `3.42 ms` | **`46.18x`** `[42.92x, 49.69x]` | `.vx` -> `VexHIR` -> MLIR-20/LLVM-20 AOT binary |
-| **`W5`** UTF-8 + BLAKE3 Scan | `1,063.34 ms` | `26.23 ms` | **`40.57x`** `[39.07x, 42.13x]` | AVX-512 SIMD scan pipeline (`codecs` Rust/SIMD) |
-| **`W6`** Multi-Core Graph (vs V8 1T) | `154.42 ms` | `8.01 ms` | **`19.28x`** `[18.57x, 20.03x]` | M:N work-stealing runtime; hits 87% of 96 MiB L3 gather roofline ([L-001](canon/lessons.tsv)) |
+| **`W5`** UTF-8 + BLAKE3 Scan | `1,063.34 ms` | `26.23 ms` | **`40.57x`** `[39.07x, 42.13x]` | AVX-512 SIMD scan pipeline |
+| **`W6`** Multi-Core Graph (vs V8 1T) | `154.42 ms` | `8.01 ms` | **`19.28x`** `[18.56x, 20.03x]` | M:N work-stealing runtime (87% of 96 MiB/CCD L3 gather roofline, [L-001](canon/lessons.tsv)) |
 | **`W6_pool`** Multi-Core (vs `worker_threads`) | `63.75 ms` | `8.46 ms` | **`7.54x`** `[6.94x, 8.20x]` | Zero isolate copy, zero STW GC |
-| **`W7`** GPU Kernel Offload (RTX 3090) | `83.46 ms` | `0.146 ms` (kernel) | **`572.54x`** `[566.66x, 578.47x]` | `nvcc` CUDA prototype (`w7_cuda.cu`), kernel-only (`wall_ms` incl. CUDA ctx init: `191.7 ms` vs Node `178.3 ms`); separate `saxpy_kernel.vx` verifies `MLIR-20 -> PTX` lowering |
-| **`W8`** Self-Compile (`100,828 LOC`) | — | `1.05 s` Dev / `4.13 s` Rel | **PASS** (upper `1.31 s` / `4.48 s`) | `vex` compiler frontend/HIR/MLIR emitter (100 modules, 5,800 fns, 32T) |
+| **`W8`** Self-Compile (`100,828 LOC`) | — | `1.05 s` Dev / `4.13 s` Rel | **PASS** (upper `1.31 s` / `4.48 s`) | 100 modules, 5,800 fns, 32 threads |
 
-- **6-arm CPU latency geometric mean (`W1, W3, W4, W5, W6, W6_pool`)**: **`22.70x`** vs Node.js v22 *(composite 8-arm geomean including `W2` PSS and `W7` GPU kernel: `43.34x`)*.
+- **6-arm CPU latency geometric mean (`W1, W3, W4, W5, W6, W6_pool`)**: **`22.70x`** vs Node.js v22 *(8-arm Wave 2 composite including `W2` PSS and Wave 2 `W7` GPU prototype: `43.35x`; superseded in Wave 4 by `.vx`-compiled `W7_vx` above at `697.09x` kernel)*.
 - **V8 differential fuzzer** (`targets/migrate/diff_fuzz/`): **60/60** exact parity (`12.28x` median, `41.40x` SoA pipeline geomean).
-
-### 2. Zero-Copy Node.js & Bun Hot-Plug (`vex-napi`)
-
-Hand-tuned C11 AVX-512 kernels (`targets/cpu_io/napi_plug/src/kernels.c`) linked with Rust `libvex_hardening.a` into `vex_addon.node` (zero `node-gyp`, zero external N-API headers), operating directly on V8/JSC `TypedArray` backing stores:
-
-| Workload | Node v22 JS (median) | `vex-napi` (median) | Node v22 Geomean (95% CI) | Bun 1.3.14 Geomean | Parity & Throughput |
-| :--- | ---: | ---: | :---: | :---: | :--- |
-| **`W4_napi`** (65,536 bodies × 50 steps) | `10.18 ms` | `1.27 ms` | **`8.00x`** `[7.99x, 8.01x]` | **`7.91x`** | Bit-exact (`Object.is`), 8-lane AVX-512 |
-| **`W5_napi`** (16 MiB UTF-8 + SipHash-1-3) | `185.18 ms` | `7.88 ms` | **`24.14x`** `[23.40x, 24.90x]` | **`35.56x`** | `2,030.5 MiB/s` Node / `1,957.6 MiB/s` Bun |
-| **`W3_json_napi`** (400 batches + 10 DoS) | `12.56 ms` | `4.89 ms` | **`2.59x`** `[2.57x, 2.61x]` | **`2.40x`** | Strict RFC 8259 validation (`1,365 MiB/s`); **`3.06x`** faster than V8 `JSON.parse` (validation-only vs JS object construction, plus blocks 10k-deep DoS) |
-
-### 3. Browser & Future-Browser Web Layer (`vex-web`)
-
-Direct zero-dep Rust Wasm32 emitter prototype (`targets/migrate/web_plug/src/wasm_emit.rs`) emitting a `1,480`-byte dead-stripped `.wasm` (with a `211`-byte custom `name` section for DevTools profiling) + `.wgsl` WebGPU compute shaders + reactive `Signal<T>` / SoA scene tree:
-
-| Workload (Node v22 V8 Wasm) | JS Baseline (median / mean) | `vex-web` `.wasm` (median / mean) | Geomean Speedup (95% CI) | Native Parity |
-| :--- | ---: | ---: | :---: | :--- |
-| **`reactive_scene_tick`** (10k nodes × 200 ticks, vs JS Object/VDOM) | `29.66 ms` / `29.63 ms` | `2.65 ms` / `2.66 ms` | **`11.15x`** `[10.84x, 11.46x]` | Bit-exact `CRC32` vs `--target native` C-ABI |
-| **`reactive_scene_tick`** (vs hand-tuned JS TypedArray SoA) | `5.01 ms` / `5.36 ms` | `2.65 ms` / `2.66 ms` | **`2.00x`** `[1.82x, 2.21x]` | 0 heap allocs during reactive flush |
-| **`step_bodies_soa`** (100k bodies × 20 steps, vs JS AoS / SoA) | `6.74 ms` (`8.14 ms`) / `7.44 ms` (`7.96 ms`) | `4.51 ms` (`4.54 ms`) | **`1.73x`** / **`1.74x`** | `0` ULP; note JS AoS pairs 0–1 show early JIT tier-up |
 
 ---
 
 ## Fast Is Easy to Fake. Correctness Isn't.
 
-Benchmarks hide the hardest part of building a systems runtime: **the non-API security and state-machine invariants buried inside a mature engine**. We audited **16 core V8 source files** line by line (`v8/v8@b280bda3`, 600+ verified `path:line` citations — see [docs/learn/v8_gap_matrix.md](docs/learn/v8_gap_matrix.md)) and closed **13 concrete gap clusters (`G01–G13`)**:
+Benchmarks hide the hardest part of building a runtime: **the non-API security invariants and compiler-pass bugs buried inside mature engines**. We audited **16 core V8 source files** line by line (`v8/v8@b280bda3`, 600+ verified `path:line` citations — see [docs/learn/v8_gap_matrix.md](docs/learn/v8_gap_matrix.md)) and closed **13 concrete gap clusters (`G01–G13`)**:
 
-- **Memory & Sandbox**: Replaced inline `user_addr - 64` headers (underflow forgery risk) with out-of-band metadata + `PROT_NONE` guard pages (`VirtualCage`), retired finite `u32` handles permanently at `RETIRED_GEN = 0xFFFFFFFF` with runtime `TagRange` + host `zap()`, and replaced panicking allocators with per-sandbox soft/hard OOM quotas + deterministic OOM fault injection.
-- **Execution & Buffer Boundaries**: Added a lock-free `VexStackGuard` interrupt lattice (`TerminateOnly < NoHeapWrites < AnyEffect`), non-swallowable termination propagation across nested `TryFrame`s, `ExternalBufferLease` blocking `detach`/`resize`/`WasmMemory.grow` while pinned, and atomic-only `SharedArrayBuffer` access forbidding non-atomic `&mut` data-race UB.
-- **Numerics, Parsing, Concurrency & Hashing**: Total UB-free `DoubleToInt32` (mod $2^{32}$), `f64_to_f16` (round-half-to-even verified across all 65,536 bit patterns), `INT64_MIN / -1` trapping, iterative bounded-depth RFC 8259 JSON defeating 10,000-deep nesting DoS & lone UTF-16 surrogates, fair per-address `FutexQueue` preventing bucket-collision lost wakeups, and process-seeded SipHash-1-3 (`kZeroHash = 27`).
+- **Memory & Sandbox**: Out-of-band metadata + `PROT_NONE` guard pages (`VirtualCage`), finite `u32` handles permanently retired at `RETIRED_GEN = 0xFFFFFFFF` with runtime `TagRange` + host `zap()`, and per-sandbox soft/hard OOM quotas with deterministic OOM fault injection.
+- **Execution & Buffer Boundaries**: Lock-free `VexStackGuard` interrupt lattice (`TerminateOnly < NoHeapWrites < AnyEffect`), uncatchable `!Terminate` propagation across nested `TryFrame`s, lexical `lease(buf)` / `ExternalBufferLease` blocking `detach`/`resize`/`memory.grow` while pinned, and atomic-only `SharedSlice<T>` forbidding non-atomic `&mut` data-race UB.
+- **Numerics, Parsing, Concurrency & Hashing**: Total UB-free `DoubleToInt32`, `f64_to_f16` (round-half-to-even verified across all 65,536 bit patterns), `INT64_MIN / -1` trapping, iterative bounded-depth RFC 8259 JSON defeating 10,000-deep nesting DoS & lone UTF-16 surrogates, fair per-address `FutexQueue` eliminating bucket-collision lost wakeups, and process-seeded SipHash-1-3 (`kZeroHash = 27`).
 
-All five core state machines (`PoolU32`, `PerceusI32`, `IoReactor`, `SandboxLease`, `VexCoreSem`) are formalized and proved in **Lean 4**:
+Formal verification sits at the exact sweet spot — **TCB state machines + one layer up into `VexHIR` Translation Validation** (keeping all Lean 4 proofs compact at `6,953 LOC`, deliberately avoiding CompCert-scale >100k LOC machine-backend proofs):
 
-- **65 public theorems** across `VexFormal` (18) + `VexModel` (47), with **zero `sorry`**, **zero custom `axiom`**, and **zero `native_decide`**, kernel-checked by `leanchecker`.
-- **116 coverage obligations** exported directly from the compiled Lean 4 oracle executable (`vex_model_oracle`): **89 reachable** + **27 mathematically proved unreachable**.
-- **Lock-Step Model-Based Fuzzing**: `12,763` transitions (and `63,890` across 5 seeds) driving the Lean 4 oracle alongside real Rust/C implementations with **0 mismatches**, **`89/89 (100.0%)` reachable cells hit**, **`0/27` unreachable cells triggered**, DDMIN trace shrinking (`65 -> 4` ops), **45/45** 3-way semantic parity (`Lean 4 == MLIR-20 ELF == Node v22 V8 JS/Wasm`), and clean **ASan/LSan/UBSan + 4-thread TSan** runs on Linux x86_64 *(note: `Miri` is not installed in the test toolchain and is explicitly reported as `not_installed_in_toolchain` in the receipt)*.
-- **Real bugs caught in the wild**: Live Bun 1.3.14 testing exposed a genuine JavaScriptCore N-API `FastTypedArray` pre-materialization stale-pointer bug (fixed via pointer-containment reconciliation); lock-step MBT caught 5 subtle spec-vs-implementation edge cracks (Perceus 30-bit sticky guard bands, zero-length lease pinning, deferred `zap()` generation bumps, DMA quarantine bitmasks, and C11 UBSan unsigned wraparound at `w == 1`).
+- **`102` public Lean 4 theorems** across **`VexFormal` (18)** + **`VexModel` (47)** + **`VexHirTV` (37)**, with **zero `sorry`**, **zero custom `axiom`**, and **zero `native_decide`**, kernel-checked by `leanchecker`.
+- **`VexHIR` Translation Validation (`VexHirTV.hir_passes_sound`)**: Proves soundness of Deforestation fusion, 64-byte Auto-SoA columnar layout, and 30-bit Perceus sticky FBIP reuse (`RC_STICKY = -0x4000_0000`), backed by the compiled validator binary `vex_hir_tv` (`27/27` positive + adversarial witness self-tests, plus **`19/19` live `TV_PASS`** across all 7 dogfooded `.vx` programs in `M-006`).
+- **Lean 4-Guided Lock-Step MBT**: `12,763` transitions (`63,890` across 5 seeds) drive `vex_model_oracle` alongside real Rust/C implementations with **0 mismatches**, **`89/89 (100.0%)` reachable cells hit**, and **`0/27` proved-unreachable cells triggered**. The suite adds DDMIN trace shrinking (`65 -> 4` ops), **45/45** 3-way parity (`Lean 4 == MLIR-20 ELF == Node v22 JS/Wasm`), and clean **ASan/LSan/UBSan + 4-thread TSan** on Linux x86_64 *(note: `Miri` is not installed in the test toolchain and is recorded as `not_installed_in_toolchain`)*.
+- **Real bugs caught in the wild**: Live Bun 1.3.14 testing caught a genuine JavaScriptCore N-API `FastTypedArray` pre-materialization stale-pointer trap. Lock-step MBT exposed 5 spec-vs-implementation cracks (Perceus 30-bit sticky guard bands, zero-length lease pinning, deferred `zap()` generation bumps, DMA quarantine bitmasks, and soft-quota `>=` vs `>` boundary), while Clang-20 UBSan caught C11 unsigned wraparound at `w == 1`.
 
 ---
 
-## Honest Scope, Current Maturity & Pluggability Boundaries
+## Honest Scope, Maturity Matrix & Three-Tier Pluggability Boundary
 
-### Current Maturity Matrix
+### Current Maturity Matrix (Wave 4 — `Vex v1.2`)
 
-| Layer | Available Today | Where It Lives | Planned in `v1.1 -> v2.0` ([vexlang/](vexlang/README.md)) |
+| Layer | Shipped & Verified Today | Where It Lives | Planned in `v2.0` ([Constitution](vexlang/ARCHITECTURE_CONSTITUTION.md)) |
 | :--- | :--- | :--- | :--- |
-| **`.vx` Language (`v1.0`)** | `i32/i64/u32/u64/f32/f64/bool/str`, C-ABI `struct`, `Table<T>` pipelines, `Pool<T>/Handle<T>`, `Option<T>`, `effect(pure\|io\|async)`, `pre/post` -> MLIR-20/LLVM-20 | `platform/{spec,frontend,hir,mlir_backend}/` | `u8/i16/f16`, `Result<T, E>` + `?`, `SharedSlice<T>`, `lease(buf)`, `extern webidl/wit`, `@export(napi\|web)`, `signal/derived`, `@shader` |
-| **Runtime & Hardening** | Zero-dep Rust + C11 ABI (`VirtualCage`, `TaggedHandle`, `VexStackGuard`, `SandboxQuota`, `ExternalBufferLease`, total numerics, strict JSON, `FutexQueue`, SipHash-1-3) | `platform/{pal,runtime_mem,hardening}/` | Wire hardening primitives directly into `.vx` compiler codegen |
-| **Hot-Plug & Web Bridges** | Working `vex-napi` `.node` addon (C11+Rust) + `vex-web` Wasm/WGSL bundler + WebIDL/WIT 4-artifact codegen (3 sample specs) | `targets/cpu_io/napi_plug/`, `targets/migrate/web_plug/` | Emit `.node` / `.wasm` / `.wgsl` directly from `.vx` source annotations |
+| **`.vx` Language (`v1.2`)** | 12 scalar widths (`u8..f64`, `f16`, `u8_clamped`), zero-alloc `Result<T,E>`+`?`, `!Terminate`, `SharedSlice<T>`, lexical `lease`, `extern host/webidl/wit`, `@export(napi\|web\|faas)`, `@shader`, static CSR `signal`/`derived`, 30-bit Perceus sticky, overflow-free `BoundsCheckShift` | `platform/{spec,frontend,hir,vex_v12}/` | `monotonic enum`, `spec machine` blocks auto-emitting Lean 4 obligations |
+| **Tri-Backend & DX** | Zero-LLVM C11 fallback (`vex run <0.1s`), pure-Rust zero-LLVM Wasm32 (`vex-wasm`), MLIR-20/LLVM-20 turbo, direct CUDA PTX/WGSL/SPIR-V (`vex-shader-dogfood`), `vex-lsp-lite` + TextMate grammar | `platform/{c11_backend,mlir_backend,lsp_lite}/`, `targets/{migrate/wasm_backend,parallel_gpu/shader_dogfood}/` | Full MLIR-20 GPU/CPU auto-tuning profiles & editor extension packaging |
+| **Runtime, N-API & Edge** | Zero-dep Rust + C11 hardening (`libvex_hardening.a`), `.vx`-compiled `vex_addon_vx.node` (Node & Bun 9/9 PASS), single-command multi-tenant HTTP `vex-edge-serve`, 10k-node interactive `web_demo` (`index.html`) | `platform/{pal,runtime_mem,hardening}/`, `targets/cpu_io/edge_runner/`, `targets/migrate/web_demo/` | Multi-worker cluster scheduler & expanded WebIDL/WIT binding library |
 
 ### Three-Tier Pluggability Boundary
 
-| Tier | Pluggability Boundary | Is `libv8.so` Still Present? | Best Fit |
+| Tier | Stable Pluggability Boundary | Is `libv8.so` Still Present? | Best Fit |
 | :--- | :--- | :---: | :--- |
-| **1. Server / Desktop Hot-Plug (`vex-napi`)** | Stable Node-API v8 (`.node`) | Yes (runs Express / npm glue) | Drop into existing Node / Bun / Electron apps to replace the 10–20% hot modules burning 80–95% of CPU |
-| **2. Current Browser Hot-Plug (`vex-web`)** | Wasm32 linear memory + WebGPU `.wgsl` + `.mjs`/`.d.ts` | Yes (runs Blink DOM / Web APIs) | Heavy web apps (editors, maps, 3D, local AI, large reactive grids) offloading compute & layout off the main thread |
-| **3. Full Native / Future Browser (`VexCore`)** | Whole process / `NativeVTable` C-ABI host boundary | **No — zero `libv8.so`** | Standalone services, edge FaaS sandboxes, CLI tools, or a future native VEX browser |
+| **1. Server / Desktop Hot-Plug** | Official Node-API v8 (`.node` compiled from `.vx`) | Yes (runs Express / npm glue) | Drop into Node / Bun / Electron apps to replace the 10–20% hot modules burning 80–95% of CPU |
+| **2. Current Browser Hot-Plug** | Pure-Rust Wasm32 linear memory + WebGPU `.wgsl` + `.mjs`/`.d.ts` | Yes (runs Blink DOM / Web APIs) | Heavy web apps (editors, maps, 3D, local AI, large reactive grids) offloading compute off the main thread |
+| **3. Full Native / Edge FaaS** | Whole process / `vex-edge-serve` / `NativeVTable` C-ABI | **No — zero `libv8.so`** | Multi-tenant edge FaaS sandboxes (`2.28 MiB` / 100 tenants), native services, CLI tools |
 
 **Three candid answers before you ask:**
 
 - **Can I rename `libvex.so` to `libv8.so` and drop it straight into Chrome or Node?**
   **No.** `libv8.so` exposes an unstable internal C++ ABI (`v8.h`, Oilpan GC hooks, hidden-class layouts) tightly coupled to 1995 dynamic JS. Rebuilding `v8.h` would resurrect the exact tracing GC and single-thread locks we eliminated. VEX plugs in one layer up — at **N-API**, **Wasm + WebGPU**, or the **native process / `NativeVTable` boundary**.
 - **Did you re-implement all 3,000+ browser Web APIs?**
-  **No.** HTML5 parsing, CSS layout, Blink DOM, HarfBuzz, Skia, WebRTC, and media codecs remain delegated to the host browser (or future native host engines). What VEX ships today is the **declarative `WebIDL / WIT -> VEX` codegen pipeline** (`targets/migrate/web_plug/src/bindgen.rs`, verified on 3 sample specs totaling 28 methods: `dom_scene.webidl`, `fetch_streams.webidl`, `webgpu_compute.wit`) emitting typed `.vx` bindings, `.mjs`/`.d.ts` browser glue, C11 `-Werror` native `NativeVTable` headers, and zero-`sorry` Lean 4 contracts in `< 0.08 ms` per spec.
+  **No — and by constitutional rule, we will not.** HTML5 parsing, CSS layout, Blink DOM, HarfBuzz, Skia, WebRTC, and media codecs stay delegated to the host browser. VEX ships the **declarative `WebIDL / WIT -> VEX` bindgen pipeline** (`< 0.08 ms` per spec across 3 sample specs / 28 methods) and keeps every subsystem strictly under `100k LOC`.
 - **Does VEX fix JavaScript's single-threaded bottleneck, and can I auto-convert legacy JS?**
   **Yes on single-threading** — pure SoA parallel execution beats Node 1T by `19.28x` and Node `worker_threads` by `7.54x` with TSan-verified race freedom. **On legacy JS migration**: pure numeric/data-oriented TypeScript hot modules migrate cleanly (`targets/migrate/ts_to_vex/` + 60/60 diff-fuzz parity), while dynamic legacy code using `eval`/`Proxy`/prototype mutation should stay in V8.
 
@@ -195,53 +211,53 @@ All five core state machines (`PoolU32`, `PerceusI32`, `IoReactor`, `SandboxLeas
 
 ## Quick Start & Reproducible Verification
 
-Every command below is self-contained (zero external crates.io downloads, zero npm packages, zero private scripts). Prerequisites: **Rust** (`cargo`), a **C11 compiler** (`cc` / `clang`), **Node.js `v22+`**, and optionally **Lean 4** (`elan`, `v4.34.0`).
+Every command below is self-contained (zero external crates.io downloads, zero npm packages, zero `node-gyp`, zero 2 GB LLVM install required for local execution). Prerequisites: **Rust** (`cargo`), a **C11 compiler** (`cc` / `clang`), **Node.js `v22+`**, and optionally **Lean 4** (`elan`, `v4.34.0`).
 
 ```bash
 git clone https://github.com/weiyangzen/vex.git
 cd vex
 
-# 1. Compile a real .vx file through the VEX frontend, VexHIR, and typed MLIR-20 emitter
-cargo build --manifest-path platform/mlir_backend/Cargo.toml --release --bin vex
-./platform/mlir_backend/target/release/vex emit-mlir platform/mlir_backend/examples/w4_kernel.vx -o /tmp/w4.mlir
-head -n 25 /tmp/w4.mlir
+# 1. Zero-LLVM sub-0.1s execution of a real .vx v1.2 program (auto-detects MLIR-20 or falls back to C11)
+cargo build --manifest-path platform/c11_backend/Cargo.toml --release --bin vex
+./platform/c11_backend/target/release/vex run platform/c11_backend/examples/hello_physics.vx --backend auto
 
-# 2. Build & run the zero-dep runtime hardening suite (Rust unit + adversarial + C11 -Werror ABI)
+# 2. Compile real .vx @export(napi) modules -> vex_addon_vx.node (zero kernels.c / zero node-gyp)
+#    and verify live Node.js 9/9 parity & safety + multi-tenant Edge Sandbox Runner (3/3 hostile attacks isolated)
 cargo build --manifest-path platform/hardening/Cargo.toml --release
-cargo test  --manifest-path platform/hardening/Cargo.toml --release
-cc -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
-  -Iplatform/hardening/include platform/hardening/tests/c_abi_smoke.c \
-  platform/hardening/target/release/libvex_hardening.a -lpthread -ldl -lm -o /tmp/c_abi_smoke
-/tmp/c_abi_smoke
+cargo build --manifest-path targets/cpu_io/edge_runner/Cargo.toml --release --bin vex-edge-serve
+./targets/cpu_io/edge_runner/target/release/vex-edge-serve build-napi \
+  --vx-dir targets/cpu_io/napi_plug/vx_src --out-dir /tmp/vex_napi_vx
+node targets/cpu_io/edge_runner/bench/verify_vx_napi.mjs --addon /tmp/vex_napi_vx/vex_addon_vx.node
+./targets/cpu_io/edge_runner/target/release/vex-edge-serve serve \
+  targets/cpu_io/napi_plug/vx_src/w3_json_edge.vx --bind 127.0.0.1:0 --self-test
 
-# 3. Build & live-test the zero-copy Node-API v8 hot-plug addon in Node.js (zero node-gyp)
-node targets/cpu_io/napi_plug/tools/vex-napi.mjs build
-node targets/cpu_io/napi_plug/tests/napi_test.mjs
+# 3. Compile 10,000-node scene_grid.vx via pure-Rust zero-LLVM Wasm32 AND native C11 -> verify bit-exact CRC32
+cargo build --manifest-path targets/migrate/wasm_backend/Cargo.toml --release --bin vex-wasm
+./targets/migrate/wasm_backend/target/release/vex-wasm build \
+  targets/migrate/web_demo/scene_grid.vx --out-dir /tmp/vex_web_demo_dist
+./platform/c11_backend/target/release/vex build \
+  targets/migrate/web_demo/scene_grid.vx --target native --backend c11 -o /tmp/scene_grid_native
+node targets/migrate/web_demo/verify_demo.mjs \
+  --dist /tmp/vex_web_demo_dist --native-bin /tmp/scene_grid_native
 
-# 4. Build & live-test vex-web (WebIDL/WIT codegen + dead-stripped Wasm/WGSL + V8 Wasm == Native CRC32 parity)
-cargo build --manifest-path targets/migrate/web_plug/Cargo.toml --release --bin vex-web
-cargo test  --manifest-path targets/migrate/web_plug/Cargo.toml --release
-./targets/migrate/web_plug/target/release/vex-web bundle --out-dir /tmp/vex_web_dist
-./targets/migrate/web_plug/target/release/vex-web bindgen --all-specs targets/migrate/web_plug/specs --out-dir /tmp/vex_web_bindgen
-node targets/migrate/web_plug/tests/web_plug_test.mjs --verify \
-  --dist /tmp/vex_web_dist --bindgen-dir /tmp/vex_web_bindgen \
-  --vex-web-bin ./targets/migrate/web_plug/target/release/vex-web
+# 4. Compile real .vx @shader kernels -> CUDA PTX + WebGPU WGSL + binary SPIR-V (zero nvcc / zero .cu)
+cargo build --manifest-path targets/parallel_gpu/shader_dogfood/Cargo.toml --release --bin vex-shader-dogfood
+./targets/parallel_gpu/shader_dogfood/target/release/vex-shader-dogfood compile \
+  targets/parallel_gpu/shader_dogfood/vx_src/w7_stencil_vsearch.vx --out-dir /tmp/vex_shader_out
+ls -lh /tmp/vex_shader_out
 
-# 5. Kernel-verify all 65 Lean 4 soundness theorems standalone (requires elan / Lean v4.34.0)
-(cd formal && lake build && lake env leanchecker VexFormal && lake env leanchecker VexModel)
+# 5. Kernel-verify all 102 Lean 4 soundness theorems + VexHIR Translation Validation self-test (requires elan / Lean v4.34.0)
+(cd formal && lake build && lake build vex_hir_tv && lake env leanchecker VexFormal && lake env leanchecker VexModel && lake env leanchecker VexHirTV)
+./formal/.lake/build/bin/vex_hir_tv --self-test
 ```
 
 ---
 
-## Language Evolution Roadmap (`vexlang/`) & Engineering Governance
+## Architecture Constitution, Roadmap (`vexlang/`) & Governance
 
-Building VexCore exposed concrete ways to lift runtime guards into zero-cost language syntax. Seven post-milestone engineering reflections plus an index live under **[vexlang/](vexlang/README.md)**:
-
-- **[Master Roadmap (`v1.1 -> v2.0`)](vexlang/06_after_M-005_wave3_synthesis.md)** — Top-10 ROI upgrades across three sprints:
-  - **Sprint A (`v1.1`)**: First-class 12-width scalars (`u8/i8/u16/i16/f16/u8_clamped`), zero-alloc `Result<T, E>` + `?`, overflow-free subtraction/shift slice bounds, zero-`errno` + `no_fma` cross-engine parity, unified 30-bit Perceus sticky guard band.
-  - **Sprint B (`v1.2`)**: First-class `extern host fn`, `extern webidl/wit`, `@export(napi | web)` with automatic JSC/V8 pointer reconciliation & O(k²) `noalias` guards, lexical `lease(buf)`, `SharedSlice<T>`, uncatchable `!Terminate`, and effect-driven safepoint / `memory.grow` check hoisting.
-  - **Sprint C (`v2.0`)**: Declarative `signal` / `derived` lowered to flat CSR dirty-bitsets, unified `@shader(workgroup = N)` (WGSL + PTX + SPIR-V), `monotonic enum`, and `spec machine` blocks auto-emitting Lean 4 coverage obligations.
-- **Engineering Governance**: The repository's 5-blueprint architecture (`docs/00_Master_Blueprint.md` .. `docs/04_Leaf_Migrate_Blueprint.md`), boundary rules, and verified receipts (`verify/waves/wave2_receipt.json`, `verify/waves/wave3_receipt.json`) are formally checked by [formal/StackCert.lean](formal/StackCert.lean).
+- **[Architecture Constitution](vexlang/ARCHITECTURE_CONSTITUTION.md)** — Seven ratified principles governing VEX: focused scope (Node/Bun/Web hot-plug, multi-tenant Edge FaaS, and formally verifiable AI-native core — no 15M-LOC browser shell), strong single-source `.vx` dogfooding, tri-backend zero-friction spine, 90% AI-native language + zero-friction human CLI/LSP, bounded Lean 4 TCB + `VexHIR` translation validation, sequenced real-world dogfood verification, and `< 5,000 LOC` atomic delivery.
+- **[Language Evolution Archive (`vexlang/`)](vexlang/README.md)** — Seven post-milestone engineering reflections plus the [`v1.1 -> v2.0` roadmap](vexlang/06_after_M-005_wave3_synthesis.md); Sprint A (`v1.1`) and Sprint B (`v1.2`) plus Sprint C's CSR `signal`/`derived` and unified `@shader` shipped in Wave 4.
+- **Formal Governance (`34/34 [x]`, 83 edges)**: All 5 blueprints (`docs/00_Master_Blueprint.md` .. `docs/04_Leaf_Migrate_Blueprint.md`), boundary rules, and verified receipts (`verify/waves/wave{2,3,4}_receipt.json`) are kernel-certified in [formal/StackCert.lean](formal/StackCert.lean).
 
 ## License
 

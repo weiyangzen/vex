@@ -3,245 +3,261 @@
 [English](README.md) ・ [简体中文](README.zh-CN.md) ・ **日本語**
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Lean 4: 65 Theorems / 0 sorry](https://img.shields.io/badge/Lean_4-65_Theorems_%C2%B7_0_sorry-2ea44f.svg)](formal/Proofs/VexModel.lean)
+[![Lean 4: 102 Theorems / 0 sorry](https://img.shields.io/badge/Lean_4-102_Theorems_%C2%B7_0_sorry-2ea44f.svg)](formal/Proofs/VexHirTV.lean)
+[![VexHIR TV: 19/19 Certified](https://img.shields.io/badge/VexHIR_TV-19%2F19_Certified-2ea44f.svg)](verify/waves/wave4_receipt.json)
 [![State Coverage: 100%](https://img.shields.io/badge/Lean_4_MBT-89%2F89_Reachable_(100%25)-2ea44f.svg)](verify/formal_mbt/mbt_coverage_receipt.json)
-[![Zero External Crates](https://img.shields.io/badge/Rust_Deps-0_External_Crates-informational.svg)](platform/hardening/Cargo.toml)
+[![Zero External Crates](https://img.shields.io/badge/Rust_Deps-0_External_Crates-informational.svg)](verify/waves/wave4_receipt.json)
 
-> **3D V-Cache搭載の16コアCPUとRTX 3090を2基積んだワークステーションが、1995年設計のシングルスレッド前提な動的オブジェクトグラフの待ち時間だけで実行時間の90%を費やすいわれはありません。**
+> **3D V-Cache搭載の16コアCPUとRTX 3090を2基積んだワークステーションが、1995年設計のシングルスレッド前提の動的オブジェクトグラフの待ちだけで実行時間の90%を浪費する理由はありません。**
 
-**VEX**は、**AIネイティブ・ゼロGC・完全静的言語（`Vex`）**と、**疎結合なMLIR-20/LLVM-20/GPU/Wasm対応のヘテロジニアス実行エンジン（`VexCore`）**を協調設計したプロジェクトです。JavaScriptの動的ヒープに新しいJIT層を継ぎ足すのではなく、1995年の動的スクリプト由来の制約を設計段階から切り離しました。その分の設計コストを、列指向（SoA）メモリレイアウト、Lean 4で並列実行の安全性を証明した純粋エフェクト、有限ビット幅のサンドボックス状態機械、そしてNode.js・Bun・ブラウザへゼロコピーで組み込めるネイティブブリッジに集中的に投じています。
+**VEX**は、**コンパイラによる最適化に適したAIネイティブ・ゼロGC・完全静的な言語（`Vex v1.2`）**と、**3つのバックエンドを備えた疎結合な実行エンジン（`VexCore`）**を協調設計したプロジェクトです。JavaScriptの動的ヒープに新しいJIT層を継ぎ足すのではなく、1995年の動的スクリプト由来の制約を設計段階から切り離しました。**単一の`.vx`ソース**を、Lean 4の翻訳検証（Translation Validation）を通過した`VexHIR`経由で次の4つの実行ターゲットへ直接コンパイルします。
 
-| 評価軸（Node.js `v22.14.0` V8との実測比較） | 実測結果 | 計測条件・実測データ |
+- **LLVM不要のC11ネイティブ実行パス（`vex run`コールド起動`< 0.1 s`）**：システムの`cc`だけで即座にビルド・実行できます。
+- **ゼロコピーのNode.js／Bun向け`.node`アドオンとマルチテナントHTTPエッジサンドボックス（`@export(napi | faas)`）**：`node-gyp`を使わずに既存のホストプロセスへ組み込んだり、軽量エッジ環境として起動したりできます。
+- **CUDA PTX（`sm_86`）・WebGPU `.wgsl`・バイナリSPIR-Vの直接出力（`@shader(workgroup = N)`）**：`nvcc`や手書きの`.cu`を使わず単一ソースからGPUコードを生成します。
+- **Pure Rust・LLVM不要のWebAssembly（`.wasm`＋`.mjs`/`.d.ts`）**：ブラウザ上のV8 WasmとネイティブC11のあいだで`CRC32`のビット単位一致を達成しています。
+
+| 評価軸（Node.js `v22.14.0` V8比較および独立検証ゲート） | 実測結果 | 計測条件・実測データ |
 | :--- | :---: | :--- |
-| **ネイティブCPUレイテンシ**（6項目幾何平均：`W1, W3-W6_pool`） | **`22.70x`** | コールドスタート、I/O、SoA、SIMD、マルチコア（[実測データ](verify/waves/wave2_receipt.json)） |
-| **100サンドボックスのメモリ密度**（`W2` Linux PSS） | **`159.11x`**（`6.21 MiB` vs `987.71 MiB`） | `/proc/smaps_rollup`によるPSS実測（[実測データ](targets/cpu_io/edge_pack/w1_w2_w4_receipt_sansha249.json)） |
-| **GPUカーネルオフロード**（`W7`、RTX 3090 CUDA） | **`572.54x`**（カーネル実行時間：`0.146 ms` vs `83.46 ms`） | カーネル実行時間のみ。プロセス全体の実行時間は後述（[実測データ](targets/parallel_gpu/gpu_offload/w7_receipt_sansha249.json)） |
-| **Node.js・Bun組み込み**（`vex-napi` `.node`） | **`8.00x〜24.14x`**（Bunでは**`35.56x`**） | ゼロコピーNode-API v8、`node-gyp`不要（[実測データ](targets/cpu_io/napi_plug/napi_receipt_sansha249.json)） |
-| **ブラウザWasmシーンツリー**（`vex-web`、1万ノード） | **`11.15x`** vs JS VDOM（Web版とネイティブ版でCRC32一致） | V8 Wasm実機検証・WebIDL/WITコード生成（[実測データ](targets/migrate/web_plug/web_plug_receipt_sansha249.json)） |
-| **Lean 4形式検証とロックステップMBT** | 証明済み定理**`65`**件・到達可能セル**`89/89 (100%)`**網羅 | `0 sorry`、ASan/UBSan/TSanすべてパス（[実測データ](verify/formal_mbt/mbt_coverage_receipt.json)） |
+| **LLVM不要のローカル実行**（`vex run`、C11フォールバック） | Linux **`45.6 ms`**／Mac **`86.6 ms`**（コールド、キャッシュ時`6.0 ms`） | `PLT-012`検証ゲートの代表値（上限`< 300 ms`）、LLVM-20不要（[検証ゲート](verify/gates/PLT-012.sh)） |
+| **`.vx`直接コンパイルのNode/Bun組み込み**（`@export(napi)` `.node`） | Node **`7.85x〜17.87x`**・Bun **`27.66x`** | 100% `.vx`から生成（Wave 4で`kernels.c`を廃止）、安全性・等価性テスト9/9パス（[実測データ](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)） |
+| **マルチテナントエッジサンドボックス**（`vex-edge-serve` HTTP Runner） | **`2.28 MiB`**／100テナント・悪意あるテナント攻撃**`3/3`**隔離 | Linux `/proc/smaps_rollup`によるPSS実測（`23.38 KiB`/テナント）（[実測データ](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)） |
+| **`.vx @shader` GPUオフロード**（RTX 3090直接PTX） | カーネル実行時間**`697.09x`**（`0.120 ms` vs `83.89 ms`） | 100% `.vx -> PTX`（`nvcc`/`.cu`不要）、`argmax`完全一致（[実測データ](targets/parallel_gpu/shader_dogfood/gpu004_receipt_sansha249.json)） |
+| **`.vx` -> Pure Rust Wasm32**（1万ノードのインタラクティブデモ） | **`5.54x`** vs JS VDOM・**`7,005 B`** `.wasm` | 5系統すべてでビット単位一致（`CRC32: 0xcdd752c7`、macOS/Linux Wasm == C11 == JS）（[実測データ](targets/migrate/web_demo/mig005_receipt_sansha249.json)） |
+| **ネイティブCPU総合ベースライン**（`W1, W3〜W6_pool`の6項目幾何平均） | **`22.70x`**・`W2`の100サンドボックスPSS **`159.11x`** | ネイティブ総合スイート＋`100,828 LOC`を`1.05 s`でセルフコンパイル（[実測データ](verify/waves/wave2_receipt.json)） |
+| **Lean 4証明・`VexHIR`翻訳検証・ロックステップMBT** | 公開定理**`102`**件・実プログラム翻訳検証（TV）**`19/19`**・MBT **`89/89 (100%)`** | `0 sorry`、カスタム公理`0`、ASan/UBSan/TSanすべてパス（[実測データ](verify/waves/wave4_receipt.json)） |
 
 ---
 
-## `Vex`のコード例
+## `Vex v1.2`のコード例
 
-トレーシングGCも、Rustの`'a`ライフタイム注釈も、実行時の隠しクラスもありません。すべての関数がシグネチャ上でエフェクトを明示し、`Table<T>`が構造体を64バイト整列の列指向（SoA：Struct-of-Arrays）配列として自動的に配置し、SIMD化可能なMLIR/LLVMループへ直接展開します。
+トレーシングGCも、Rustの`'a`ライフタイム注釈も、実行時の隠しクラスもありません。すべての関数がシグネチャ上でエフェクトとエクスポート境界を明示し、`Table<T>`が構造体を64バイト整列のSoA（Struct-of-Arrays／列指向）レイアウトで自動的に配置します。`VexHIR`がこれらを単一パスループへ融合し、コード生成前にLean 4の翻訳検証（健全性チェック）を通過させます。
 
 ```vex
-module physics::integrator;
+module vex::w4_bodies;
 
 struct Body {
     x: f64, y: f64,
     vx: f64, vy: f64,
-    mass: f64,
+    mass: f64, dt_inv_m: f64,
 }
 
-fn step_bodies(bodies: inout Table<Body>, dt: f64) -> f64
+@export(napi, batch)
+fn step_bodies_vx(bodies: inout Table<Body>, dt: f64, steps: i64) -> Result<f64, i32>
     effect(pure)
     pre(dt > 0.0)
-    post(ke -> ke >= 0.0)
 {
-    bodies.where(b -> b.mass > 0.0).update(b -> {
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-    });
-    return bodies
-        .where(b -> b.mass > 0.0)
+    let checked_steps: i64 = div_checked(steps, 1i64)?;
+    if checked_steps > 0i64 {
+        bodies.where(b -> b.mass > 0.0).update(b -> {
+            b.dt_inv_m = dt / b.mass;
+        });
+        for _s in 0i64..checked_steps {
+            bodies.update(b -> {
+                let r2: f64 = (b.x * b.x + b.y * b.y) + 1.0;
+                let inv_r: f64 = 1.0 / sqrt_pure(r2);
+                let coeff: f64 = (-16.0 * inv_r * inv_r * inv_r - 0.0625) * b.dt_inv_m;
+                b.vx = (b.vx + b.x * coeff) * 0.99609375;
+                b.vy = (b.vy + (b.y * coeff - 9.8125 * dt)) * 0.99609375;
+                b.x = b.x + b.vx * dt;
+                b.y = b.y + b.vy * dt;
+            });
+        }
+    }
+    return ok(bodies.where(b -> b.mass > 0.0)
         .map(b -> 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy))
-        .sum(v -> v);
+        .sum(v -> v));
 }
 ```
 
-この設計を支える4つの原則は次のとおりです。
+**コンパイラによる解析・最適化のしやすさ**と**AIエージェントによる生成精度**を両立する4つの原則は次のとおりです。
 
-1. **シンタックスシュガーを排した正規構文**：各構文要素を1つの正規形のみに限定し、モジュール依存を有向非巡回グラフ（DAG）に制限しています。エラーは構造化JSONの`fix_hint`付きで出力され、マルチコア並列コンパイルにも対応しています（32スレッドで100モジュール・`100,828 LOC`をDev `1.05 s`／Release `4.13 s`でビルド可能）。
-2. **可変値セマンティクス（MVS）＋世代付きハンドル`Pool<T>`／`Handle<T>`**：C-ABI互換のフラットな値型構造体、明示的な`inout`排他検査、Perceusによるインプレース再利用（FBIP）、さらに上限`RETIRED_GEN = 0xFFFFFFFF`で永久に再利用不可（リタイア状態）となる32ビット世代付きハンドルを組み合わせ、ダングリングポインタとABA問題を構造的に防ぎます。
-3. **代数的エフェクト束（ラティス：`pure <= io <= async`）**：互いに素な領域を扱う`effect(pure)`処理が任意のスレッドスケジューリング下で可換であることをLean 4の定理`VexFormal.pure_disjoint_commute`で証明しています。これにより、JavaScriptのシングルスレッドの壁を安全に突破できます。
-4. **列指向`Table<T>`のデフォレステーション**：`.where`/`.update`/`.map`/`.sum`の連鎖を`VexHIR`上で単一パスのSIMDループへ融合し、中間ヒープ確保をゼロにします。
+1. **シンタックスシュガーを排した正規構文と構造化診断メッセージ**：各構文要素を1つの正規形に限定し、12種の明示的な固定幅スカラ型（`u8..f64`、`f16`、`u8_clamped`）を採用して暗黙の型変換を一切禁止しています（`VEX3101`）。モジュール依存を有向非巡回グラフ（DAG）に制限することで32スレッド並列コンパイルを実現し（100モジュール・`100,828 LOC`をDev `1.05 s`／Release `4.13 s`）、構造化JSONの`fix_hint`と軽量LSP（`vex-lsp-lite`）によるクイックフィックスを備えています。
+2. **可変値セマンティクス（MVS）＋レキシカル`lease`＋世代付きハンドル**：C-ABI互換のフラットな値型構造体、明示的な`inout`排他検査と自動$O(k^2)$ `noalias`ガード、ヒープ確保ゼロの`Result<T, E>`＋`?`および捕捉不能な`!Terminate`を備えています。さらに、借用中の`detach`/`resize`/`memory.grow`を遮断するレキシカル`lease(buf)`、統一された30ビットPerceus sticky再利用（`RC_STICKY = -0x4000_0000`）、上限`RETIRED_GEN = 0xFFFFFFFF`で永久失効（再利用不可）となる32ビット世代付きハンドルを組み合わせています。
+3. **代数的エフェクト束（ラティス：`pure <= io <= async`）**：互いに素な領域を扱う`effect(pure)`処理が任意のスレッドスケジューリング下で可換であることをLean 4の定理`VexFormal.pure_disjoint_commute`で証明しています。これにより、データ競合を起こさずにJavaScriptのシングルスレッド制約を乗り越えられます（`SharedSlice<T>`はアトミック操作のみを許可）。
+4. **列指向`Table<T>`のデフォレステーション＋静的CSRリアクティブ機構＋`@shader`**：`.where`/`.update`/`.map`/`.sum`のメソッドチェーンを中間ヒープ確保ゼロの単一パスループへ融合します。`signal`/`derived`はコンパイル時に静的CSRの`u64`ダーティビットセットへ展開し、`@shader(workgroup = N)`は単一の`.vx`カーネルからCUDA PTX・WGSL・SPIR-Vを直接生成します。
 
 ---
 
 ## アーキテクチャ全体像
 
 ```text
-  .vxソース / .webidl・.witインターフェース定義
+  .vx v1.2ソース（14本の.vxプログラム、1,004 LOC）/ .webidl・.wit定義
                  │
                  ▼
-  ┌──────────────────────────────┐   32スレッドDAG並列Rustフロントエンド（外部クレート0）
-  │  platform/frontend + spec    │   MVS排他検査・代数的エフェクト束・pre/post契約
-  └──────────────┬───────────────┘
+  ┌─────────────────────────────────┐  外部依存ゼロのDAG並列Rustフロントエンド＋vex-lsp-lite
+  │ platform/{spec,frontend,vex_v12,│  12種スカラ・MVS・Result+?・lease・SharedSlice
+  │          lsp_lite}              │  @export・@shader・signal/derived CSR・fix_hint
+  └──────────────┬──────────────────┘
                  ▼
-  ┌──────────────────────────────┐   デフォレステーション・自動SoA・Perceus FBIP再利用
-  │       platform/hir           │   純粋計算の依存グラフ・厳密なIEEE-754等価保証
-  └──────────────┬───────────────┘
+  ┌─────────────────────────────────┐  デフォレステーション・自動SoA（64B）・30ビットPerceus
+  │  platform/hir + VexHIR v1.2     │══▶ formal/ vex_hir_tv（Lean 4翻訳検証：
+  └──────────────┬──────────────────┘    37定理、コード生成前に19/19実行時TV_PASS）
                  ▼
-  ┌──────────────────────────────────────────────────────────────────────┐
-  │            疎結合なマルチバックエンド／組み込みブリッジ層            │
-  │  MLIR-20 / LLVM-20（-O3、AVX-512、クロスOS） │  CUDA PTX / SPIR-V    │
-  │  vex-napi（Node-API v8 .node、node-gyp不要） │ vex-web（.wasm/.wgsl）│
-  └──────────────┬───────────────────────────────────────────────────────┘
+  ┌─────────────────────────────────────────────────────────────────────────┐
+  │                  シームレスな3バックエンド構成の実行基盤                │
+  │  1. 高速パス：   VexHIR -> ISO C11（<0.1s vex run、LLVM不要、napi/faas）│
+  │  2. Pure Rust：  VexHIR -> Wasm32 + .mjs/.d.ts + .wgsl（LLVM不要）      │
+  │  3. ターボパス： MLIR-20 / LLVM-20（-O3、AVX-512）・直接PTX / SPIR-V    │
+  └──────────────┬──────────────────────────────────────────────────────────┘
                  ▼
-  ┌──────────────────────────────┐   VirtualCage（PROT_NONE）・タグ付きハンドル・StackGuard
-  │ platform/{pal,runtime_mem,   │   サンドボックスOOMクォータ・ExternalBufferLease・厳密JSON
-  │          hardening}          │   公平なFutexQueue・シード付きSipHash-1-3
-  └──────────────┬───────────────┘
+  ┌─────────────────────────────────┐  VirtualCage（PROT_NONE）・タグ付きハンドル・StackGuard
+  │ platform/{pal,runtime_mem,      │  サンドボックスOOMクォータ・ExternalBufferLease・厳密JSON
+  │          hardening}             │  公平なFutexQueue・シード付きSipHash-1-3
+  └──────────────┬──────────────────┘
                  ▼
-  ┌──────────────────────────────┐   Lean 4：VexFormal＋VexModel（65定理、0 sorry）
-  │   formal/ + verify/          │   ロックステップMBT（89/89 = 100%セル）・ASan/UBSan/TSan
-  └──────────────────────────────┘
+  ┌─────────────────────────────────┐  Lean 4：VexFormal（18）＋VexModel（47）＋VexHirTV（37）
+  │   formal/ + verify/             │  = 計102定理（0 sorry）・MBT 89/89（100%）・TSan
+  └─────────────────────────────────┘
 ```
 
 | ディレクトリ | 役割 | 主な構成要素 |
 | :--- | :--- | :--- |
-| [platform/](platform/) | 言語・エンジン共通基盤 | `spec/`、`pal/`、`runtime_mem/`、`hardening/`、`frontend/`、`hir/`、`mlir_backend/` |
-| [targets/cpu_io/](targets/cpu_io/) | CPU・I/OとNode/Bunブリッジ | `io_runtime/`（`io_uring`/DST）、`codecs/`（SIMD JSON/BLAKE3）、`edge_pack/`、`ffi_wasm/`、`napi_plug/` |
-| [targets/parallel_gpu/](targets/parallel_gpu/) | マルチコア並列・GPUオフロード | `multicore/`（M:Nワークスティーリング）、`simd_tiling/`、`gpu_offload/`（CUDA PTX/SPIR-V） |
-| [targets/migrate/](targets/migrate/) | 移行・クロスOS配布・Web層 | `ts_to_vex/`、`diff_fuzz/`（60/60一致）、`cross_dist/`（8ターゲット）、`web_plug/`（WebIDL/WIT＋Wasm/WGSL） |
-| [formal/](formal/) | Lean 4証明とリファレンスモデル | `VexFormal`（18定理）、`VexModel`（47定理）、`coverage_obligations.json`、`StackCert.lean` |
-| [verify/](verify/) | 仕様を固定したベンチマークと形式MBT | `W1`〜`W8`計測ハーネス、`formal_mbt/`（100% Lean駆動カバレッジ＋サニタイザ）、`gates/`、`waves/` |
-| [vexlang/](vexlang/) | 言語設計の振り返り記録 | 7本のエンジニアリング振り返りレポート＋総索引（`Vex v1.1 -> v2.0`ロードマップ） |
+| [platform/](platform/) | 言語・3バックエンド基盤・LSP | `spec/`、`pal/`、`runtime_mem/`、`hardening/`、`frontend/`、`hir/`、`mlir_backend/`、`vex_v12/`、`c11_backend/`（`vex` CLI）、`lsp_lite/`（`vex-lsp-lite`） |
+| [targets/cpu_io/](targets/cpu_io/) | CPU・I/O・N-API・エッジサンドボックス | `io_runtime/`、`codecs/`、`edge_pack/`、`ffi_wasm/`、`napi_plug/`（`vx_src/*.vx`）、`edge_runner/`（`vex-edge-serve`） |
+| [targets/parallel_gpu/](targets/parallel_gpu/) | マルチコア並列・`.vx @shader` GPU | `multicore/`（M:Nワークスティーリング）、`simd_tiling/`、`gpu_offload/`、`shader_dogfood/`（`.vx -> PTX/WGSL/SPIR-V`、`.cu`不使用） |
+| [targets/migrate/](targets/migrate/) | 移行・クロスプラットフォーム配布・Web | `ts_to_vex/`、`diff_fuzz/`（60/60一致）、`cross_dist/`（8ターゲット）、`web_plug/`、`wasm_backend/`（`vex-wasm`）、`web_demo/`（`scene_grid.vx`＋`index.html`） |
+| [formal/](formal/) | Lean 4証明・翻訳検証器 | `VexFormal`（18）・`VexModel`（47）・`VexHirTV`（37）＝計**102公開定理**、`vex_model_oracle`、`vex_hir_tv`、`StackCert.lean`（34/34） |
+| [verify/](verify/) | 仕様固定ベンチマーク・MBT・受け入れゲート | `W1`〜`W8`計測ハーネス、`formal_mbt/`（100% Lean駆動MBT）、`gates/`（全34ゲート）、`waves/wave{2,3,4}_receipt.json` |
+| [vexlang/](vexlang/) | 憲章・設計振り返り記録 | [ARCHITECTURE_CONSTITUTION.md](vexlang/ARCHITECTURE_CONSTITUTION.md)＋7本の振り返りレポート＋`v1.1 -> v2.0`ロードマップ |
 
-リポジトリ全体は**64,426行のコアコード**（Rust/C11/Lean 4/MLIR/JS＋Wasm/WebIDL＋WIT）で構成されており、**crates.ioの外部クレート・npmパッケージ・`node-gyp`はいずれもゼロ**です。
+リポジトリ全体は**`83,126`行のコアコード**（`platform: 25,807`・`formal: 6,953`・`targets: 39,925`・`verify: 10,441`）、全**`24`個のCargoマニフェスト**で構成されており、**crates.ioの外部クレート・npmパッケージへの依存はゼロ、`node-gyp`も不要**です。
 
 ---
 
-## ベンチマーク：ネイティブ、Node/Bun組み込み、ブラウザWasm
+## ベンチマーク：単一`.vx`ソースのドッグフーディング実測とネイティブ総合検証
 
-すべての時間計測は**AMD Ryzen 9 9950X3D2**（16コア32スレッド、192 MiB L3 3D V-Cache、AVX-512）＋**NVIDIA RTX 3090 × 2**環境で、仕様を固定した評価規約[docs/oracle_contract.md](docs/oracle_contract.md)に基づくペア比較（**`ABBA/BAAB`**順、有効ペア`N = 7`、ウォームアップ除外、95%ブートストラップ信頼区間）として実施しています。比較対象は固定バージョンの**Node.js `v22.14.0`（V8）**および**Bun `1.3.14`（JSC）**です。`.vx`コンパイラ生成物と手書きランタイム／ブリッジのプロトタイプを明確に区別できるよう、各表に統計量（平均値・中央値）と実行パスを明記しています。
+固定バージョンの**Node.js `v22.14.0`（V8）**および**Bun `1.3.14`（JSC）**との直接比較はすべて、**AMD Ryzen 9 9950X3D2**（16コア32スレッド、192 MiB L3 3D V-Cache、AVX-512）＋**NVIDIA RTX 3090 × 2**環境上で実施しています。仕様を固定した計測プロトコル（[docs/oracle_contract.md](docs/oracle_contract.md)）に基づき、`flock`によるロックで直列化したペア比較（**`ABBA/BAAB`**順、有効ペア`N = 7`、ウォームアップ除外、95%信頼区間）を採用しています。
 
-### 1. ネイティブ`VexCore`の包括ベンチマーク（`W1`〜`W8`）
+### 1. Wave 4：単一`.vx`ソースのドッグフーディング実測（手書きプロトタイプカーネル不使用）
 
-| ワークロード | V8（`Node v22.14.0`・平均） | `VexCore`（平均） | 幾何平均倍率（95% CI） | 実行パス・計測条件 |
+以下の項目はすべて、リポジトリ内の実在する`.vx`ファイルから直接コンパイルした成果物の実測値です。ネイティブC11・`.node`・CUDA PTX・`.wasm`の出力前にLean 4の`vex_hir_tv`による翻訳検証を通過させており、Wave 4の全パスから手書きの`kernels.c`や`w7_cuda.cu`、手組みのWasmバイトコードを廃止しています（Wave 3プロトタイプは過去の検証ゲート再現専用として変更を凍結して保持）。
+
+| ターゲット・`.vx`ソース | JS / V8ベースライン | `.vx`生成物の実測 | 幾何平均倍率（95% CI） | 等価性・メモリ・検証メモ |
 | :--- | ---: | ---: | :---: | :--- |
-| **`W1`** コールドスタート（`200`回起動） | `2,288.4 ms`（`11.44 ms/回`） | `62.5 ms`（`0.313 ms/回`） | **`36.59x`** `[36.01x, 37.18x]` | デッドコード除去済みAOT ELF（`edge_pack`プロトタイプ） |
-| **`W2`** 100サンドボックスのメモリ（`PSS`） | `987.71 MiB`（`1,011,419 KiB`） | `6.21 MiB`（`6,357 KiB`） | **`159.11x`** `[158.88x, 159.35x]` | 100並列インスタンスの`/proc/smaps_rollup` PSS実測（1,000並列換算：`9,876 MiB` vs `61.95 MiB`） |
-| **`W3`** ゼロコピーHTTP/JSON I/O | `49.75 ms` | `3.63 ms` | **`13.72x`** `[12.91x, 14.58x]` | スキーマ特化Rust SIMDコーデック＋`io_uring` |
-| **`W4`** ECS/SoA物理演算 | `157.50 ms` | `3.42 ms` | **`46.18x`** `[42.92x, 49.69x]` | `.vx` -> `VexHIR` -> MLIR-20/LLVM-20 AOTバイナリ |
-| **`W5`** UTF-8検証＋BLAKE3ハッシュ走査 | `1,063.34 ms` | `26.23 ms` | **`40.57x`** `[39.07x, 42.13x]` | AVX-512 SIMD走査パイプライン（`codecs` Rust/SIMD） |
-| **`W6`** マルチコア・グラフ走査（vs V8シングルスレッド） | `154.42 ms` | `8.01 ms` | **`19.28x`** `[18.57x, 20.03x]` | M:Nワークスティーリング。96 MiB L3ルーフラインの87%に到達（[L-001](canon/lessons.tsv)） |
-| **`W6_pool`** マルチコア（vs `worker_threads`） | `63.75 ms` | `8.46 ms` | **`7.54x`** `[6.94x, 8.20x]` | Isolate間コピーなし、GCのSTW停止なし |
-| **`W7`** GPUカーネルオフロード（RTX 3090） | `83.46 ms` | `0.146 ms`（カーネル実行時間） | **`572.54x`** `[566.66x, 578.47x]` | `nvcc`コンパイルのCUDAプロトタイプ（`w7_cuda.cu`）、カーネル実行時間のみ（CUDAコンテキスト初期化込みのプロセス全体時間`wall_ms`は`191.7 ms` vs Node `178.3 ms`）。別途`saxpy_kernel.vx`で`MLIR-20 -> PTX`変換を検証 |
-| **`W8`** 10万行セルフコンパイル（`100,828 LOC`） | — | Dev `1.05 s` / Rel `4.13 s` | **PASS**（上限`1.31 s` / `4.48 s`） | `vex`フロントエンド／HIR／MLIR出力（100モジュール、5,800関数、32スレッド） |
+| **`vex run`**（`hello_physics.vx`、C11フォールバック） | — | Linux **`45.6 ms`**／Mac **`86.6 ms`** | **LLVM不要**（キャッシュ時`6.0 ms`） | `PLT-012`検証ゲートの代表値（上限`< 300 ms`、システム`cc`のみ）。マイルストーン`M-006`（Wave 4完了ゲート）でLean TV `3/3`パス（[検証ゲート](verify/gates/PLT-012.sh)、[実測データ](verify/waves/wave4_receipt.json)） |
+| **`W4_vx` N-API**（`w4_bodies.vx -> .node`、Node v22） | `10.57 ms`（中央値） | `1.34 ms`（中央値） | **`7.85x`** `[7.84x, 7.86x]` | 65,536個の剛体 × 50ステップ、`rel_err < 1e-11`、安全性・等価性9/9パス、`kernels.c`不使用（[実測データ](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)） |
+| **`W5_vx` N-API**（`w5_scan_hash.vx -> .node`、Node／Bun） | `185.98 ms`／`286.90 ms`（中央値） | `10.41 ms`／`10.39 ms`（中央値） | Node **`17.87x`** `[17.86x, 17.89x]`・Bun **`27.66x`** `[27.55x, 27.84x]` | 16 MiBの厳密RFC 3629 UTF-8＋SipHash-1-3（Bun実測`1,539.8 MiB/s`）（[実測データ](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)） |
+| **`W3_vx` N-API**（`w3_json_edge.vx -> .node`、Node v22） | `112.22 ms`（中央値） | `9.83 ms`（中央値） | **`11.55x`** `[11.37x, 11.74x]` | 厳密RFC 8259深度64＋重複キー・孤立サロゲート遮断＋SipHash-1-3（[実測データ](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)） |
+| **エッジサンドボックス**（`vex-edge-serve`＋`w3_json_edge.vx`） | — | **`2.28 MiB`**／100テナント | 悪意あるテナント攻撃**`3/3`**隔離 | Linux `/proc/smaps_rollup`のPSS（`2,338 KiB`）。128階層JSON爆弾（`422`）、クォータ超過ペイロード（`413`）、無限ループのウォッチドッグ（`408`、`52.1 ms`）を隔離（[実測データ](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)） |
+| **`W7_vx` GPU**（`w7_stencil_vsearch.vx -> PTX`、RTX 3090） | `83.89 ms`（平均） | カーネル`0.120 ms`／起動＋同期＋結果取得`0.163 ms`（平均） | **`697.09x`** `[678.62x, 716.06x]` | `.vx -> PTX sm_86`直接生成（`nvcc`/`.cu`不要）、`max_rel_err 1.84e-7`、7/7で`argmax`完全一致。起動＋同期＋結果のD2H転送（80 MiB H2D転送除外）は**`513.90x`**。コールド時のプロセス内`wall_ms`は`251.94 ms`（`cuCtxDestroy`込みの外部プロセス総時間`303.82 ms`）vs Node `179.75 ms`（[実測データ](targets/parallel_gpu/shader_dogfood/gpu004_receipt_sansha249.json)） |
+| **インタラクティブWebデモ**（`scene_grid.vx -> Wasm32`、1万ノード × 30フレーム） | `21.90 ms`（平均） | `3.95 ms`（平均） | **`5.54x`** `[5.43x, 5.64x]` | Pure Rust・LLVM不要の`7,005 B` `.wasm`（うち`name`セクション`817 B`）。**5系統すべてでビット単位一致（`CRC32: 0xcdd752c7`）**（macOS/Linux Wasm == macOS/Linux C11ネイティブ == JS参照実装。Linux実測データ＋`MIG-005.sh`クロスプラットフォーム検証）。`memory.grow`エポックガード通過（[実測データ](targets/migrate/web_demo/mig005_receipt_sansha249.json)） |
 
-- **CPUレイテンシ6項目の幾何平均（`W1, W3, W4, W5, W6, W6_pool`）**：Node.js v22比で**`22.70x`**です（`W2` PSS比および`W7` GPUカーネルを含む8項目複合幾何平均は`43.34x`）。
+### 2. ネイティブ`VexCore`総合ベースライン（`W1`〜`W8`、Wave 2）
+
+Node.js `v22.14.0`に対するネイティブ実行エンジンの総合ベンチマーク計測結果です（[wave2_receipt.json](verify/waves/wave2_receipt.json)）。
+
+| ワークロード | V8（`Node v22.14.0`・平均） | `VexCore`（平均） | 幾何平均倍率（95% CI） | 計測条件・備考 |
+| :--- | ---: | ---: | :---: | :--- |
+| **`W1`**コールドスタート（`200`回起動） | `2,288.4 ms`（`11.44 ms`/回） | `62.5 ms`（`0.313 ms`/回） | **`36.59x`** `[36.01x, 37.18x]` | デッドコード除去済みAOT ELF（`edge_pack`） |
+| **`W2`**100サンドボックスのメモリ（`PSS`） | `987.71 MiB`（`1,011,419 KiB`） | `6.21 MiB`（`6,357 KiB`） | **`159.11x`** `[158.88x, 159.35x]` | 100並列インスタンスの`/proc/smaps_rollup`によるPSS実測 |
+| **`W3`**ゼロコピーHTTP/JSON I/O | `49.75 ms` | `3.63 ms` | **`13.72x`** `[12.91x, 14.58x]` | スキーマ特化Rust SIMDコーデック＋`io_uring` |
+| **`W4`**ECS/SoA物理演算 | `157.50 ms` | `3.42 ms` | **`46.18x`** `[42.92x, 49.69x]` | `.vx` -> `VexHIR` -> MLIR-20/LLVM-20 AOTバイナリ |
+| **`W5`**UTF-8検証＋BLAKE3ハッシュ走査 | `1,063.34 ms` | `26.23 ms` | **`40.57x`** `[39.07x, 42.13x]` | AVX-512 SIMD走査パイプライン |
+| **`W6`**マルチコア・グラフ走査（vs V8 1T） | `154.42 ms` | `8.01 ms` | **`19.28x`** `[18.56x, 20.03x]` | M:Nワークスティーリング（1 CCDあたり96 MiB L3ルーフラインの87%、[L-001](canon/lessons.tsv)） |
+| **`W6_pool`**マルチコア（vs `worker_threads`） | `63.75 ms` | `8.46 ms` | **`7.54x`** `[6.94x, 8.20x]` | Isolate間コピーなし、GCのSTW停止なし |
+| **`W8`**10万行セルフコンパイル（`100,828 LOC`） | — | Dev `1.05 s` / Rel `4.13 s` | **PASS**（上限`1.31 s` / `4.48 s`） | 100モジュール、5,800関数、32スレッド |
+
+- **CPUレイテンシ6項目の幾何平均（`W1, W3, W4, W5, W6, W6_pool`）**：Node.js v22比で**`22.70x`**です（`W2` PSS比およびWave 2の`W7` GPUプロトタイプを含む8項目複合幾何平均は`43.35x`。Wave 4では上記の`.vx`直接コンパイル版`W7_vx`カーネル（`697.09x`）へ置き換え済み）。
 - **V8差分ファジング**（`targets/migrate/diff_fuzz/`）：**60/60**ケース完全一致を確認しています（中央値`12.28x`、SoAパイプライン幾何平均`41.40x`）。
 
-### 2. Node.js／Bun向けゼロコピー組み込み（`vex-napi`）
-
-手動で最適化したC11 AVX-512カーネル（`targets/cpu_io/napi_plug/src/kernels.c`）とRust製`libvex_hardening.a`をリンクして`vex_addon.node`を直接生成します（`node-gyp`および外部N-APIヘッダ不要）。ホストプロセス内のV8/JSC `TypedArray`バッキングストアをゼロコピーでそのまま処理します。
-
-| ワークロード | Node v22 JS（中央値） | `vex-napi`（中央値） | Node v22幾何平均（95% CI） | Bun 1.3.14幾何平均 | 等価性・スループット |
-| :--- | ---: | ---: | :---: | :---: | :--- |
-| **`W4_napi`**（65,536剛体 × 50ステップ） | `10.18 ms` | `1.27 ms` | **`8.00x`** `[7.99x, 8.01x]` | **`7.91x`** | `Object.is`レベルでビット単位一致、AVX-512の8レーンをフル活用 |
-| **`W5_napi`**（16 MiB UTF-8＋SipHash-1-3） | `185.18 ms` | `7.88 ms` | **`24.14x`** `[23.40x, 24.90x]` | **`35.56x`** | Node `2,030.5 MiB/s` / Bun `1,957.6 MiB/s` |
-| **`W3_json_napi`**（正常400バッチ＋DoS 10件） | `12.56 ms` | `4.89 ms` | **`2.59x`** `[2.57x, 2.61x]` | **`2.40x`** | 厳密RFC 8259検証（`1,365 MiB/s`）。V8の`JSON.parse`より**`3.06x`**高速（※VEX側は構文検証＋1万階層DoS遮断のみ、V8側はJSオブジェクトツリー構築込み） |
-
-### 3. 現行ブラウザ・将来の独自ブラウザ向けWeb層（`vex-web`）
-
-外部依存ゼロのRust製Wasm32バイトコード生成器（プロトタイプ：`targets/migrate/web_plug/src/wasm_emit.rs`）により、デッドコード除去済みの`1,480`バイトの`.wasm`（DevToolsプロファイリング用の`211`バイトの`name`カスタムセクション付き）、`.wgsl` WebGPUコンピュートシェーダ、ゼロGCのリアクティブ`Signal<T>`／SoAシーンツリーを生成します。
-
-| ワークロード（Node v22 V8 Wasm実測） | JSベースライン（中央値 / 平均） | `vex-web` `.wasm`（中央値 / 平均） | 幾何平均倍率（95% CI） | ネイティブ一致検証 |
-| :--- | ---: | ---: | :---: | :--- |
-| **`reactive_scene_tick`**（1万ノード × 200フレーム、vs JSオブジェクト/VDOM） | `29.66 ms` / `29.63 ms` | `2.65 ms` / `2.66 ms` | **`11.15x`** `[10.84x, 11.46x]` | `--target native` C-ABIと`CRC32`ビット単位一致 |
-| **`reactive_scene_tick`**（vs手書きJS TypedArray SoA） | `5.01 ms` / `5.36 ms` | `2.65 ms` / `2.66 ms` | **`2.00x`** `[1.82x, 2.21x]` | リアクティブ更新中のヒープ確保0回 |
-| **`step_bodies_soa`**（10万剛体 × 20ステップ、vs JS AoS / SoA） | `6.74 ms` / `8.14 ms`（AoS）・`7.44 ms` / `7.96 ms`（SoA） | `4.51 ms` / `4.54 ms` | **`1.73x`** / **`1.74x`** | 誤差`0` ULP（※JS AoSの前半2ペアは初期JITウォームアップの揺らぎを含む） |
-
 ---
 
-## ベンチマークの数字は盛れても、V8深部の落とし穴は塞ぎ切れない
+## 安全性と形式検証：ベンチマークだけでは測れない正当性
 
-ランタイム実装で本当に難しいのはベンチマークの数字ではなく、**成熟したエンジンの深部に潜む、API仕様には現れないセキュリティ要件と状態機械の不変条件**です。本プロジェクトでは固定コミット`v8/v8@b280bda3`の**主要ソース16ファイルを1行ずつ監査**し（追跡可能な`path:line`参照600件超、詳細は[docs/learn/v8_gap_matrix.md](docs/learn/v8_gap_matrix.md)）、**13の具体的なギャップ（`G01`〜`G13`）**を特定して解消しました。
+ランタイム実装で本当に難しいのはベンチマークの数字ではなく、**成熟したエンジンの深部に潜む、API仕様には現れないセキュリティ不変条件とコンパイラ最適化パスの正当性**です。本プロジェクトでは固定コミット`v8/v8@b280bda3`の**主要ソース16ファイルを1行ずつ監査**し（追跡可能な`path:line`参照600件超、詳細は[docs/learn/v8_gap_matrix.md](docs/learn/v8_gap_matrix.md)）、**13の具体的なギャップ（`G01`〜`G13`）**を解消しました。
 
-- **メモリとサンドボックス境界**：テナント側のバッファアンダーフローによる改ざんリスクがある`user_addr - 64`のインラインヘッダを廃し、アウトオブバンドのメタデータテーブル＋前後`PROT_NONE`ガードページ（`VirtualCage`）へ移行しました。有限32ビット世代ハンドルは`RETIRED_GEN = 0xFFFFFFFF`で永久リタイア（再利用不可）とし、実行時`TagRange`検査とホスト側からの`zap()`による即時失効を備えています。また、OOM時にpanicでホストを巻き込まないよう、サンドボックス単位のソフト／ハードクォータに従って構造化エラーを返す設計とし、決定論的なOOM障害注入も備えています。
-- **実行中断とバッファリース**：ロックフリーな`VexStackGuard`の3段階の中断ラティス（`TerminateOnly < NoHeapWrites < AnyEffect`）と、ネストした`TryFrame`でも握りつぶせない強制終了の伝播を導入しました。`ExternalBufferLease`はリース解放前の`detach`/`resize`/`WasmMemory.grow`を拒否し、`SharedArrayBuffer`にはアトミック操作のみを許可して非アトミックな`&mut`アクセスによるデータ競合（UB）を防止しています。
-- **数値・JSON解析・同期・ハッシュ**：UBのない全関数`DoubleToInt32`（`mod 2^32`）、全65,536ビットパターンで最近接偶数丸めを検証した`f64_to_f16`、`INT64_MIN / -1`のトラップ保護を備えています。さらに、再帰を使わず深度に上限を設けたRFC 8259 JSONバリデータで1万階層ネストDoSと孤立したUTF-16サロゲートを遮断し、アドレス単位で公平に待機する`FutexQueue`でハッシュバケット衝突によるロストウェイクアップを排除し、プロセスごとの乱数シード付きSipHash-1-3（`kZeroHash = 27`）でハッシュ衝突DoSを防いでいます。
+- **メモリとサンドボックス境界**：アウトオブバンドのメタデータテーブル＋`PROT_NONE`ガードページ（`VirtualCage`）、`RETIRED_GEN = 0xFFFFFFFF`で永久失効（再利用不可）となる有限`u32`世代ハンドル＋実行時`TagRange`検査とホスト側の`zap()`、およびサンドボックス単位のソフト／ハードOOMクォータと決定論的なOOM障害注入を備えています。
+- **実行中断とバッファ境界**：ロックフリーな`VexStackGuard`の3段階の中断ラティス（束：`TerminateOnly < NoHeapWrites < AnyEffect`）、ネストした`TryFrame`を跨いで捕捉不能な`!Terminate`の伝播、借用中の`detach`/`resize`/`memory.grow`を拒否するレキシカル`lease(buf)`／`ExternalBufferLease`、さらにアトミック操作のみを強制する`SharedSlice<T>`を実装しています。
+- **数値・JSON解析・同期・ハッシュ**：UBのない全域関数`DoubleToInt32`、全65,536ビットパターンで最近接偶数丸めを検証した`f64_to_f16`、`INT64_MIN / -1`による除算トラップ回避ガード、1万階層ネストDoSと孤立UTF-16サロゲートを遮断する深度上限付きの非再帰RFC 8259 JSONバリデータ、バケット衝突によるロストウェイクアップを排した公平な`FutexQueue`、およびプロセスシード付きSipHash-1-3（`kZeroHash = 27`）を実装しています。
 
-中核となる5つの状態機械（`PoolU32`、`PerceusI32`、`IoReactor`、`SandboxLease`、`VexCoreSem`）をすべて**Lean 4**で形式化・証明しました。
+形式検証は、保守性を損なう10万行規模のCompCert型マシンコード全証明をあえて避け、**TCB状態機械＋その1層上の`VexHIR`翻訳検証**に焦点を絞っています（Lean 4コード全体は`6,953 LOC`に収まっています）。
 
-- **証明済み定理65件**（`VexFormal` 18件＋`VexModel` 47件）：**`sorry`ゼロ、カスタム`axiom`ゼロ、`native_decide`ゼロ**で、`leanchecker`によるカーネル検証を通過しています。
-- **116個の検証対象セル（カバレッジ要件）**：証明済みのLean 4実行バイナリ`vex_model_oracle`から自動出力しており、**89個が到達可能**、**27個が数学的に到達不能と証明済み**です。
-- **Lean 4駆動のロックステップMBT**：Lean 4オラクルと実際のRust/C実装をロックステップで同期実行し、`12,763`遷移（5シード合計`63,890`遷移）で**不一致0件**、**到達可能セル`89/89 (100.0%)`完全網羅**、**到達不能セルの誤到達`0/27`**を確認しています。DDMINによる反例の自動縮小（65操作から4操作へ）、**45/45**ケースでの3系統ビット一致（`Lean 4 == MLIR-20ネイティブELF == Node v22 V8 JS/Wasm`）、さらにLinux x86_64上での**ASan/LSan/UBSanおよび4スレッドTSanのエラーゼロ通過**も確認済みです（※検証環境のツールチェーンにMiriは未導入のため、実測データにも`not_installed_in_toolchain`としてそのまま記載しています）。
-- **実機で捕捉した不具合**：Bun 1.3.14での実機検証では、JavaScriptCoreのN-APIにおいて`FastTypedArray`の実体化前にダングリング状態の旧ポインタが返る実際の不具合を発見しました（VEX側でポインタ包含範囲を再照合することで回避済み）。ロックステップMBTでも、Perceusの30ビットsticky保護帯、長さ0バッファのリース処理、`zap()`時の世代遅延インクリメント、DMAポイズニング・ビットマップ、`w == 1`時のC11 UBSanによる符号なし整数ラップアラウンドという5件の仕様・実装間の境界ギャップを検出しています。
+- **証明済みLean 4公開定理`102`件**：**`VexFormal`（18件）**＋**`VexModel`（47件）**＋**`VexHirTV`（37件）**のすべてが**`sorry`ゼロ・カスタム`axiom`ゼロ・`native_decide`ゼロ**で、`leanchecker`によるカーネル検証を通過しています。
+- **`VexHIR`翻訳検証（`VexHirTV.hir_passes_sound`）**：デフォレステーション融合、64バイト整列の自動SoAレイアウト変換、および30ビットPerceus sticky FBIP再利用（`RC_STICKY = -0x4000_0000`）の健全性を証明しています。コンパイル済み検証バイナリ`vex_hir_tv`は自己診断テスト`27/27`（正常系・不正改ざんウィットネス）をパスし、マイルストーン`M-006`ではドッグフーディング対象の7本すべての`.vx`プログラムに対して**`19/19`件の実行時`TV_PASS`**を確認しています。
+- **Lean 4駆動ロックステップMBT**：`vex_model_oracle`と実際のRust/C実装をロックステップ実行し、`12,763`遷移（5シード合計`63,890`遷移）で**不一致`0`件**、**到達可能セル`89/89 (100.0%)`網羅**、**到達不能セルへの誤到達`0/27`**を達成しています。あわせてDDMIN反例縮小（65操作から4操作へ）、**45/45**ケースの3系統ビット一致（`Lean 4 == MLIR-20 ELF == Node v22 JS/Wasm`）、Linux x86_64上の**ASan/LSan/UBSan＋4スレッドTSanのエラーゼロ通過**を確認済みです（※検証環境にMiriは未導入のため、実測データには`not_installed_in_toolchain`と明記しています）。
+- **実機で捕捉した不具合**：Bun 1.3.14での実機テストでは、JavaScriptCore N-APIの`FastTypedArray`実体化前に古いポインタが返る実際の不具合を発見しました。ロックステップMBTでは仕様と実装の境界ギャップ5件（Perceusの30ビットstickyガード領域、長さ0のリース、遅延`zap()`時の世代更新、DMAポイズニング用ビットマップ、ソフトクォータの`>=`/`>`境界）を検出し、さらにClang-20のUBSanで`w == 1`時のC11符号なし整数ラップアラウンドを捕捉しています。
 
 ---
 
 ## 適用範囲と制約、現在の成熟度、3階層の接続境界
 
-### 現在の成熟度マトリクス
+### 現在の成熟度マトリクス（Wave 4——`Vex v1.2`）
 
-| レイヤ | 現時点で動作する範囲 | 実装場所 | `v1.1 -> v2.0`での拡張計画（[vexlang/](vexlang/README.md)） |
+| レイヤ | 現時点で動作・実機検証済みの範囲 | 実装場所 | `v2.0`での拡張計画（[憲章](vexlang/ARCHITECTURE_CONSTITUTION.md)） |
 | :--- | :--- | :--- | :--- |
-| **`.vx`言語（`v1.0`）** | `i32/i64/u32/u64/f32/f64/bool/str`、C-ABI `struct`、`Table<T>`パイプライン、`Pool<T>/Handle<T>`、`Option<T>`、`effect(pure\|io\|async)`、`pre/post` -> MLIR-20/LLVM-20 | `platform/{spec,frontend,hir,mlir_backend}/` | `u8/i16/f16`、`Result<T, E>`＋`?`、`SharedSlice<T>`、`lease(buf)`、`extern webidl/wit`、`@export(napi\|web)`、`signal/derived`、`@shader` |
-| **ランタイム・セキュリティ強化** | 外部依存ゼロのRust＋C11 ABI（`VirtualCage`、`TaggedHandle`、`VexStackGuard`、`SandboxQuota`、`ExternalBufferLease`、UBのない全関数数値演算、厳密JSON、`FutexQueue`、SipHash-1-3） | `platform/{pal,runtime_mem,hardening}/` | 各種ガードを`.vx`コンパイラのコード生成へ直接統合 |
-| **組み込み・Webブリッジ** | 動作する`vex-napi` `.node`アドオン（C11＋Rust）、`vex-web` Wasm/WGSLバンドラ、WebIDL/WITからの4種成果物コード生成（3仕様で検証済み） | `targets/cpu_io/napi_plug/`、`targets/migrate/web_plug/` | `.vx`ソース注釈から`.node`/`.wasm`/`.wgsl`を直接出力 |
+| **`.vx`言語（`v1.2`）** | 12種スカラ型（`u8..f64`, `f16`, `u8_clamped`）、ゼロ確保`Result<T,E>`＋`?`、`!Terminate`、`SharedSlice<T>`、レキシカル`lease`、`extern host/webidl/wit`、`@export(napi\|web\|faas)`、`@shader`、静的CSR `signal`/`derived`、30ビットPerceus sticky、オーバーフローしない`BoundsCheckShift` | `platform/{spec,frontend,hir,vex_v12}/` | `monotonic enum`、Lean 4カバレッジ要件を自動生成する`spec machine`構文 |
+| **3バックエンド構成と開発体験** | LLVM不要のC11フォールバック（`vex run <0.1s`）、Pure Rust・LLVM不要のWasm32（`vex-wasm`）、MLIR-20/LLVM-20ターボバックエンド、CUDA PTX/WGSL/SPIR-V直接出力（`vex-shader-dogfood`）、`vex-lsp-lite`＋TextMate文法 | `platform/{c11_backend,mlir_backend,lsp_lite}/`、`targets/{migrate/wasm_backend,parallel_gpu/shader_dogfood}/` | MLIR-20向けGPU/CPU自動チューニングとエディタ拡張パッケージング |
+| **ランタイム・N-API・エッジ** | 外部依存ゼロのRust＋C11セキュリティ基盤（`libvex_hardening.a`）、`.vx`生成の`vex_addon_vx.node`（Node/Bun 9/9パス）、単一コマンド起動のマルチテナントHTTP `vex-edge-serve`、1万ノードのインタラクティブな`web_demo`（`index.html`） | `platform/{pal,runtime_mem,hardening}/`、`targets/cpu_io/edge_runner/`、`targets/migrate/web_demo/` | マルチノードのエッジクラスタスケジューラとWebIDL/WITバインディング拡充 |
 
 ### 3階層の安定した接続境界
 
 | 階層 | 安定した接続境界 | `libv8.so`の有無 | 適した用途 |
 | :--- | :--- | :---: | :--- |
-| **第1層：サーバ／デスクトップ組み込み（`vex-napi`）** | 公式Node-API v8（`.node`） | あり（Express・npmエコシステムを継続実行） | 既存のNode/Bun/Electronアプリへ組み込み、CPU時間の80〜95%を占める高負荷モジュール（コード全体の10〜20%）だけを置き換え |
-| **第2層：現行ブラウザ組み込み（`vex-web`）** | Wasm32線形メモリ＋WebGPU `.wgsl`＋`.mjs`/`.d.ts` | あり（Blink DOM・各種Web APIを継続実行） | エディタ・地図・3D・ローカルAI・大規模なリアクティブUIなど、重い計算とレイアウトをメインスレッドから分離 |
-| **第3層：完全ネイティブ／将来の独自ブラウザ（`VexCore`）** | プロセス全体／ネイティブ`NativeVTable` C-ABI境界 | **なし（`libv8.so`ゼロ）** | 独立した高スループットサービス、エッジFaaSサンドボックス、CLIツール、将来のネイティブVEXブラウザ |
+| **第1層：サーバ／デスクトップ組み込み** | 公式Node-API v8（`.vx`から直接生成する`.node`） | あり（Expressやnpmエコシステムをそのまま利用可能） | 既存のNode/Bun/Electronアプリへ組み込み、CPU時間の80〜95%を占める高負荷モジュール（コード全体の10〜20%）だけを置き換え |
+| **第2層：現行ブラウザ組み込み** | Pure Rust Wasm32線形メモリ＋WebGPU `.wgsl`＋`.mjs`/`.d.ts` | あり（Blink DOMや各種Web APIをそのまま利用可能） | エディタ・地図・3D・ローカルAI・1万ノード規模のリアクティブUIなどの高負荷Webアプリで、重い計算をメインスレッドから分離 |
+| **第3層：完全ネイティブ／エッジFaaS** | プロセス全体／`vex-edge-serve`／`NativeVTable` C-ABI | **なし（`libv8.so`不使用）** | マルチテナントのエッジFaaSサンドボックス（100テナントで`2.28 MiB`）、独立サービス、CLIツール |
 
 **よくある3つの疑問への率直な回答：**
 
-- **`libvex.so`を`libv8.so`にリネームして、ChromeやNodeの既存ライブラリとそのまま差し替えられますか？**
-  **できません。**`libv8.so`はV8内部のオブジェクトヘッダ配置やOilpan GC、1995年由来の動的JSセマンティクスに強く結びついた不安定なC++ ABI（`v8.h`）を公開しています。`v8.h`を再現しようとすれば、VEXが設計上あえて取り除いたトレーシングGCとシングルスレッド制約をそのまま再び背負い込むことになります。VEXはもう一段上の安定した境界（**N-API**、**Wasm＋WebGPU**、または**ネイティブプロセス／`NativeVTable`**）で接続する設計です。
+- **`libvex.so`を`libv8.so`にリネームして、ChromeやNodeの既存の`libv8.so`とそのまま差し替えられますか？**
+  **できません。**`libv8.so`はV8内部のオブジェクトレイアウトやOilpan GC、1995年由来の動的JSセマンティクスに強く結びついた不安定な内部C++ ABI（`v8.h`）を公開しています。`v8.h`を再現しようとすれば、VEXが設計上あえて取り除いたトレーシングGCとシングルスレッド制約をそのまま再び背負い込むことになります。VEXはもう一段上の安定した境界（**N-API**、**Wasm＋WebGPU**、または**ネイティブプロセス／`NativeVTable`**）で接続する設計です。
 - **3,000を超えるブラウザのWeb APIもすべて書き直したのですか？**
-  **いいえ。**HTML5構文解析、CSSレイアウト、Blink DOM、HarfBuzz、Skia、WebRTC、メディアデコーダといった1,500万行規模のブラウザ基盤は、現行ブラウザ（または将来の独自ブラウザが接続する専用ネイティブ基盤）に委ねています。現時点で提供しているのは、**宣言的な`WebIDL/WIT -> VEX`自動バインディング生成パイプライン**（[bindgen.rs](targets/migrate/web_plug/src/bindgen.rs)）です。`dom_scene.webidl`・`fetch_streams.webidl`・`webgpu_compute.wit`の3仕様（計28メソッド）で動作を検証しており、1仕様あたり`0.08 ms`未満で型付き`.vx`、ブラウザ用`.mjs`/`.d.ts`、C11 `-Werror`を通過する`NativeVTable`ヘッダ、`sorry`なしのLean 4形式契約を同時出力します。
+  **いいえ。アーキテクチャ憲章で「書き直さない」と明文化しています。**HTML5構文解析、CSSレイアウト、Blink DOM、HarfBuzz、Skia、WebRTC、メディアデコーダはホストブラウザに委ねます。VEXが提供するのは**宣言的な`WebIDL/WIT -> VEX`自動バインディング生成パイプライン**（3仕様・計28メソッドで1仕様あたり`0.08 ms`未満を検証済み）であり、各サブシステムの規模を厳格に10万行未満に抑えています。
 - **JavaScriptのシングルスレッド問題は解決できますか？既存JSの移行コストは？**
-  **シングルスレッドの壁は構造的に解消しています。**純粋エフェクトとSoAによるマルチコア並列実行はNodeシングルスレッド比`19.28x`、Node `worker_threads`比`7.54x`を達成し、TSanでもデータ競合ゼロを確認済みです。**既存JSコードは性質に応じて明確に切り分けます。**計算中心で型厳格なTypeScriptモジュールは`targets/migrate/ts_to_vex/`（60/60ケース差分検証済み）を用いて移行できますが、`eval`や`Proxy`、プロトタイプ改変に依存するレガシーコードは移行対象外とし、そのままV8側に残す方針です。
+  **シングルスレッドの壁は構造的に解消しています。**純粋エフェクトとSoAによるマルチコア並列実行はNodeシングルスレッド比`19.28x`、Node `worker_threads`比`7.54x`を達成し、TSanでもデータ競合ゼロを確認済みです。**既存JSコードは性質に応じて明確に切り分けます。**計算中心で厳格に型付けされたTypeScriptモジュールは`targets/migrate/ts_to_vex/`（60/60ケース差分検証済み）で移行できますが、`eval`や`Proxy`、プロトタイプ改変に依存するレガシーコードは移行対象外とし、V8側に残す方針です。
 
 ---
 
 ## クイックスタートと再現手順
 
-以下のコマンドはすべて自己完結しており、crates.ioの外部クレート、npmパッケージ、環境依存の非公開スクリプトを一切使いません。前提環境は**Rust**（`cargo`）、**C11コンパイラ**（`cc`/`clang`）、**Node.js `v22+`**、および形式証明を再実行する場合のみ**Lean 4**（`elan`、`v4.34.0`）です。
+以下のコマンドはすべて自己完結しており、crates.ioの外部クレート、npmパッケージ、`node-gyp`、さらにはローカル実行用の2 GB規模のLLVM-20のインストールも一切不要です。前提環境は**Rust**（`cargo`）、**C11コンパイラ**（`cc`/`clang`）、**Node.js `v22+`**、および形式証明を再実行する場合のみ**Lean 4**（`elan`、`v4.34.0`）が必要です。
 
 ```bash
 git clone https://github.com/weiyangzen/vex.git
 cd vex
 
-# 1. 実際の.vxソースをVEXフロントエンド・VexHIR経由で型付きMLIR-20へコンパイル
-cargo build --manifest-path platform/mlir_backend/Cargo.toml --release --bin vex
-./platform/mlir_backend/target/release/vex emit-mlir platform/mlir_backend/examples/w4_kernel.vx -o /tmp/w4.mlir
-head -n 25 /tmp/w4.mlir
+# 1. LLVM不要・0.1秒未満で実際の.vx v1.2プログラムを実行（MLIR-20を自動検出し、未導入ならC11へフォールバック）
+cargo build --manifest-path platform/c11_backend/Cargo.toml --release --bin vex
+./platform/c11_backend/target/release/vex run platform/c11_backend/examples/hello_physics.vx --backend auto
 
-# 2. 外部依存ゼロのランタイムセキュリティ強化スイートを実行（Rust単体＋敵対的テスト＋C11 -Werror ABI）
+# 2. .vx @export(napi)モジュールからvex_addon_vx.nodeを直接生成（kernels.c・node-gyp不要）し、
+#    Node.jsで9/9の等価性・安全性テストとマルチテナントエッジサンドボックス（悪意あるテナント攻撃3/3隔離）を検証
 cargo build --manifest-path platform/hardening/Cargo.toml --release
-cargo test  --manifest-path platform/hardening/Cargo.toml --release
-cc -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
-  -Iplatform/hardening/include platform/hardening/tests/c_abi_smoke.c \
-  platform/hardening/target/release/libvex_hardening.a -lpthread -ldl -lm -o /tmp/c_abi_smoke
-/tmp/c_abi_smoke
+cargo build --manifest-path targets/cpu_io/edge_runner/Cargo.toml --release --bin vex-edge-serve
+./targets/cpu_io/edge_runner/target/release/vex-edge-serve build-napi \
+  --vx-dir targets/cpu_io/napi_plug/vx_src --out-dir /tmp/vex_napi_vx
+node targets/cpu_io/edge_runner/bench/verify_vx_napi.mjs --addon /tmp/vex_napi_vx/vex_addon_vx.node
+./targets/cpu_io/edge_runner/target/release/vex-edge-serve serve \
+  targets/cpu_io/napi_plug/vx_src/w3_json_edge.vx --bind 127.0.0.1:0 --self-test
 
-# 3. ゼロコピーNode-API v8アドオンをビルドしNode.js上で実機検証（node-gyp不要）
-node targets/cpu_io/napi_plug/tools/vex-napi.mjs build
-node targets/cpu_io/napi_plug/tests/napi_test.mjs
+# 3. 1万ノードのscene_grid.vxを同一ソースからPure Rust・LLVM不要のWasm32とネイティブC11へコンパイルし、CRC32のビット単位一致を確認
+cargo build --manifest-path targets/migrate/wasm_backend/Cargo.toml --release --bin vex-wasm
+./targets/migrate/wasm_backend/target/release/vex-wasm build \
+  targets/migrate/web_demo/scene_grid.vx --out-dir /tmp/vex_web_demo_dist
+./platform/c11_backend/target/release/vex build \
+  targets/migrate/web_demo/scene_grid.vx --target native --backend c11 -o /tmp/scene_grid_native
+node targets/migrate/web_demo/verify_demo.mjs \
+  --dist /tmp/vex_web_demo_dist --native-bin /tmp/scene_grid_native
 
-# 4. vex-webをビルド・検証（WebIDL/WITコード生成＋Wasm/WGSL＋V8 WasmとネイティブCRC32一致）
-cargo build --manifest-path targets/migrate/web_plug/Cargo.toml --release --bin vex-web
-cargo test  --manifest-path targets/migrate/web_plug/Cargo.toml --release
-./targets/migrate/web_plug/target/release/vex-web bundle --out-dir /tmp/vex_web_dist
-./targets/migrate/web_plug/target/release/vex-web bindgen --all-specs targets/migrate/web_plug/specs --out-dir /tmp/vex_web_bindgen
-node targets/migrate/web_plug/tests/web_plug_test.mjs --verify \
-  --dist /tmp/vex_web_dist --bindgen-dir /tmp/vex_web_bindgen \
-  --vex-web-bin ./targets/migrate/web_plug/target/release/vex-web
+# 4. .vx @shaderカーネルからCUDA PTX＋WebGPU WGSL＋バイナリSPIR-Vを同時生成（nvcc・.cu不要）
+cargo build --manifest-path targets/parallel_gpu/shader_dogfood/Cargo.toml --release --bin vex-shader-dogfood
+./targets/parallel_gpu/shader_dogfood/target/release/vex-shader-dogfood compile \
+  targets/parallel_gpu/shader_dogfood/vx_src/w7_stencil_vsearch.vx --out-dir /tmp/vex_shader_out
+ls -lh /tmp/vex_shader_out
 
-# 5. 全65件のLean 4形式定理を単体でカーネル検証（要elan / Lean v4.34.0）
-(cd formal && lake build && lake env leanchecker VexFormal && lake env leanchecker VexModel)
+# 5. 全102件のLean 4公開定理を独立してカーネル検証＋VexHIR翻訳検証器の自己テスト（要elan / Lean v4.34.0）
+(cd formal && lake build && lake build vex_hir_tv && lake env leanchecker VexFormal && lake env leanchecker VexModel && lake env leanchecker VexHirTV)
+./formal/.lake/build/bin/vex_hir_tv --self-test
 ```
 
 ---
 
-## 言語仕様の進化ロードマップ（`vexlang/`）と設計ガバナンス
+## アーキテクチャ憲章、言語ロードマップ（`vexlang/`）、設計ガバナンス
 
-`VexCore`の実装と検証を通じて、低レイヤの安全性と性能の知見から導き出した**`Vex`言語自体の改善提案**を7本の振り返りレポート＋総索引として**[vexlang/](vexlang/README.md)**にまとめています。
-
-- **[総合ロードマップ（`v1.1 -> v2.0`）](vexlang/06_after_M-005_wave3_synthesis.md)**：ROI上位10件の言語拡張を3段階のSprintに整理しています。
-  - **Sprint A（`v1.1`）**：12種のスカラ型の拡充（`u8/i8/u16/i16/f16/u8_clamped`を追加）、ヒープ確保ゼロの`Result<T, E>`＋`?`、減算・右シフトによるオーバーフローしないスライス境界検査、`errno`非依存＋`no_fma`によるエンジン間ビット一致、30ビットPerceus sticky保護帯の統一
-  - **Sprint B（`v1.2`）**：ファーストクラスの`extern host fn`・`extern webidl/wit`、JSC/V8ポインタ再照合と`O(k²)`の`noalias`ガードを自動生成する`@export(napi | web)`、レキシカル`lease(buf)`、`SharedSlice<T>`、捕捉不能な`!Terminate`エフェクト、および`effect(pure)`に基づくセーフポイント／`memory.grow`検査の自動ループ外移動（ホイスト）・除去
-  - **Sprint C（`v2.0`）**：フラットなCSRダーティビットセットへ展開される宣言的`signal`/`derived`、統一された`@shader(workgroup = N)`（WGSL/PTX/SPIR-V）、`monotonic enum`、そしてLean 4カバレッジ要件を自動出力する`spec machine`構文
-- **設計ガバナンス**：本リポジトリの5つのアーキテクチャ設計書（`docs/00_Master_Blueprint.md`〜`docs/04_Leaf_Migrate_Blueprint.md`）、境界分離、および実測データ（`verify/waves/wave2_receipt.json`、`verify/waves/wave3_receipt.json`）は、Lean 4の形式証明[formal/StackCert.lean](formal/StackCert.lean)によって検証されています。
+- **[アーキテクチャ憲章（Architecture Constitution）](vexlang/ARCHITECTURE_CONSTITUTION.md)**：VEXの設計指針となる7つの基本原則を明文化しています。焦点を絞った適用領域（Node/Bun/Web組み込み、マルチテナントエッジFaaS、形式検証可能なAIネイティブコア——1,500万行級の汎用ブラウザは作らない）、単一`.vx`ソースのドッグフーディング、3バックエンド構成の実行基盤、AIエージェントによる記述を前提とした言語設計（90% AIネイティブ）＋人間向けの導入負荷の低いCLI/LSP、TCB＋`VexHIR`翻訳検証に絞ったLean 4適用範囲、段階的なドッグフーディング検証、そして`< 5,000 LOC`単位のアトミックなデリバリです。
+- **[言語設計の振り返り記録（`vexlang/`）](vexlang/README.md)**：7本のエンジニアリング振り返りレポートと[`v1.1 -> v2.0`ロードマップ](vexlang/06_after_M-005_wave3_synthesis.md)を収録しています。Sprint A（`v1.1`）・Sprint B（`v1.2`）に加え、Sprint Cの静的CSR `signal`/`derived`と統一された`@shader`までWave 4で実装を完了しています。
+- **形式検証による設計ガバナンス（`34/34 [x]`、依存エッジ83本）**：5つの設計書（`docs/00_Master_Blueprint.md`〜`docs/04_Leaf_Migrate_Blueprint.md`）、境界分離ルール、および実測データ（`verify/waves/wave{2,3,4}_receipt.json`）は、Lean 4の形式証明[formal/StackCert.lean](formal/StackCert.lean)で検証されています。
 
 ## ライセンス
 
