@@ -1,0 +1,48 @@
+// VEX WIT Specification: WebGPU Compute & SoA Buffer Dispatch
+// Compiles cleanly to Chrome WebGPU JS glue and future native VEX browser Vulkan/Metal C-ABI.
+
+package vex:webgpu@0.1.0;
+
+interface compute {
+    enum buffer-usage {
+        storage-read,
+        storage-read-write,
+        uniform,
+        copy-src,
+        copy-dst,
+    }
+
+    record body-dispatch-params {
+        count: u32,
+        steps: u32,
+        dt: f32,
+        drag: f32,
+    }
+
+    record workgroup-dims {
+        x: u32,
+        y: u32,
+        z: u32,
+    }
+
+    resource gpu-buffer {
+        byte-length: func() -> u64;
+        write-bytes: func(offset: u64, data: list<u8>) -> result<u32, string>;
+        destroy: func();
+    }
+
+    resource compute-pipeline {
+        workgroup-size: func() -> u32;
+        label: func() -> string;
+    }
+
+    create-buffer: func(byte-len: u64, usage: buffer-usage) -> result<gpu-buffer, string>;
+    create-pipeline: func(wgsl-source: string, entry-point: string) -> result<compute-pipeline, string>;
+    dispatch-soa: func(pipeline: compute-pipeline, params: body-dispatch-params, groups: workgroup-dims) -> result<u32, string>;
+    await-fence: async func(submission-id: u32) -> result<bool, string>;
+}
+
+world gpu-host {
+    import compute;
+    export run-frame: func(dt: f32, count: u32) -> result<u32, string>;
+}

@@ -42,7 +42,7 @@ revision: v3
   - capability: mig_cross_os_dist
   - canon: [C-ZIG]
 
-- [ ] [MIG-004] Build browser & future-browser web layer (`vex-web`: declarative `WebIDL/WIT -> VEX` instant API generator + reactive `Signal<T>`/`Handle<Node>` SoA scene tree + `.wasm`/`name` + `.wgsl` WebGPU + auto `.mjs`/`.d.ts`) verified live in V8 WebAssembly & native C-ABI parity
+- [x] [MIG-004] Build browser & future-browser web layer (`vex-web`: declarative `WebIDL/WIT -> VEX` instant API generator + reactive `Signal<T>`/`Handle<Node>` SoA scene tree + `.wasm`/`name` + `.wgsl` WebGPU + auto `.mjs`/`.d.ts`) verified live in V8 WebAssembly & native C-ABI parity
   - layer: L5
   - depends_on: [MIG-002, MIG-003, plt#PLT-009]
   - owned_paths: targets/migrate/web_plug/, verify/gates/MIG-004.sh
