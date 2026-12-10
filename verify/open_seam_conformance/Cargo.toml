@@ -1,0 +1,25 @@
+[package]
+name = "vuro-open-seam-conformance"
+version = "1.3.0"
+edition = "2021"
+description = "VURO v1.3 open-seam wire conformance harness, @0.2.0 WIT verifier, and deterministic Ed25519 golden-vector tool"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_open_seam_conformance"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-open-seam-conformance"
+path = "src/main.rs"
+
+[dependencies]
+vuro-host-abi-v2 = { path = "../../platform/host_abi_v2" }
+vuro-open-idls = { path = "../../platform/open_idls" }
+vuro-os-sandbox = { path = "../../platform/os_sandbox" }
+vuro-async-net-tls = { path = "../../platform/async_net_tls" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,43 @@
+VURO Open-Seam Runtime & Protocol Conformance Bundle (v1.3.0)
+Upstream Repository: https://github.com/weiyangzen/vuro
+Copyright 2026 VURO Contributors
+
+This distribution includes components developed as part of the open-core
+VURO platform (`weiyangzen/vuro`), licensed under the Apache License,
+Version 2.0 (see repository root `LICENSE`).
+
+Covered Open-Core Seams:
+  - PLT-015 (`platform/host_abi_v2`, `libvuro_host_abi_v2`, `vuro_host_abi_v2.h`):
+      Shared-memory 192-byte 3-cache-line ring IPC (`VURORING`), zero-copy arena
+      slab framing (64-byte `vuro_frame_desc_t`), IEEE CRC32 integrity check, and
+      64-byte atomic `ExternalBufferLeaseV2` (`VLS2`) epoch/ABA-generation lease.
+      License: Apache-2.0.
+  - PLT-017 (`platform/os_sandbox`, `libvuro_os_sandbox`, `vuro_os_sandbox.h`):
+      OS-level process isolation policy compiler and Wasm linear-memory PROT_NONE
+      guard-page cage (macOS Seatbelt SBPL, Linux seccomp-bpf/Landlock/userns,
+      Windows AppContainer SID/manifest helpers).
+      License: Apache-2.0.
+  - PLT-018 (`platform/open_idls`, `libvuro_open_idls`, `vuro_open_idls.h`):
+      Frozen `vuro:*@0.1.0` open protocol WIT IDLs, deterministic VURO/Rust/C11
+      binding generator, wire codecs, SHA-256/SHA-512, and RFC 8032 Ed25519
+      signing and verification primitives.
+      License: Apache-2.0 OR CC0-1.0.
+  - PLT-019 (`platform/async_net_tls`, `libvuro_async_net_tls`, `vuro_async_net_tls.h`):
+      Multi-operation async network reactor, SSRF-pinned DNS egress validation,
+      TLS 1.3 ChaCha20-Poly1305/HKDF-SHA256 record framing, and deterministic
+      simulation testing oracle.
+      License: Apache-2.0.
+
+Companion WASI Component Model WIT Specifications (`vuro:*@0.2.0`):
+  - `specs_v0_2/AgentCapabilityManifest.wit` (`vuro:agent-capability-manifest@0.2.0`)
+  - `specs_v0_2/HitlSignedReceipt.wit` (`vuro:hitl-signed-receipt@0.2.0`)
+  - `specs_v0_2/SemanticMembrane.wit` (`vuro:semantic-membrane@0.2.0`)
+  Dual-licensed under `Apache-2.0 OR CC0-1.0` so downstream embedders and
+  independent protocol implementations may adopt the wire schemas with or
+  without Apache-2.0 attribution conditions.
+
+Attribution & Static/Dynamic Linking:
+  Downstream works redistributing compiled `staticlib` (`.a`) or `cdylib`
+  (`.dylib`/`.so`) artifacts derived from these crates under Apache-2.0 must
+  retain this NOTICE text in accordance with Section 4(d) of the Apache License,
+  Version 2.0. No external third-party crates.io dependencies are embedded.

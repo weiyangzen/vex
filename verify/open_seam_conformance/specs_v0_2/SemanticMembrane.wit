@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0 OR CC0-1.0
+// VURO Open Protocol IDL v0.2.0: Semantic Membrane (WASI Component Model WIT)
+//
+// Companion @0.2.0 specification frozen for the VURO v1.3 open-seam release.
+// Legacy `vuro:semantic-membrane@0.1.0` under `platform/open_idls/specs/`
+// remains strictly immutable for backwards compatibility.
+//
+// Additive evolution from @0.1.0 -> @0.2.0:
+//   - Introduces `provenance-channel { web, mail, extension, local }` so callers and
+//     scene projections carry orthogonal origin-channel provenance alongside taint.
+//   - Adds `navigate` to `action-op` for explicit cross-document navigation intents.
+//   - Adds `channel: provenance-channel` to `semantic-node` (preserving `parent-id`).
+//   - Adds `origin-hash: list<u8>` (32-byte SHA-256 origin binding) to `semantic-diff`.
+//   - Adds `caller-channel: provenance-channel` to `action-intent` (preserving
+//     `hitl-receipt-nonce: option<list<u8>>`).
+//
+// Security invariants:
+//   - `taint-label` forms a total 5-point join semilattice ordered 0 (lowest taint,
+//     `trusted-system`) through 4 (highest taint, `quarantined-payload`).
+//   - Dispatch computes `resulting-taint = max(target.taint, intent.caller-taint)`.
+//   - Mutating operations carrying `quarantined-payload` taint MUST fail with
+//     `rejected-taint-escalation`.
+//   - Mutating operations at `external-untrusted` taint, or cross-channel `navigate`
+//     requests originating outside `local`, require a verified `hitl-receipt-nonce`.
+
+package vuro:semantic-membrane@0.2.0;
+
+interface membrane {
+    /// Monotonic 5-point information-flow taint lattice ordered most-trusted to quarantined.
+    enum taint-label {
+        trusted-system,
+        authenticated-user,
+        verified-partner,
+        external-untrusted,
+        quarantined-payload,
+    }
+
+    /// Source provenance channel identifying the isolation boundary of a node or caller.
+    enum provenance-channel {
+        web,
+        mail,
+        extension,
+        local,
+    }
+
+    /// Deterministic interaction operation requested against a semantic scene node.
+    enum action-op {
+        focus,
+        activate,
+        set-value,
+        select-range,
+        scroll-delta,
+        dismiss,
+        navigate,
+    }
+
+    /// Outcome returned when evaluating an action-intent across the semantic membrane.
+    enum dispatch-status {
+        applied,
+        rejected-taint-escalation,
+        rejected-stale-revision,
+        node-not-found,
+        hitl-receipt-required,
+    }
+
+    /// Axis-aligned bounding rectangle in logical viewport units (finite IEEE-754 f32).
+    record rect-f32 {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    }
+
+    /// Single taint- and provenance-annotated semantic node projected across the host membrane.
+    record semantic-node {
+        node-id: u64,
+        parent-id: option<u64>,
+        role: string,
+        label: string,
+        value-preview: option<string>,
+        bounds: rect-f32,
+        taint: taint-label,
+        channel: provenance-channel,
+        interactive: bool,
+        focused: bool,
+        revision: u64,
+    }
+
+    /// Incremental revision delta bound to a 32-byte SHA-256 origin hash.
+    record semantic-diff {
+        base-revision: u64,
+        next-revision: u64,
+        origin-hash: list<u8>,
+        upserted: list<semantic-node>,
+        removed-ids: list<u64>,
+        focus-node-id: option<u64>,
+        max-taint: taint-label,
+    }
+
+    /// Auditable agent or host interaction request guarded by revision, taint, and channel checks.
+    record action-intent {
+        intent-id: string,
+        target-node-id: u64,
+        expected-revision: u64,
+        op: action-op,
+        text-payload: option<string>,
+        dx: f32,
+        dy: f32,
+        caller-taint: taint-label,
+        caller-channel: provenance-channel,
+        hitl-receipt-nonce: option<list<u8>>,
+    }
+
+    /// Result returned by the semantic membrane host after evaluating an action-intent.
+    record action-result {
+        status: dispatch-status,
+        applied-revision: u64,
+        resulting-taint: taint-label,
+        diagnostic: string,
+    }
+
+    /// Capture an origin-bound incremental semantic diff strictly after `since-revision`.
+    snapshot-diff: func(since-revision: u64) -> semantic-diff;
+
+    /// Validate and dispatch a single `action-intent` against the current semantic revision.
+    dispatch-action: func(intent: action-intent) -> action-result;
+}
+
+world semantic-membrane-world {
+    export membrane;
+}

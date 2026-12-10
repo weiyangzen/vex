@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: Apache-2.0 OR CC0-1.0
+// VURO Open Protocol IDL v0.2.0: Agent Capability Manifest (WASI Component Model WIT)
+//
+// Companion @0.2.0 specification frozen for the VURO v1.3 open-seam release.
+// Legacy `vuro:agent-capability-manifest@0.1.0` under `platform/open_idls/specs/`
+// remains strictly immutable for backwards compatibility.
+//
+// Additive evolution from @0.1.0 -> @0.2.0:
+//   - Adds `require-hitl-receipt-for-writes: bool` to `capability-manifest` so policy
+//     issuers can enforce uniform human-approval receipt coverage across all mutating
+//     resource scopes regardless of `max-input-taint`.
+//
+// Canonical RFC 8032 Ed25519 signing contract (no symmetric fallback):
+//   - Domain separation tag (21 raw ASCII bytes including trailing NUL):
+//       "vuro.cap.manifest.v2\0"
+//   - All multi-byte integers are encoded little-endian; every UTF-8 string, byte list,
+//     and vector starts with a u32-LE element/byte count; enums encode as u8 ordinals
+//     in declaration order; booleans encode as u8 (0 = false, 1 = true).
+//   - Preimage layout:
+//       domain_tag ("vuro.cap.manifest.v2\0")
+//       || str(manifest-id) || str(agent-id) || u8(role)
+//       || u64le(issued-at-ms) || u64le(expires-at-ms)
+//       || vec(scopes: str(scope-ns) || str(path-pattern) || u8(permission)
+//                      || u8(max-input-taint) || u8(requires-hitl))
+//       || vec(egress-rules: str(host-pattern) || u16le(port) || u8(tls-required)
+//                            || u8(url-policy) || u64le(max-response-bytes))
+//       || u64le(max-wall-ms) || u64le(max-cpu-ms) || u64le(max-memory-bytes)
+//       || u32le(max-tool-calls) || u64le(max-egress-bytes)
+//       || u8(require-hitl-receipt-for-writes)
+//       || bytes(issuer-pubkey[32])
+//   - `manifest-sha256` is the 32-byte SHA-256 digest of the canonical preimage.
+//   - `ed25519-signature` is the 64-byte RFC 8032 Ed25519 signature over the canonical preimage.
+
+package vuro:agent-capability-manifest@0.2.0;
+
+interface capability {
+    /// Privilege separation role in a Dual/Multi-LLM capability architecture.
+    /// Ordinals: quarantined-reader=0, planner-drafter=1, verified-executor=2, hitl-supervisor=3.
+    enum llm-role {
+        quarantined-reader,
+        planner-drafter,
+        verified-executor,
+        hitl-supervisor,
+    }
+
+    /// Resource access mode granted on a scoped namespace pattern.
+    /// Ordinals: read-only=0, append-only=1, read-write=2, execute=3.
+    enum scope-permission {
+        read-only,
+        append-only,
+        read-write,
+        execute,
+    }
+
+    /// Outbound URL construction policy controlling exfiltration resistance.
+    /// Ordinals: static-exact=0, pinned-prefix=1, dynamic-tainted-url=2.
+    enum egress-url-policy {
+        static-exact,
+        pinned-prefix,
+        dynamic-tainted-url,
+    }
+
+    /// Deterministic policy or cryptographic failure discovered during manifest validation.
+    enum manifest-error {
+        invalid-frame,
+        expired-manifest,
+        untrusted-issuer,
+        manifest-sha256-mismatch,
+        invalid-ed25519-signature,
+        quarantined-write-forbidden,
+        quarantined-egress-forbidden,
+        dynamic-tainted-egress-forbidden,
+        unapproved-tainted-write,
+        invalid-quota,
+    }
+
+    /// Scoped capability grant over a logical namespace and path glob.
+    record resource-scope {
+        scope-ns: string,
+        path-pattern: string,
+        permission: scope-permission,
+        max-input-taint: u8,
+        requires-hitl: bool,
+    }
+
+    /// Network egress allowlist rule with explicit TLS and URL-taint policy.
+    record egress-rule {
+        host-pattern: string,
+        port: u16,
+        tls-required: bool,
+        url-policy: egress-url-policy,
+        max-response-bytes: u64,
+    }
+
+    /// Hard execution resource ceilings enforced per capability manifest invocation.
+    record resource-quota {
+        max-wall-ms: u64,
+        max-cpu-ms: u64,
+        max-memory-bytes: u64,
+        max-tool-calls: u32,
+        max-egress-bytes: u64,
+    }
+
+    /// Signed capability manifest binding an agent identity and role to scopes, egress,
+    /// write-time HITL requirement policy, and hard execution quotas.
+    record capability-manifest {
+        manifest-id: string,
+        agent-id: string,
+        role: llm-role,
+        issued-at-ms: u64,
+        expires-at-ms: u64,
+        scopes: list<resource-scope>,
+        egress-rules: list<egress-rule>,
+        quota: resource-quota,
+        require-hitl-receipt-for-writes: bool,
+        issuer-pubkey: list<u8>,
+        manifest-sha256: list<u8>,
+        ed25519-signature: list<u8>,
+    }
+
+    /// Verify framing, SHA-256 digest, trusted issuer allowlist, RFC 8032 Ed25519 signature,
+    /// expiration window, quota invariants, and role/taint/egress confinement rules.
+    validate-manifest: func(manifest: capability-manifest, now-unix-ms: u64) -> result<bool, manifest-error>;
+}
+
+world agent-capability-manifest-world {
+    export capability;
+}

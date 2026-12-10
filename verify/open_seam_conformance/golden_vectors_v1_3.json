@@ -1,0 +1,117 @@
+{
+  "schema": "vuro.open_seam_golden_vectors.v1_3",
+  "wit_version": "0.2.0",
+  "legacy_wit_version_frozen": "0.1.0",
+  "hitl_signing_algorithm": "Ed25519-RFC8032",
+  "hitl_symmetric_mac_allowed": false,
+  "hitl_domain_tag_ascii": "vuro.hitl.receipt.v2\\0",
+  "hitl_domain_tag_hex": "7675726f2e6869746c2e726563656970742e763200",
+  "manifest_signing_algorithm": "Ed25519-RFC8032",
+  "manifest_domain_tag_ascii": "vuro.cap.manifest.v2\\0",
+  "manifest_domain_tag_hex": "7675726f2e6361702e6d616e69666573742e763200",
+  "host_abi_v2_layout": {
+    "abi_version": 2,
+    "cache_line_bytes": 64,
+    "ring_magic_ascii": "VURORING",
+    "ring_magic_hex": "0x5655524f52494e47",
+    "lease_v2_magic_ascii": "VLS2",
+    "lease_v2_magic_hex": "0x564c5332",
+    "ring_hdr_size": 192,
+    "ring_hdr_align": 64,
+    "ring_hdr_desc_offset_field": 32,
+    "ring_hdr_head_seq_offset": 64,
+    "ring_hdr_tail_seq_offset": 128,
+    "frame_desc_size": 64,
+    "frame_desc_align": 64,
+    "frame_desc_inline_data_offset": 40,
+    "frame_inline_cap": 24,
+    "lease_v2_size": 64,
+    "lease_v2_align": 64,
+    "lease_v2_state_offset": 4,
+    "lease_v2_epoch_offset": 8,
+    "lease_v2_aba_gen_offset": 16,
+    "lease_v2_lease_counts_offset": 24,
+    "lease_v2_byte_len_offset": 32,
+    "lease_v2_max_byte_len_offset": 40,
+    "lease_v2_data_offset_offset": 48,
+    "lease_token_v2_size": 24,
+    "sample_ring_required_bytes_16x32x256": 9664,
+    "crc32_ieee_check_input": "123456789",
+    "crc32_ieee_check_u32": 3421780262,
+    "crc32_ieee_check_hex": "0xcbf43926"
+  },
+  "hitl_v2_vectors": [
+    {
+      "id": "hitl-v2-vec-01",
+      "note": "TEST-ONLY deterministic RFC 8032 Ed25519 seed; never use in production",
+      "seed_hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+      "signer_pubkey_hex": "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664",
+      "proposal": {
+        "proposal_id": "prop-v2-0001",
+        "capability_scope": "ledger:transfer",
+        "action_summary": "Approve outbound transfer #42 (250 units)",
+        "risk": "critical",
+        "payload_ascii": "vuro:open-seam:v1.3:ledger-transfer:id=42:amount=250",
+        "payload_sha256_hex": "11c98744c3f0d4defb969f6f07e0bb3eb9f35519cc0fdb680c99dd0ad61dc7e4",
+        "issued_at_ms": 1760000000000,
+        "expires_at_ms": 1760000060000
+      },
+      "authenticator": "hardware-security-key",
+      "nonce_hex": "a1a2a3a4a5a6a7a8a9aaabacadaeafb0",
+      "signed_at_ms": 1760000001250,
+      "verify_now_ms": 1760000005000,
+      "preimage_hex": "7675726f2e6869746c2e726563656970742e7632000c00000070726f702d76322d303030310f0000006c65646765723a7472616e7366657229000000417070726f7665206f7574626f756e64207472616e7366657220233432202832353020756e69747329022000000011c98744c3f0d4defb969f6f07e0bb3eb9f35519cc0fdb680c99dd0ad61dc7e400c02cc89901000060aa2dc899010000002000000079b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad04966410000000a1a2a3a4a5a6a7a8a9aaabacadaeafb0e2c42cc899010000",
+      "ed25519_signature_hex": "0f57a6c99cc87ddac2f248d159714d4813d154e7f335d095d4cd41a4fb5dfec659845f6e15addb2da11be6b8f5e9641a33fa0aca3b934440294c03d2b3e1fb02"
+    },
+    {
+      "id": "hitl-v2-vec-02",
+      "note": "TEST-ONLY deterministic RFC 8032 Ed25519 seed; never use in production",
+      "seed_hex": "2122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40",
+      "signer_pubkey_hex": "e7f162a10bec559afea195e4dce84b69568d5d2cb0963eb446c0685e2b17f2f0",
+      "proposal": {
+        "proposal_id": "prop-v2-0002",
+        "capability_scope": "vault:purge",
+        "action_summary": "Irreversibly purge archived vault #99",
+        "risk": "irreversible",
+        "payload_ascii": "vuro:open-seam:v1.3:vault-purge:id=99:confirm=true",
+        "payload_sha256_hex": "d1ddb59b092fb044122690018ccada38592f9d8cfe4cad6b0ee858ad1bdfa13c",
+        "issued_at_ms": 1760000100000,
+        "expires_at_ms": 1760000190000
+      },
+      "authenticator": "threshold-cosigner",
+      "nonce_hex": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+      "signed_at_ms": 1760000102500,
+      "verify_now_ms": 1760000110000,
+      "preimage_hex": "7675726f2e6869746c2e726563656970742e7632000c00000070726f702d76322d303030320b0000007661756c743a707572676525000000497272657665727369626c79207075726765206172636869766564207661756c74202339390320000000d1ddb59b092fb044122690018ccada38592f9d8cfe4cad6b0ee858ad1bdfa13ca0462ec89901000030a62fc8990100000320000000e7f162a10bec559afea195e4dce84b69568d5d2cb0963eb446c0685e2b17f2f020000000c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf64502ec899010000",
+      "ed25519_signature_hex": "93548b3f9702b61559cefec8fddd2eeb6557a4a8897b7560ccb91c116a168fce1b61a8ec05166b8d0271e76b7d64dc5dce7d8e9d6d0349a847e0f0b401596c05"
+    }
+  ],
+  "manifest_v2_vectors": [
+    {
+      "id": "manifest-v2-vec-01",
+      "note": "TEST-ONLY deterministic RFC 8032 Ed25519 seed; never use in production",
+      "seed_hex": "5152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f70",
+      "issuer_pubkey_hex": "14c70c7e0c4c7712756ebbdfd33317be8fdf76358824e636098912ced81c1fb1",
+      "manifest": {
+        "manifest_id": "manifest-v2-0001",
+        "agent_id": "agent-executor-01",
+        "role": "verified-executor",
+        "issued_at_ms": 1760000000000,
+        "expires_at_ms": 1760003600000,
+        "require_hitl_receipt_for_writes": true,
+        "scopes": [
+          { "scope_ns": "mail", "path_pattern": "inbox/*", "permission": "read-only", "max_input_taint": 4, "requires_hitl": false },
+          { "scope_ns": "mail", "path_pattern": "outbox/*", "permission": "append-only", "max_input_taint": 3, "requires_hitl": true }
+        ],
+        "egress_rules": [
+          { "host_pattern": "api.example.invalid", "port": 443, "tls_required": true, "url_policy": "static-exact", "max_response_bytes": 65536 }
+        ],
+        "quota": { "max_wall_ms": 15000, "max_cpu_ms": 5000, "max_memory_bytes": 134217728, "max_tool_calls": 16, "max_egress_bytes": 262144 }
+      },
+      "verify_now_ms": 1760000500000,
+      "preimage_hex": "7675726f2e6361702e6d616e69666573742e763200100000006d616e69666573742d76322d30303031110000006167656e742d6578656375746f722d30310200c02cc89901000080ae63c89901000002000000040000006d61696c07000000696e626f782f2a000400040000006d61696c080000006f7574626f782f2a01030101000000130000006170692e6578616d706c652e696e76616c6964bb0101000000010000000000983a00000000000088130000000000000000000800000000100000000000040000000000012000000014c70c7e0c4c7712756ebbdfd33317be8fdf76358824e636098912ced81c1fb1",
+      "manifest_sha256_hex": "761fb089d7f66d7cfbd1263bb07a76028ca0b5eccd4e2f1acafb4cad019b7573",
+      "ed25519_signature_hex": "4aebc1c8638c3d82c02f683026696fe892763db79f722e0b224a1bb2fcfe85e0276432258f574e295faa18409afef57651a160cc3dd3bc0585ec005b175c990f"
+    }
+  ]
+}

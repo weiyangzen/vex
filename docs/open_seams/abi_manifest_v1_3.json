@@ -1,0 +1,169 @@
+{
+  "schema": "vuro.open_seam_manifest.v1",
+  "target_semver": "1.3.0",
+  "target_commit": "abf2fcfd5dc32968880069106fd4b1836f3c393e",
+  "release_tag_status": "pending_master_acceptance_tag_v1_3_0",
+  "repository": "https://github.com/weiyangzen/vuro",
+  "spdx": "Apache-2.0",
+  "wit_version": "0.2.0",
+  "legacy_wit_version_frozen": "0.1.0",
+  "crates": [
+    {
+      "item_id": "PLT-015",
+      "package_name": "vuro-host-abi-v2",
+      "lib_name": "vuro_host_abi_v2",
+      "crate_dir": "platform/host_abi_v2",
+      "cargo_toml": "platform/host_abi_v2/Cargo.toml",
+      "spdx": "Apache-2.0",
+      "header_path": "platform/host_abi_v2/include/vuro_host_abi_v2.h",
+      "header_sha256": "bef6eb6865b904188b72f741a0a89b5d49e0108ada4e4bf1d180a6ae40a748aa",
+      "crate_types": ["rlib", "staticlib", "cdylib"],
+      "cdylib_export_method": "cargo rustc --release --lib --locked --crate-type cdylib",
+      "probe_symbol": "vuro_abi_v2_sizeof_ring_hdr"
+    },
+    {
+      "item_id": "PLT-017",
+      "package_name": "vuro-os-sandbox",
+      "lib_name": "vuro_os_sandbox",
+      "crate_dir": "platform/os_sandbox",
+      "cargo_toml": "platform/os_sandbox/Cargo.toml",
+      "spdx": "Apache-2.0",
+      "header_path": "platform/os_sandbox/include/vuro_os_sandbox.h",
+      "header_sha256": "aaf617857d2381a5ee11bf0385a10310ef0e8b4d11e74986cd56a2a39b2861ce",
+      "crate_types": ["rlib", "staticlib", "cdylib"],
+      "cdylib_export_method": "cargo rustc --release --lib --locked --crate-type cdylib",
+      "probe_symbol": "vuro_sandbox_policy_create_strict"
+    },
+    {
+      "item_id": "PLT-018",
+      "package_name": "vuro-open-idls",
+      "lib_name": "vuro_open_idls",
+      "crate_dir": "platform/open_idls",
+      "cargo_toml": "platform/open_idls/Cargo.toml",
+      "spdx": "Apache-2.0 OR CC0-1.0",
+      "header_path": "platform/open_idls/include/vuro_open_idls.h",
+      "header_sha256": "44f376469562d21a16b78e3d8eb7ffe6e0dc01fcd14c359705bb882b1722ce1e",
+      "crate_types": ["rlib", "staticlib", "cdylib"],
+      "cdylib_export_method": "cargo rustc --release --lib --locked --crate-type cdylib",
+      "probe_symbol": "vuro_idl_ed25519_verify"
+    },
+    {
+      "item_id": "PLT-019",
+      "package_name": "vuro-async-net-tls",
+      "lib_name": "vuro_async_net_tls",
+      "crate_dir": "platform/async_net_tls",
+      "cargo_toml": "platform/async_net_tls/Cargo.toml",
+      "spdx": "Apache-2.0",
+      "header_path": "platform/async_net_tls/include/vuro_async_net_tls.h",
+      "header_sha256": "38d8b22111f8bd27539eeba27d6fca2be11ca647d8bf169ece367c6e3b0a300b",
+      "crate_types": ["rlib", "staticlib", "cdylib"],
+      "cdylib_export_method": "cargo rustc --release --lib --locked --crate-type cdylib",
+      "probe_symbol": "vuro_net_reactor_create"
+    }
+  ],
+  "wit_specs_v0_2": [
+    {
+      "path": "verify/open_seam_conformance/specs_v0_2/AgentCapabilityManifest.wit",
+      "package": "vuro:agent-capability-manifest@0.2.0",
+      "world": "agent-capability-manifest-world",
+      "spdx": "Apache-2.0 OR CC0-1.0",
+      "sha256": "9fb4d589d79f931c69615707ef1132cf51500e8bcab0e4c68810282c1681a434"
+    },
+    {
+      "path": "verify/open_seam_conformance/specs_v0_2/HitlSignedReceipt.wit",
+      "package": "vuro:hitl-signed-receipt@0.2.0",
+      "world": "hitl-signed-receipt-world",
+      "spdx": "Apache-2.0 OR CC0-1.0",
+      "sha256": "8f8e40ed8e925c152c32b72dc6cc7021f7e8f6a6624655a7f0d3490c6cf1aeb4"
+    },
+    {
+      "path": "verify/open_seam_conformance/specs_v0_2/SemanticMembrane.wit",
+      "package": "vuro:semantic-membrane@0.2.0",
+      "world": "semantic-membrane-world",
+      "spdx": "Apache-2.0 OR CC0-1.0",
+      "sha256": "78ee48bf0e0d2e10a76dd2fea119a982320e8757d094e549e2dc9daf9bf0a710"
+    }
+  ],
+  "legacy_wit_specs_v0_1_frozen": [
+    {
+      "path": "platform/open_idls/specs/AgentCapabilityManifest.wit",
+      "package": "vuro:agent-capability-manifest@0.1.0",
+      "spdx": "Apache-2.0 OR CC0-1.0",
+      "sha256": "4b3e1132e7de472b3ce234e3255045277e1932f9554e8560a445378c9e9113a2"
+    },
+    {
+      "path": "platform/open_idls/specs/HitlSignedReceipt.wit",
+      "package": "vuro:hitl-signed-receipt@0.1.0",
+      "spdx": "Apache-2.0 OR CC0-1.0",
+      "sha256": "af34aaa32d15a66e3a676cf0a7d214abfb2ea6322930797c53b34276cd65a7ba"
+    },
+    {
+      "path": "platform/open_idls/specs/SemanticMembrane.wit",
+      "package": "vuro:semantic-membrane@0.1.0",
+      "spdx": "Apache-2.0 OR CC0-1.0",
+      "sha256": "073eadd22793ad2184b4d584d8ecdc2de07dae38ece9c74b179655ce2b79550e"
+    }
+  ],
+  "hitl_signing_contract": {
+    "algorithm": "Ed25519-RFC8032",
+    "symmetric_mac_allowed": false,
+    "domain_tag_ascii": "vuro.hitl.receipt.v2\\0",
+    "domain_tag_hex": "7675726f2e6869746c2e726563656970742e763200",
+    "domain_tag_bytes": 21,
+    "pubkey_bytes": 32,
+    "signature_bytes": 64,
+    "nonce_min_bytes": 16,
+    "nonce_max_bytes": 64,
+    "default_max_clock_skew_ms": 30000
+  },
+  "manifest_signing_contract": {
+    "algorithm": "Ed25519-RFC8032",
+    "symmetric_mac_allowed": false,
+    "domain_tag_ascii": "vuro.cap.manifest.v2\\0",
+    "domain_tag_hex": "7675726f2e6361702e6d616e69666573742e763200",
+    "domain_tag_bytes": 21,
+    "digest_algorithm": "SHA-256",
+    "pubkey_bytes": 32,
+    "digest_bytes": 32,
+    "signature_bytes": 64
+  },
+  "host_abi_v2_layout": {
+    "abi_version": 2,
+    "cache_line_bytes": 64,
+    "ring_magic_ascii": "VURORING",
+    "ring_magic_hex": "0x5655524f52494e47",
+    "lease_v2_magic_ascii": "VLS2",
+    "lease_v2_magic_hex": "0x564c5332",
+    "ring_hdr_size": 192,
+    "ring_hdr_align": 64,
+    "ring_hdr_desc_offset_field": 32,
+    "ring_hdr_head_seq_offset": 64,
+    "ring_hdr_tail_seq_offset": 128,
+    "frame_desc_size": 64,
+    "frame_desc_align": 64,
+    "frame_desc_inline_data_offset": 40,
+    "frame_inline_cap": 24,
+    "lease_v2_size": 64,
+    "lease_v2_align": 64,
+    "lease_v2_state_offset": 4,
+    "lease_v2_epoch_offset": 8,
+    "lease_v2_aba_gen_offset": 16,
+    "lease_v2_lease_counts_offset": 24,
+    "lease_v2_byte_len_offset": 32,
+    "lease_v2_max_byte_len_offset": 40,
+    "lease_v2_data_offset_offset": 48,
+    "lease_token_v2_size": 24,
+    "sample_ring_required_bytes_16x32x256": 9664,
+    "crc32_ieee_check_input": "123456789",
+    "crc32_ieee_check_u32": 3421780262,
+    "crc32_ieee_check_hex": "0xcbf43926"
+  },
+  "golden_vectors_path": "verify/open_seam_conformance/golden_vectors_v1_3.json",
+  "golden_vectors_sha256": "33c80778e7d1afe1a64d0baecbae398ef86a4c4720ca70c98510f5e7229afba4",
+  "notice_path": "verify/open_seam_conformance/NOTICE",
+  "notice_sha256": "1f47941adbb2eb4c96fe4847e8115198d9184d2524d3c11b3306198127d79318",
+  "export_script": "verify/open_seam_conformance/export_dist.sh",
+  "conformance_gate": "verify/gates/M-010.sh",
+  "external_crates_io_dependencies": 0,
+  "platform_scope_note": "Live staticlib/cdylib emission, Rust release tests, and strict ISO C11 dual-staticlib linkage (libvuro_host_abi_v2.a + libvuro_open_idls.a) are executed on the invoking host triple (aarch64-apple-darwin produces .a + .dylib; Linux produces .a + .so via the same export_dist.sh). Native Windows DLL/MSVC import libraries require execution on a Windows host toolchain."
+}
