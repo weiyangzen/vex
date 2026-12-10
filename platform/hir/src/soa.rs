@@ -6,7 +6,7 @@
 //! row field accesses (`b.pos_x`, `b.vel_x`, `b.active`, `tbl[i].f`) into
 //! direct `ColLoad` / `ColStore` ops.
 
-use vex_runtime_mem::ColType;
+use vuro_runtime_mem::ColType;
 
 use crate::ir::{
     ColumnDesc, HirFunction, HirOp, HirOpNode, HirPipelineStage, HirType, LocalId, OpEffects,

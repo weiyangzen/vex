@@ -1,20 +1,20 @@
-//! W3: Backend I/O + JSON — Native VEX zero-copy loopback HTTP/1.1 keep-alive benchmark
-//! using `vex-io-runtime` (`io_uring`/`kqueue`) + compile-time schema SIMD JSON codecs + `Arena`.
+//! W3: Backend I/O + JSON — Native VURO zero-copy loopback HTTP/1.1 keep-alive benchmark
+//! using `vuro-io-runtime` (`io_uring`/`kqueue`) + compile-time schema SIMD JSON codecs + `Arena`.
 //! Bit-exact checksum parity with `benchmarks/v8/W3_json_http.mjs`.
 
 use std::io::{ErrorKind, IoSlice, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::Instant;
 
-use vex_codecs::{
+use vuro_codecs::{
     encode_batch_summary_json, encode_records_json, parse_and_aggregate_records_json,
     parse_batch_summary_json, parse_http1_request_fast, parse_http1_response_fast, peak_rss_kb,
     write_http1_json_response, write_http1_post_header, BenchOpts, Fnv1a64, SchemaRecord,
     SplitMix32,
 };
-use vex_io_runtime::{BufferLease, IoReactor, ParseStatus, ReactorConfig};
-use vex_pal::io_poll::RawFdHandle;
-use vex_runtime_mem::Arena;
+use vuro_io_runtime::{BufferLease, IoReactor, ParseStatus, ReactorConfig};
+use vuro_pal::io_poll::RawFdHandle;
+use vuro_runtime_mem::Arena;
 
 const CONCURRENCY: usize = 8;
 const SLAB_BUF_SIZE: usize = 32 * 1024;

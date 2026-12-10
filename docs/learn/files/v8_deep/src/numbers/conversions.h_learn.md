@@ -26,37 +26,37 @@
 - driver: In C/C++ and LLVM/MLIR (`arith.fptosi`), casting an out-of-range, infinite, or `NaN` `double` to `int32_t` is undefined behavior / poison, whereas ECMAScript `ToInt32` (bitwise `| 0`, shifts, typed arrays) requires total modulo-$2^{32}$ truncation mapping `NaN`, `±Inf`, and `±0.0` to `0`.
 - alternatives: Relying on hardware `cvttsd2si` or `std::fmod(x, 2^32)` — worse: `cvttsd2si` returns `0x80000000` on overflow/NaN instead of modulo wrap, and `fmod` invokes expensive libm calls with subtle negative-zero/precision pitfalls.
 - tradeoff: Introduces an explicit range check on the fast path (`isfinite && [INT_MIN, INT_MAX]`) plus a branchy bit-shift slow path (`base::Double::Exponent/Significand`) that must carefully mask to 32 bits before signed multiplication.
-- significance: Defines the exact lowering contract VEX must emit for JS-compatible `| 0` / `ToInt32` and WebIDL integer coercions rather than emitting raw `arith.fptosi` poison.
+- significance: Defines the exact lowering contract VURO must emit for JS-compatible `| 0` / `ToInt32` and WebIDL integer coercions rather than emitting raw `arith.fptosi` poison.
 - level: V (`src/numbers/conversions.h:135-145`, `src/numbers/conversions-inl.h:138-186`)
 
 ### Negated NaN-Trapping Predicates (`!(x >= bound)`) and Bitwise `IsMinusZero`
 - driver: IEEE-754 unordered comparisons make every relational operator on `NaN` return `false`, and `+0.0 == -0.0` returns `true`, silently bypassing naive `<` guards or losing `-0.0` sign identity in `Object.is`, `1 / -0.0`, and Smi unboxing.
 - alternatives: Writing `if (x < INT_MIN)` or `if (value == 0.0)` — worse: `NaN < INT_MIN` is `false` (letting `NaN` fall into UB `static_cast<int>`), and `value == 0.0` misclassifies `-0.0` as an integer `Smi(0)`, corrupting sign semantics.
 - tradeoff: Requires discipline across every boundary predicate (`!(x >= INT_MIN)`, `!(value >= 1)`, `bit_cast<int64_t>` for `-0.0`, and `+ 0.0` canonicalization in `DoubleToInteger`), which is easy to break in hand-rolled code without mechanical verification.
-- significance: Directly informs VEX's numeric predicates, float-to-int lowering, and `MIG-002` differential fuzz matrix against V8.
+- significance: Directly informs VURO's numeric predicates, float-to-int lowering, and `MIG-002` differential fuzz matrix against V8.
 - level: V (`src/numbers/conversions.h:92-96,226-244`, `src/numbers/conversions-inl.h:129-135,195-208,257-289`)
 
 ### Strict `< static_cast<double>(size_t::max())` and Sandbox Caps in `TryNumberToSize`
 - driver: On 64-bit platforms, `SIZE_MAX = 2^64 - 1` cannot be represented in binary64's 53-bit significand and rounds UP to `2^64` (`0x1p64`); a `<=` comparison permits `value == 2^64` to enter `static_cast<size_t>(value)`, causing UB or wrap-to-zero buffer allocation bugs.
 - alternatives: Comparing `value <= std::numeric_limits<size_t>::max()` directly — worse: implicit conversion promotes `SIZE_MAX` to `2^64` and `<=` passes `2^64` straight into an undefined cast and potentially an undersized heap/sandbox buffer.
 - tradeoff: Rejects the unrepresentable gap `[2^64 - 1024, 2^64 - 1]` and imposes a further compile-time `kMaxSafeBufferSizeForSandbox` cap when the V8 Sandbox is enabled.
-- significance: Prevents classic 64-bit float-to-`usize` rounding-up vulnerabilities in VEX's `Arena`/`Table<T>` allocation APIs and C-ABI/Wasm memory bridges.
+- significance: Prevents classic 64-bit float-to-`usize` rounding-up vulnerabilities in VURO's `Arena`/`Table<T>` allocation APIs and C-ABI/Wasm memory bridges.
 - level: V (`src/numbers/conversions.h:277-280`, `src/numbers/conversions-inl.h:291-330`)
 
 ### `fast_float` + `dragonbox` + Caller-Sized Static Buffers Over `libc` `strtod`/`snprintf`
 - driver: ECMAScript mandates locale-independent, bit-exact round-trip decimal parsing/formatting (rejecting C's `"inf"`, `"nan"`, hex floats, and locale commas) at high throughput without heap allocations on hot paths.
 - alternatives: Delegating to `std::strtod`/`snprintf` or heap-allocated `std::string` formatters — worse: locale-sensitive, slower by an order of magnitude, inconsistent across glibc/musl/MSVC/Darwin, and allocates per number.
 - tradeoff: Bundles third-party `fast_float` and `dragonbox` tables and requires maintaining tight compile-time buffer-size upper bounds (`kDoubleToStringMinBufferSize = 100`, `kDoubleToRadixMaxChars = 2200`) plus explicit `±Infinity` side logic.
-- significance: Sets the exact algorithmic bar for VEX's zero-allocation `vex-codecs` float parser/serializer (`targets/cpu_io/codecs/src/simd_scan.rs`).
+- significance: Sets the exact algorithmic bar for VURO's zero-allocation `vuro-codecs` float parser/serializer (`targets/cpu_io/codecs/src/simd_scan.rs`).
 - level: V (`src/numbers/conversions.h:71-87,198-224`, `src/numbers/conversions.cc:881-943,1152-1217`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-### Concrete Non-API Gaps Discovered in VEX
-- **Missing UB-free `DoubleToInt32`/`Float16`/`DoubleToInteger` lowering (`platform/mlir_backend/src/types.rs:206-220`, `platform/hir/src/ir.rs:98-134`)**: `fmt_binary_inst` falls through float `BitOr`/`BitAnd`/`BitXor` to `arith.addf`, and VexHIR lacks dedicated total `f64 → i32/u32` (modulo-$2^{32}$), `f64 → f16` (roundTiesToEven), and `-0.0`-normalizing `DoubleToInteger` ops; emitting raw LLVM `arith.fptosi` produces poison/UB on `NaN`, `±Inf`, or `|x| >= 2^31`.
+### Concrete Non-API Gaps Discovered in VURO
+- **Missing UB-free `DoubleToInt32`/`Float16`/`DoubleToInteger` lowering (`platform/mlir_backend/src/types.rs:206-220`, `platform/hir/src/ir.rs:98-134`)**: `fmt_binary_inst` falls through float `BitOr`/`BitAnd`/`BitXor` to `arith.addf`, and VuroHIR lacks dedicated total `f64 → i32/u32` (modulo-$2^{32}$), `f64 → f16` (roundTiesToEven), and `-0.0`-normalizing `DoubleToInteger` ops; emitting raw LLVM `arith.fptosi` produces poison/UB on `NaN`, `±Inf`, or `|x| >= 2^31`.
 - **Float parser/formatter precision & grammar bugs (`targets/cpu_io/codecs/src/simd_scan.rs:613-671`)**: `parse_f64_fast` accepts illegal JSON leading zeros (`007`) and returns `None` when exponent digits overflow `u64` (`1e99999999999999999999`) instead of overflowing to `±Inf` / underflowing to `±0.0`; `write_f64_fast` uses `(abs * scale + 0.5).floor() as u64`, suffering double-rounding, `u64` saturation on large magnitudes, dropped `-0.0` sign (`val != 0.0`), and no Dragonbox shortest-round-trip output.
 - **Blind spot in V8 differential fuzzer (`targets/migrate/diff_fuzz/src/gen.rs:141-200`)**: `gen_float_control_flow` and `gen_int_control_flow` only synthesize dyadic finite floats and already-`i32` bitwise ops, leaving `-0.0`, `NaN`, `±Inf`, binary64 subnormals (`2^-1074..2^-1022`), `±2^31`, `±2^53`, and `DoubleToInt32` modulo wrap untested against V8.
-- **Float-to-`usize` rounding guard**: VEX lacks a shared `try_f64_to_usize` enforcing strict `< (usize::MAX as f64)` and `!(x >= 0.0)` negation to avoid the `2^64` rounding-up trap.
+- **Float-to-`usize` rounding guard**: VURO lacks a shared `try_f64_to_usize` enforcing strict `< (usize::MAX as f64)` and `!(x >= 0.0)` negation to avoid the `2^64` rounding-up trap.
 
 ### Lean 4 Proof Obligations (`formal/Specs/NumericsSoundness.lean`)
 - `DoubleToInt32_Total_Mod2Pow32`: For every `b : BitVec 64` (including `NaN`, `±Inf`, `±0.0`, subnormals, `|x| >= 2^52`), `doubleToInt32 b` is total and equals `0` for non-finite/`|exp| > 31` or signed `((truncTowardZero x) mod 2^32)`.

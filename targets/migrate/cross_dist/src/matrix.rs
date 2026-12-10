@@ -1,7 +1,7 @@
 //! Single-Host 8-Target Cross-OS Matrix Driver (`C-ZIG` Rule ZIG-3).
 //!
 //! Parses `platform/pal/targets.toml`, validates every target via `TargetConfig::resolve()`,
-//! lowers `.vx` -> `vex-frontend` -> `vex-hir` -> `vex-mlir-backend` -> `mlir-opt-20` ->
+//! lowers `.vuro` -> `vuro-frontend` -> `vuro-hir` -> `vuro-mlir-backend` -> `mlir-opt-20` ->
 //! `mlir-translate-20` -> LLVM IR, compiles all 8 targets via `clang-20 --target=<triple> -O3 -c`,
 //! verifies headers via `llvm-readobj-20 --file-headers` (+ `--macho-version-min` / `--program-headers`),
 //! and links native Linux ELF (`ld.lld-20`) + standalone WebAssembly (`wasm-ld-20`).
@@ -14,9 +14,9 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::Instant;
 
-use vex_frontend::{compile_workspace, CompileConfig};
-use vex_hir::{compile_to_hir_with_config, verify_ssa_dominance, HirConfig};
-use vex_mlir_backend::{
+use vuro_frontend::{compile_workspace, CompileConfig};
+use vuro_hir::{compile_to_hir_with_config, verify_ssa_dominance, HirConfig};
+use vuro_mlir_backend::{
     emit_mlir_with_options, mlir_opt_flags, verify_mlir_syntax, verify_no_unrealized_casts,
     BuildMode, EmitOptions, TargetConfig,
 };
@@ -275,21 +275,21 @@ impl TargetMatrix {
 
 impl CrossToolchain {
     pub fn discover(spec: &ToolchainSpec) -> Result<Self, String> {
-        let dir = env::var("VEX_LLVM_BIN_DIR")
+        let dir = env::var("VURO_LLVM_BIN_DIR")
             .ok().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| spec.lld_bin_dir.clone());
         let at = |n: &str| format!("{dir}/{n}");
         let req = |ek: &str, cands: &[&str], name: &str| {
             find_tool(ek, cands).ok_or_else(|| format!("could not locate `{name}` (set {ek})"))
         };
         Ok(Self {
-            mlir_opt: req("VEX_MLIR_OPT", &[&at("mlir-opt"), "/usr/lib/llvm-20/bin/mlir-opt", "mlir-opt-20", "mlir-opt"], "mlir-opt-20")?,
-            mlir_translate: req("VEX_MLIR_TRANSLATE", &[&at("mlir-translate"), "/usr/lib/llvm-20/bin/mlir-translate", "mlir-translate-20", "mlir-translate"], "mlir-translate-20")?,
-            clang: req("VEX_CLANG", &[&spec.clang_path, &at("clang"), "/usr/lib/llvm-20/bin/clang", "clang-20", "clang"], "clang-20")?,
-            ld_lld: req("VEX_LD_LLD", &[&at("ld.lld"), "/usr/lib/llvm-20/bin/ld.lld", "ld.lld-20", "ld.lld"], "ld.lld-20")?,
-            wasm_ld: req("VEX_WASM_LD", &[&at("wasm-ld"), "/usr/lib/llvm-20/bin/wasm-ld", "wasm-ld-20", "wasm-ld"], "wasm-ld-20")?,
-            llvm_readobj: req("VEX_LLVM_READOBJ", &[&at("llvm-readobj"), "/usr/lib/llvm-20/bin/llvm-readobj", "llvm-readobj-20", "llvm-readobj"], "llvm-readobj-20")?,
-            lld_link: find_tool("VEX_LLD_LINK", &[&at("lld-link"), "/usr/lib/llvm-20/bin/lld-link", "lld-link-20", "lld-link"]),
-            ld64_lld: find_tool("VEX_LD64_LLD", &[&at("ld64.lld"), "/usr/lib/llvm-20/bin/ld64.lld", "ld64.lld-20", "ld64.lld"]),
+            mlir_opt: req("VURO_MLIR_OPT", &[&at("mlir-opt"), "/usr/lib/llvm-20/bin/mlir-opt", "mlir-opt-20", "mlir-opt"], "mlir-opt-20")?,
+            mlir_translate: req("VURO_MLIR_TRANSLATE", &[&at("mlir-translate"), "/usr/lib/llvm-20/bin/mlir-translate", "mlir-translate-20", "mlir-translate"], "mlir-translate-20")?,
+            clang: req("VURO_CLANG", &[&spec.clang_path, &at("clang"), "/usr/lib/llvm-20/bin/clang", "clang-20", "clang"], "clang-20")?,
+            ld_lld: req("VURO_LD_LLD", &[&at("ld.lld"), "/usr/lib/llvm-20/bin/ld.lld", "ld.lld-20", "ld.lld"], "ld.lld-20")?,
+            wasm_ld: req("VURO_WASM_LD", &[&at("wasm-ld"), "/usr/lib/llvm-20/bin/wasm-ld", "wasm-ld-20", "wasm-ld"], "wasm-ld-20")?,
+            llvm_readobj: req("VURO_LLVM_READOBJ", &[&at("llvm-readobj"), "/usr/lib/llvm-20/bin/llvm-readobj", "llvm-readobj-20", "llvm-readobj"], "llvm-readobj-20")?,
+            lld_link: find_tool("VURO_LLD_LINK", &[&at("lld-link"), "/usr/lib/llvm-20/bin/lld-link", "lld-link-20", "lld-link"]),
+            ld64_lld: find_tool("VURO_LD64_LLD", &[&at("ld64.lld"), "/usr/lib/llvm-20/bin/ld64.lld", "ld64.lld-20", "ld64.lld"]),
         })
     }
 
@@ -385,7 +385,7 @@ pub fn build_cross_matrix(opts: &MatrixOptions) -> Result<(TargetMatrix, MatrixB
     let fe_t0 = Instant::now();
     let fe = compile_workspace(opts.sources.clone(), &CompileConfig::default());
     let frontend_ms = fe_t0.elapsed().as_secs_f64() * 1000.0;
-    if fe.has_errors() { return Err(format!("VEX frontend errors:\n{}", fe.diagnostics_json())); }
+    if fe.has_errors() { return Err(format!("VURO frontend errors:\n{}", fe.diagnostics_json())); }
 
     let hir_t0 = Instant::now();
     let hir = compile_to_hir_with_config(&fe.program, &HirConfig::default());
@@ -627,8 +627,8 @@ mod tests {
     fn wx_verifier_rejects_rwx_and_probe_emits_verified_mlir() {
         assert!(verify_elf_wx_enforcement("ProgramHeader {\n Flags [\n  PF_R\n  PF_X\n ]\n}\n").is_ok());
         assert!(verify_elf_wx_enforcement("ProgramHeader {\n Flags [\n  PF_R\n  PF_W\n  PF_X\n ]\n}\n").is_err());
-        let src = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/release_probe.vx")).unwrap();
-        let fe = compile_workspace(vec![("release_probe.vx".into(), src)], &CompileConfig::default());
+        let src = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/release_probe.vuro")).unwrap();
+        let fe = compile_workspace(vec![("release_probe.vuro".into(), src)], &CompileConfig::default());
         assert!(!fe.has_errors(), "{}", fe.diagnostics_json());
         let hir = compile_to_hir_with_config(&fe.program, &HirConfig::default());
         for f in &hir.functions { verify_ssa_dominance(f).unwrap(); }
@@ -642,11 +642,11 @@ mod tests {
         let toml_p = default_targets_toml_path();
         let mat = TargetMatrix::load(&toml_p).unwrap();
         if CrossToolchain::discover(&mat.toolchain).is_err() { return; }
-        let src = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/release_probe.vx")).unwrap();
-        let out_dir = env::temp_dir().join(format!("vex_mig003_live_{}", std::process::id()));
+        let src = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/release_probe.vuro")).unwrap();
+        let out_dir = env::temp_dir().join(format!("vuro_mig003_live_{}", std::process::id()));
         let _ = fs::remove_dir_all(&out_dir);
         let opts = MatrixOptions {
-            targets_toml: toml_p, sources: vec![("release_probe.vx".into(), src)],
+            targets_toml: toml_p, sources: vec![("release_probe.vuro".into(), src)],
             out_dir: out_dir.clone(), stem: "release_probe".into(),
             execute_native: TargetConfig::host_triple() == "x86_64-unknown-linux-gnu",
             execute_wasm: is_on_path("node"), emit_contract_asserts: true,

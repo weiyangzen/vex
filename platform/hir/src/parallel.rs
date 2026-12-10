@@ -7,7 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use vex_frontend::Effect;
+use vuro_frontend::Effect;
 
 use crate::ir::{
     CountedLoop, DepKind, FusedLoop, GpuOffloadEligible, HirBinOp, HirFnId, HirFunction, HirOp,

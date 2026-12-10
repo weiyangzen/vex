@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-use vex_frontend::{compile_workspace, CompileConfig};
-use vex_hir::{compile_to_hir_with_config, HirConfig, HirProgram};
+use vuro_frontend::{compile_workspace, CompileConfig};
+use vuro_hir::{compile_to_hir_with_config, HirConfig, HirProgram};
 
 use crate::emit_mlir::{emit_mlir_shard, EmitOptions};
 use crate::types::{BuildMode, OutputKind, TargetConfig, TargetOs};
@@ -31,16 +31,16 @@ pub struct Toolchain {
 
 impl Toolchain {
     pub fn discover() -> Result<Self, String> {
-        let mlir_opt = find_tool("VEX_MLIR_OPT", &[
+        let mlir_opt = find_tool("VURO_MLIR_OPT", &[
             "/usr/lib/llvm-20/bin/mlir-opt", "mlir-opt-20", "mlir-opt", "/opt/homebrew/opt/llvm/bin/mlir-opt",
-        ]).ok_or_else(|| "could not locate `mlir-opt-20` (set VEX_MLIR_OPT)".to_string())?;
-        let mlir_translate = find_tool("VEX_MLIR_TRANSLATE", &[
+        ]).ok_or_else(|| "could not locate `mlir-opt-20` (set VURO_MLIR_OPT)".to_string())?;
+        let mlir_translate = find_tool("VURO_MLIR_TRANSLATE", &[
             "/usr/lib/llvm-20/bin/mlir-translate", "mlir-translate-20", "mlir-translate", "/opt/homebrew/opt/llvm/bin/mlir-translate",
-        ]).ok_or_else(|| "could not locate `mlir-translate-20` (set VEX_MLIR_TRANSLATE)".to_string())?;
-        let clang = find_tool("VEX_CLANG", &[
+        ]).ok_or_else(|| "could not locate `mlir-translate-20` (set VURO_MLIR_TRANSLATE)".to_string())?;
+        let clang = find_tool("VURO_CLANG", &[
             "/usr/lib/llvm-20/bin/clang", "clang-20", "/opt/homebrew/opt/llvm/bin/clang", "clang",
-        ]).ok_or_else(|| "could not locate `clang-20` (set VEX_CLANG)".to_string())?;
-        let lld = find_tool("VEX_LLD", &[
+        ]).ok_or_else(|| "could not locate `clang-20` (set VURO_CLANG)".to_string())?;
+        let lld = find_tool("VURO_LLD", &[
             "/usr/lib/llvm-20/bin/ld.lld", "ld.lld-20", "/usr/lib/llvm-20/bin/lld", "lld-20", "ld.lld",
         ]).unwrap_or_else(|| PathBuf::from("lld-20"));
         Ok(Self { mlir_opt, mlir_translate, clang, lld })
@@ -55,7 +55,7 @@ impl Toolchain {
     }
 }
 
-/// Discovered VEX runtime static libraries (`libvex_runtime_mem.a`, `libvex_pal.a`) and C header dir.
+/// Discovered VURO runtime static libraries (`libvuro_runtime_mem.a`, `libvuro_pal.a`) and C header dir.
 #[derive(Debug, Clone, Default)]
 pub struct RuntimeLibs {
     pub runtime_mem_a: Option<PathBuf>,
@@ -66,38 +66,38 @@ pub struct RuntimeLibs {
 impl RuntimeLibs {
     pub fn discover() -> Self {
         let mut libs = Self::default();
-        if let Ok(p) = env::var("VEX_RUNTIME_MEM_LIB") {
+        if let Ok(p) = env::var("VURO_RUNTIME_MEM_LIB") {
             let pb = PathBuf::from(p);
             if pb.is_file() { libs.runtime_mem_a = Some(pb); }
         }
-        if let Ok(p) = env::var("VEX_PAL_LIB") {
+        if let Ok(p) = env::var("VURO_PAL_LIB") {
             let pb = PathBuf::from(p);
             if pb.is_file() { libs.pal_a = Some(pb); }
         }
         let roots = candidate_platform_roots();
         for root in &roots {
-            if libs.runtime_include_dir.is_none() && root.join("runtime_mem/include/vex_rt.h").is_file() {
+            if libs.runtime_include_dir.is_none() && root.join("runtime_mem/include/vuro_rt.h").is_file() {
                 libs.runtime_include_dir = Some(root.join("runtime_mem/include"));
             }
-            if libs.runtime_mem_a.is_none() && root.join("runtime_mem/target/release/libvex_runtime_mem.a").is_file() {
-                libs.runtime_mem_a = Some(root.join("runtime_mem/target/release/libvex_runtime_mem.a"));
+            if libs.runtime_mem_a.is_none() && root.join("runtime_mem/target/release/libvuro_runtime_mem.a").is_file() {
+                libs.runtime_mem_a = Some(root.join("runtime_mem/target/release/libvuro_runtime_mem.a"));
             }
-            if libs.pal_a.is_none() && root.join("pal/target/release/libvex_pal.a").is_file() {
-                libs.pal_a = Some(root.join("pal/target/release/libvex_pal.a"));
+            if libs.pal_a.is_none() && root.join("pal/target/release/libvuro_pal.a").is_file() {
+                libs.pal_a = Some(root.join("pal/target/release/libvuro_pal.a"));
             }
         }
         for root in &roots {
             if libs.runtime_mem_a.is_none() {
                 let m = root.join("runtime_mem/Cargo.toml");
                 if m.is_file() && build_cargo_staticlib(&m) {
-                    let p = root.join("runtime_mem/target/release/libvex_runtime_mem.a");
+                    let p = root.join("runtime_mem/target/release/libvuro_runtime_mem.a");
                     if p.is_file() { libs.runtime_mem_a = Some(p); }
                 }
             }
             if libs.pal_a.is_none() {
                 let m = root.join("pal/Cargo.toml");
                 if m.is_file() && build_cargo_staticlib(&m) {
-                    let p = root.join("pal/target/release/libvex_pal.a");
+                    let p = root.join("pal/target/release/libvuro_pal.a");
                     if p.is_file() { libs.pal_a = Some(p); }
                 }
             }
@@ -125,7 +125,7 @@ pub struct DriverConfig {
 impl DriverConfig {
     pub fn for_executable(output_path: PathBuf, mode: BuildMode, target_triple: Option<&str>) -> Result<Self, String> {
         let target = TargetConfig::resolve(target_triple, mode)?;
-        let threads = vex_pal::sync::cpu_count().max(1);
+        let threads = vuro_pal::sync::cpu_count().max(1);
         Ok(Self {
             mode, output_kind: OutputKind::Executable, output_path, target, threads,
             extra_c_files: Vec::new(), synthesize_dummy_main: false, export_all_symbols: false,
@@ -189,7 +189,7 @@ pub fn verify_mlir_with_opt(tc: &Toolchain, mlir_text: &str, extra_flags: &[&str
     Ok(text)
 }
 
-/// Compiles a multi-module VEX workspace in parallel across up to `config.threads` shards.
+/// Compiles a multi-module VURO workspace in parallel across up to `config.threads` shards.
 pub fn compile_workspace_parallel(
     sources: Vec<(String, String)>,
     config: &DriverConfig,
@@ -201,7 +201,7 @@ pub fn compile_workspace_parallel(
     let fe_t0 = Instant::now();
     let fe = compile_workspace(sources, &CompileConfig { threads: config.threads });
     let fe_ms = fe_t0.elapsed().as_secs_f64() * 1000.0;
-    if fe.has_errors() { return Err(format!("VEX frontend errors:\n{}", fe.diagnostics_json())); }
+    if fe.has_errors() { return Err(format!("VURO frontend errors:\n{}", fe.diagnostics_json())); }
 
     let hir_t0 = Instant::now();
     let hir = compile_to_hir_with_config(&fe.program, &HirConfig { threads: config.threads });
@@ -448,7 +448,7 @@ fn candidate_platform_roots() -> Vec<PathBuf> {
         }
     }
     if let Ok(home) = env::var("HOME") {
-        let r = PathBuf::from(home).join("vex-work/platform");
+        let r = PathBuf::from(home).join("vuro-work/platform");
         if r.is_dir() { roots.push(r); }
     }
     roots
@@ -462,7 +462,7 @@ fn build_cargo_staticlib(manifest: &Path) -> bool {
 fn make_temp_dir(tag: &str) -> Result<PathBuf, String> {
     static SEQ: AtomicUsize = AtomicUsize::new(0);
     let base = if Path::new("/dev/shm").is_dir() { PathBuf::from("/dev/shm") } else { env::temp_dir() };
-    let dir = base.join(format!("vex_mlir_{tag}_{}_{}", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
+    let dir = base.join(format!("vuro_mlir_{tag}_{}_{}", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
     fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
     Ok(dir)
 }

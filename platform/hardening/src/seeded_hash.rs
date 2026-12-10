@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     fn siphash13_vectors_streaming_sentinel_and_seed_isolation() {
-        for &p in &[b"".as_slice(), b"a", b"vex-hardening", b"01234567", b"012345678", b"The quick brown fox jumps over the lazy dog 1234567890!"] {
+        for &p in &[b"".as_slice(), b"a", b"vuro-hardening", b"01234567", b"012345678", b"The quick brown fox jumps over the lazy dog 1234567890!"] {
             let mut std_h = DefaultHasher::new();
             std_h.write(p);
             assert_eq!(SeededHasher::hash_bytes_with_seed(p, 0, 0), finalize_nonzero(std_h.finish()));

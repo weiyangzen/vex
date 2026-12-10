@@ -1,9 +1,9 @@
-//! Stdio entry point for `vex-lsp-lite`.
+//! Stdio entry point for `vuro-lsp-lite`.
 
 use std::io;
 use std::process::ExitCode;
 
-use vex_lsp_lite::LspServer;
+use vuro_lsp_lite::LspServer;
 
 fn main() -> ExitCode {
     let stdin = io::stdin();

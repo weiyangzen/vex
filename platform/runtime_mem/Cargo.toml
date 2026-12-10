@@ -1,12 +1,12 @@
 [package]
-name = "vex-runtime-mem"
+name = "vuro-runtime-mem"
 version = "0.1.0"
 edition = "2021"
-description = "VEX Zero-GC Memory Substrate (64-byte bump Arena, generational Pool/Handle, columnar SoA Table slabs, Perceus FBIP reuse, native UTF-8)"
+description = "VURO Zero-GC Memory Substrate (64-byte bump Arena, generational Pool/Handle, columnar SoA Table slabs, Perceus FBIP reuse, native UTF-8)"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_runtime_mem"
+name = "vuro_runtime_mem"
 path = "src/lib.rs"
 crate-type = ["rlib", "staticlib"]
 

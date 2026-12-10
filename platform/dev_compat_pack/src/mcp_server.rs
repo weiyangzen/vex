@@ -1,20 +1,20 @@
-//! Local `vex-mcp` JSON-RPC 2.0 Stdio Boost Server.
+//! Local `vuro-mcp` JSON-RPC 2.0 Stdio Boost Server.
 //!
 //! Implements Model Context Protocol (`initialize`, `notifications/initialized`, `ping`,
-//! `tools/list`, `tools/call`) exposing `vex_check_and_fix`, `vex_compile_and_run`,
-//! `vex_generate_wit_bindings`, and `vex_napi_v2_header`. Supports both newline-delimited
+//! `tools/list`, `tools/call`) exposing `vuro_check_and_fix`, `vuro_compile_and_run`,
+//! `vuro_generate_wit_bindings`, and `vuro_napi_v2_header`. Supports both newline-delimited
 //! JSON-RPC 2.0 (canonical MCP stdio transport) and `Content-Length` framed JSON-RPC 2.0.
 
 use std::io::{self, BufRead, Write};
 
-use vex_c11::{compile_and_run_c11, BackendChoice};
-use vex_lsp_lite::json::{parse_json, JsonValue};
-use vex_open_idls::{
-    emit_c11_header, emit_rust_bindings, emit_vex_module, load_canonical_specs,
+use vuro_c11::{compile_and_run_c11, BackendChoice};
+use vuro_lsp_lite::json::{parse_json, JsonValue};
+use vuro_open_idls::{
+    emit_c11_header, emit_rust_bindings, emit_vuro_module, load_canonical_specs,
     parse_and_validate_wit, CANONICAL_SPECS,
 };
-use vex_v12::compile_source;
-use vex_v13_bytes::{active_simd_arch, validate_utf8_slice, SimdEngine};
+use vuro_v12::compile_source;
+use vuro_v13_bytes::{active_simd_arch, validate_utf8_slice, SimdEngine};
 
 use crate::json_fix::check_and_fix;
 use crate::napi_v2::{emit_napi_v2_async_header, generate_napi_v2_bridge};
@@ -86,7 +86,7 @@ impl McpServer {
                     (
                         "serverInfo",
                         JsonValue::obj(vec![
-                            ("name", JsonValue::Str("vex-mcp".into())),
+                            ("name", JsonValue::Str("vuro-mcp".into())),
                             ("version", JsonValue::Str("0.1.3".into())),
                             ("simd_arch", JsonValue::Str(active_simd_arch().into())),
                         ]),
@@ -192,40 +192,40 @@ fn mcp_tool_result(payload: JsonValue, is_error: bool) -> JsonValue {
 fn tool_definitions() -> Vec<JsonValue> {
     vec![
         make_tool_schema(
-            "vex_check_and_fix",
-            "Run VEX v1.2 type/effect/MVS checker and deterministic AST Repair Oracle returning byte-span FixSuggestions and 1-pass healed .vx code.",
+            "vuro_check_and_fix",
+            "Run VURO v1.2 type/effect/MVS checker and deterministic AST Repair Oracle returning byte-span FixSuggestions and 1-pass healed .vuro code.",
             vec![
-                ("source", "string", "Raw .vx source snippet to check and repair"),
-                ("path", "string", "Virtual file path (default: snippet.vx)"),
+                ("source", "string", "Raw .vuro source snippet to check and repair"),
+                ("path", "string", "Virtual file path (default: snippet.vuro)"),
             ],
             &["source"],
         ),
         make_tool_schema(
-            "vex_compile_and_run",
-            "Auto-heal (optional), compile .vx source via VexHIR v1.2 -> ISO C11/MLIR backend, execute natively, and return deterministic stdout/exit_code.",
+            "vuro_compile_and_run",
+            "Auto-heal (optional), compile .vuro source via VuroHIR v1.2 -> ISO C11/MLIR backend, execute natively, and return deterministic stdout/exit_code.",
             vec![
-                ("source", "string", "VEX .vx source program with main() or entry_fn"),
-                ("path", "string", "Virtual file path (default: main.vx)"),
+                ("source", "string", "VURO .vuro source program with main() or entry_fn"),
+                ("path", "string", "Virtual file path (default: main.vuro)"),
                 ("entry_fn", "string", "Optional entry function name"),
             ],
             &["source"],
         ),
         make_tool_schema(
-            "vex_generate_wit_bindings",
-            "Parse & validate WIT IDL (or canonical SemanticMembrane / HitlSignedReceipt / AgentCapabilityManifest) and emit verified VEX, Rust, and ISO C11 bindings.",
+            "vuro_generate_wit_bindings",
+            "Parse & validate WIT IDL (or canonical SemanticMembrane / HitlSignedReceipt / AgentCapabilityManifest) and emit verified VURO, Rust, and ISO C11 bindings.",
             vec![
                 ("wit_source", "string", "Custom WIT IDL source (omit to use canonical open protocol specs)"),
                 ("spec_name", "string", "Canonical spec name or filename (default: SemanticMembrane.wit)"),
-                ("target", "string", "Codegen target: vex | rust | c11 | all (default: all)"),
+                ("target", "string", "Codegen target: vuro | rust | c11 | all (default: all)"),
             ],
             &[],
         ),
         make_tool_schema(
-            "vex_napi_v2_header",
-            "Emit ISO C11 vex_napi_v2_async.h (napi_create_async_work + ExternalBufferLeaseV2 zero-copy TypedArray bridge) or full @export(napi) async C11 glue.",
+            "vuro_napi_v2_header",
+            "Emit ISO C11 vuro_napi_v2_async.h (napi_create_async_work + ExternalBufferLeaseV2 zero-copy TypedArray bridge) or full @export(napi) async C11 glue.",
             vec![
-                ("source", "string", "Optional .vx module with @export(napi) functions"),
-                ("path", "string", "Optional .vx filename"),
+                ("source", "string", "Optional .vuro module with @export(napi) functions"),
+                ("path", "string", "Optional .vuro filename"),
             ],
             &[],
         ),
@@ -267,12 +267,12 @@ fn make_tool_schema(
 
 fn dispatch_tool(name: &str, args: Option<&JsonValue>) -> Result<JsonValue, (i64, String)> {
     match name {
-        "vex_check_and_fix" => {
+        "vuro_check_and_fix" => {
             let src = args
                 .and_then(|a| a.get("source"))
                 .and_then(JsonValue::as_str)
-                .ok_or_else(|| (-32602, "vex_check_and_fix requires string argument 'source'".to_string()))?;
-            let path = args.and_then(|a| a.get("path")).and_then(JsonValue::as_str).unwrap_or("snippet.vx");
+                .ok_or_else(|| (-32602, "vuro_check_and_fix requires string argument 'source'".to_string()))?;
+            let path = args.and_then(|a| a.get("path")).and_then(JsonValue::as_str).unwrap_or("snippet.vuro");
             let rep = check_and_fix(path, src);
             let fixes_val = rep.fixes.iter().map(|f| f.to_json_value()).collect();
             let payload = JsonValue::obj(vec![
@@ -285,12 +285,12 @@ fn dispatch_tool(name: &str, args: Option<&JsonValue>) -> Result<JsonValue, (i64
             ]);
             Ok(mcp_tool_result(payload, !rep.healed_valid))
         }
-        "vex_compile_and_run" => {
+        "vuro_compile_and_run" => {
             let src = args
                 .and_then(|a| a.get("source"))
                 .and_then(JsonValue::as_str)
-                .ok_or_else(|| (-32602, "vex_compile_and_run requires string argument 'source'".to_string()))?;
-            let path = args.and_then(|a| a.get("path")).and_then(JsonValue::as_str).unwrap_or("main.vx");
+                .ok_or_else(|| (-32602, "vuro_compile_and_run requires string argument 'source'".to_string()))?;
+            let path = args.and_then(|a| a.get("path")).and_then(JsonValue::as_str).unwrap_or("main.vuro");
             let entry = args.and_then(|a| a.get("entry_fn")).and_then(JsonValue::as_str).map(String::from);
             let auto_heal = match args.and_then(|a| a.get("auto_heal")) {
                 Some(JsonValue::Bool(b)) => *b,
@@ -321,7 +321,7 @@ fn dispatch_tool(name: &str, args: Option<&JsonValue>) -> Result<JsonValue, (i64
                 }
             }
         }
-        "vex_generate_wit_bindings" => {
+        "vuro_generate_wit_bindings" => {
             let target = args.and_then(|a| a.get("target")).and_then(JsonValue::as_str).unwrap_or("all");
             let spec_name = args
                 .and_then(|a| a.get("spec_name"))
@@ -346,17 +346,17 @@ fn dispatch_tool(name: &str, args: Option<&JsonValue>) -> Result<JsonValue, (i64
             };
 
             let mut entries = vec![("ok", JsonValue::Bool(true)), ("spec_count", JsonValue::Int(docs.len() as i64))];
-            if matches!(target, "vex" | "all") {
-                let mut vx_mods = Vec::with_capacity(docs.len());
+            if matches!(target, "vuro" | "all") {
+                let mut vuro_mods = Vec::with_capacity(docs.len());
                 for d in &docs {
-                    let vx = emit_vex_module(d);
-                    let verified = compile_source(&d.source_name, &vx).is_ok();
+                    let vuro_src = emit_vuro_module(d);
+                    let verified = compile_source(&d.source_name, &vuro_src).is_ok();
                     if !verified {
-                        return Err((-32603, format!("generated VEX module failed typecheck for {}", d.source_name)));
+                        return Err((-32603, format!("generated VURO module failed typecheck for {}", d.source_name)));
                     }
-                    vx_mods.push(vx);
+                    vuro_mods.push(vuro_src);
                 }
-                entries.push(("vex_module", JsonValue::Str(vx_mods.join("\n"))));
+                entries.push(("vuro_module", JsonValue::Str(vuro_mods.join("\n"))));
             }
             if matches!(target, "rust" | "all") {
                 entries.push(("rust_bindings", JsonValue::Str(emit_rust_bindings(&docs))));
@@ -366,10 +366,10 @@ fn dispatch_tool(name: &str, args: Option<&JsonValue>) -> Result<JsonValue, (i64
             }
             Ok(mcp_tool_result(JsonValue::obj(entries), false))
         }
-        "vex_napi_v2_header" => {
-            if let Some(vx_src) = args.and_then(|a| a.get("source")).and_then(JsonValue::as_str) {
-                let path = args.and_then(|a| a.get("path")).and_then(JsonValue::as_str).unwrap_or("addon.vx");
-                match generate_napi_v2_bridge(path, vx_src) {
+        "vuro_napi_v2_header" => {
+            if let Some(vuro_src) = args.and_then(|a| a.get("source")).and_then(JsonValue::as_str) {
+                let path = args.and_then(|a| a.get("path")).and_then(JsonValue::as_str).unwrap_or("addon.vuro");
+                match generate_napi_v2_bridge(path, vuro_src) {
                     Ok(bridge) => Ok(mcp_tool_result(
                         JsonValue::obj(vec![
                             ("ok", JsonValue::Bool(true)),

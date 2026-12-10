@@ -1,15 +1,15 @@
-//! Lock-step fuzzer for Machine 2: `PerceusI32` (`PerceusI32Model` <-> `vex_runtime_mem::perceus`).
+//! Lock-step fuzzer for Machine 2: `PerceusI32` (`PerceusI32Model` <-> `vuro_runtime_mem::perceus`).
 
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::sync::atomic::Ordering;
 
-use vex_runtime_mem::c_abi::{
-    vex_perceus_alloc, vex_perceus_alloc_at, vex_perceus_drop, vex_perceus_drop_reuse,
-    vex_perceus_dup, vex_perceus_free_token, vex_perceus_is_unique, vex_perceus_make_shared,
-    vex_perceus_rc,
+use vuro_runtime_mem::c_abi::{
+    vuro_perceus_alloc, vuro_perceus_alloc_at, vuro_perceus_drop, vuro_perceus_drop_reuse,
+    vuro_perceus_dup, vuro_perceus_free_token, vuro_perceus_is_unique, vuro_perceus_make_shared,
+    vuro_perceus_rc,
 };
-use vex_runtime_mem::perceus::{PerceusHeader, PerceusStats, RC_STICKY_THRESHOLD};
+use vuro_runtime_mem::perceus::{PerceusHeader, PerceusStats, RC_STICKY_THRESHOLD};
 
 use crate::json_mini::JsonVal;
 use crate::oracle::{CoverageTracker, OracleClient, SplitMix64};
@@ -21,8 +21,8 @@ impl PerceusHarness {
         let resp = oracle.step_raw(&format!(r#"{{"machine":"PerceusI32","op":"reset","rc":{rc},"alive":{alive}}}"#), Some(cov))?;
         if resp.outcome != "okReset" { return Err(format!("PerceusI32 reset: {}", resp.outcome)); }
         let payload = if alive {
-            let p = unsafe { vex_perceus_alloc(16, 1, 0) };
-            if p.is_null() { return Err("vex_perceus_alloc failed".into()); }
+            let p = unsafe { vuro_perceus_alloc(16, 1, 0) };
+            if p.is_null() { return Err("vuro_perceus_alloc failed".into()); }
             let real_rc = if rc == i32::MIN { RC_STICKY_THRESHOLD } else if rc == i32::MIN + 1 { RC_STICKY_THRESHOLD + 1 } else { rc };
             unsafe {
                 let hdr = (p as *mut u8).sub(size_of::<PerceusHeader>()) as *const PerceusHeader;
@@ -38,7 +38,7 @@ impl PerceusHarness {
 
     fn real_class(&self) -> &'static str {
         if !self.alive { return "freed"; }
-        let rc = unsafe { vex_perceus_rc(self.payload) };
+        let rc = unsafe { vuro_perceus_rc(self.payload) };
         if rc == 0 { "unique" } else if rc > 0 { "localShared" } else if rc <= RC_STICKY_THRESHOLD { "sticky" } else { "atomicShared" }
     }
 
@@ -48,7 +48,7 @@ impl PerceusHarness {
             return Err(format!("PerceusI32 mismatch: o=({o_alive},{o_cls},{o_rc},{o_w}) r=({},{},{})", self.alive, self.real_class(), self.writes));
         }
         if self.alive && o_cls != "sticky" {
-            let r_rc = unsafe { vex_perceus_rc(self.payload) };
+            let r_rc = unsafe { vuro_perceus_rc(self.payload) };
             if !(o_rc == i32::MIN + 1 && r_rc == RC_STICKY_THRESHOLD + 1) && o_rc > RC_STICKY_THRESHOLD && r_rc != o_rc {
                 return Err(format!("PerceusI32 rc mismatch: oracle={o_rc} rust={r_rc}"));
             }
@@ -59,13 +59,13 @@ impl PerceusHarness {
     fn step(&mut self, oracle: &mut OracleClient, cov: &mut CoverageTracker, op: &str) -> Result<(), String> {
         let resp = oracle.step_raw(&format!(r#"{{"machine":"PerceusI32","op":"{op}"}}"#), Some(cov))?;
         let r_out = if !self.alive { "errFreed" } else {
-            let pre_rc = unsafe { vex_perceus_rc(self.payload) };
+            let pre_rc = unsafe { vuro_perceus_rc(self.payload) };
             let pre_sticky = pre_rc <= RC_STICKY_THRESHOLD;
             let snap = PerceusStats::snapshot();
             match op {
                 "dup" => {
-                    unsafe { vex_perceus_dup(self.payload); }
-                    let (post_rc, d) = (unsafe { vex_perceus_rc(self.payload) }, PerceusStats::since(snap));
+                    unsafe { vuro_perceus_dup(self.payload); }
+                    let (post_rc, d) = (unsafe { vuro_perceus_rc(self.payload) }, PerceusStats::since(snap));
                     if pre_sticky {
                         if post_rc != pre_rc { return Err("sticky dup mutated rc".into()); }
                         "okStickyNoop"
@@ -78,7 +78,7 @@ impl PerceusHarness {
                     }
                 }
                 "drop" => {
-                    let freed = unsafe { vex_perceus_drop(self.payload) };
+                    let freed = unsafe { vuro_perceus_drop(self.payload) };
                     let d = PerceusStats::since(snap);
                     if pre_sticky { if freed { return Err("sticky freed!".into()); } "okStickyNoop" }
                     else if pre_rc == 0 {
@@ -95,27 +95,27 @@ impl PerceusHarness {
                 }
                 "dropReuse" => {
                     let orig = self.payload;
-                    let tok = unsafe { vex_perceus_drop_reuse(self.payload) };
+                    let tok = unsafe { vuro_perceus_drop_reuse(self.payload) };
                     let d = PerceusStats::since(snap);
                     if pre_sticky { if !tok.is_null() { return Err("sticky reuse token!".into()); } "okStickyNoop" }
                     else if pre_rc == 0 {
                         if tok != orig || d.atomic_rmws != 0 { return Err("unique dropReuse err".into()); }
                         let s2 = PerceusStats::snapshot();
-                        let reused = unsafe { vex_perceus_alloc_at(tok, 16, 1, 0) };
+                        let reused = unsafe { vuro_perceus_alloc_at(tok, 16, 1, 0) };
                         let d2 = PerceusStats::since(s2);
                         if reused != orig || d2.reuse_hits != 1 || d2.allocs != 0 { return Err(format!("FBIP reuse err: {d2:?}")); }
                         self.payload = reused; "okReuseToken"
                     } else if pre_rc == -1 {
                         if tok != orig || d.atomic_rmws != 1 { return Err("final atomic dropReuse err".into()); }
-                        unsafe { vex_perceus_free_token(tok); }
+                        unsafe { vuro_perceus_free_token(tok); }
                         self.payload = std::ptr::null_mut(); self.alive = false; "okFreed"
                     } else {
                         if !tok.is_null() { return Err("non-unique reuse token!".into()); } "okDropNoReuse"
                     }
                 }
                 "promoteAtomic" => {
-                    unsafe { vex_perceus_make_shared(self.payload); }
-                    let post_rc = unsafe { vex_perceus_rc(self.payload) };
+                    unsafe { vuro_perceus_make_shared(self.payload); }
+                    let post_rc = unsafe { vuro_perceus_rc(self.payload) };
                     if pre_sticky { "okStickyNoop" }
                     else if pre_rc < 0 { if post_rc != pre_rc { return Err("atomic promote mutated".into()); } "okAlreadyAtomic" }
                     else if post_rc <= RC_STICKY_THRESHOLD { "okSaturatedSticky" }
@@ -123,7 +123,7 @@ impl PerceusHarness {
                 }
                 "writeUnique" => {
                     if pre_rc == 0 {
-                        if !unsafe { vex_perceus_is_unique(self.payload) } { return Err("rc==0 not unique".into()); }
+                        if !unsafe { vuro_perceus_is_unique(self.payload) } { return Err("rc==0 not unique".into()); }
                         self.writes += 1; unsafe { *(self.payload as *mut u64) = self.writes; }
                         "okWriteUnique"
                     } else { "errNotUnique" }
@@ -138,7 +138,7 @@ impl PerceusHarness {
 
 impl Drop for PerceusHarness {
     fn drop(&mut self) {
-        if self.alive && !self.payload.is_null() { unsafe { vex_perceus_free_token(self.payload); } }
+        if self.alive && !self.payload.is_null() { unsafe { vuro_perceus_free_token(self.payload); } }
     }
 }
 

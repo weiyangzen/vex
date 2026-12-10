@@ -1,5 +1,5 @@
 //! W6 Native Benchmark Binary — Multi-Core `effect(pure)` Pull-Based PageRank
-//! + 64-Group Columnar Aggregation using VEX's M:N Work-Stealing `VexPool`.
+//! + 64-Group Columnar Aggregation using VURO's M:N Work-Stealing `VuroPool`.
 //!
 //! Matches `benchmarks/v8/W6_multicore_graph.mjs` deterministically (SplitMix32 PRNG,
 //! exact CSR graph generation, 10 PageRank iterations with damping 0.85, 64-group
@@ -9,10 +9,10 @@ use std::cell::UnsafeCell;
 use std::env;
 use std::ptr;
 
-use vex_multicore::{primary_l3_domain_info, PoolConfig, VexPool};
-use vex_pal::clock::now_ns;
-use vex_pal::vmem::{alloc_aligned, free_aligned, madvise_hugepages, CACHE_LINE_SIZE, HUGE_PAGE_SIZE};
-use vex_runtime_mem::ColumnSlab;
+use vuro_multicore::{primary_l3_domain_info, PoolConfig, VuroPool};
+use vuro_pal::clock::now_ns;
+use vuro_pal::vmem::{alloc_aligned, free_aligned, madvise_hugepages, CACHE_LINE_SIZE, HUGE_PAGE_SIZE};
+use vuro_runtime_mem::ColumnSlab;
 
 const ITERS: usize = 10;
 const DAMPING: f64 = 0.85;
@@ -46,7 +46,7 @@ impl SplitMix32 {
     }
 }
 
-/// 2 MiB Transparent-HugePage-advised, cache-line-aligned buffer backed by `vex_pal::vmem`.
+/// 2 MiB Transparent-HugePage-advised, cache-line-aligned buffer backed by `vuro_pal::vmem`.
 struct HugeSlab<T: Copy> {
     ptr: *mut T,
     len: usize,
@@ -60,7 +60,7 @@ impl<T: Copy> HugeSlab<T> {
     fn zeroed(len: usize) -> Self {
         let bytes = len.checked_mul(core::mem::size_of::<T>()).expect("slab size overflow").max(64);
         let align = if bytes >= HUGE_PAGE_SIZE { HUGE_PAGE_SIZE } else { CACHE_LINE_SIZE };
-        let raw = alloc_aligned(bytes, align).expect("vex_pal::vmem::alloc_aligned failed");
+        let raw = alloc_aligned(bytes, align).expect("vuro_pal::vmem::alloc_aligned failed");
         if bytes >= HUGE_PAGE_SIZE {
             let _ = unsafe { madvise_hugepages(raw, bytes) };
         }
@@ -207,7 +207,7 @@ fn generate_raw_csr(mode: &str, seed: u32) -> RawCsr {
     RawCsr { v_count, e_count, row_ptr, col_idx, out_deg, group_id, weight }
 }
 
-fn finalize_graph(raw: RawCsr, pool: &VexPool) -> Graph {
+fn finalize_graph(raw: RawCsr, pool: &VuroPool) -> Graph {
     let v_count = raw.v_count;
     let num_workers = pool.num_threads();
     let init_chunk = ((v_count + num_workers - 1) / num_workers).max(1024);
@@ -302,7 +302,7 @@ fn summarize_groups(group_sum: &[f64; GROUPS], group_count: &[u32; GROUPS]) -> f
     checksum
 }
 
-fn run_pagerank_inner<const PREFETCH: bool>(graph: &mut Graph, pool: &VexPool) -> (f64, f64) {
+fn run_pagerank_inner<const PREFETCH: bool>(graph: &mut Graph, pool: &VuroPool) -> (f64, f64) {
     let v_count = graph.v_count;
     let teleport = (1.0 - DAMPING) / (v_count as f64);
     let init_scale = DAMPING / (v_count as f64);
@@ -395,7 +395,7 @@ fn run_pagerank_inner<const PREFETCH: bool>(graph: &mut Graph, pool: &VexPool) -
     (checksum, elapsed_ms.max(0.0001))
 }
 
-fn run_pagerank_and_agg(graph: &mut Graph, pool: &VexPool) -> (f64, f64) {
+fn run_pagerank_and_agg(graph: &mut Graph, pool: &VuroPool) -> (f64, f64) {
     // Software prefetch helps hide cross-CCD latency at high thread counts (>8), while
     // single-CCD execution relies on hardware OoO execution to keep load ports clear.
     if pool.num_threads() > 8 {
@@ -510,7 +510,7 @@ fn main() {
             0
         }
     };
-    let pool = VexPool::with_config(PoolConfig {
+    let pool = VuroPool::with_config(PoolConfig {
         num_threads: auto_threads,
         pin_workers: true,
         pin_caller: true,

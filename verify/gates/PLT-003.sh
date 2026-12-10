@@ -4,10 +4,10 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PAL_DIR="$REPO_ROOT/platform/pal"
 TARGETS_TOML="$PAL_DIR/targets.toml"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_DIR="${VEX_REMOTE_PAL_DIR:-vex-work/platform/pal}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_DIR="${VURO_REMOTE_PAL_DIR:-vuro-work/platform/pal}"
 
-echo "=== [PLT-003] VEX Cross-OS PAL Gate ==="
+echo "=== [PLT-003] VURO Cross-OS PAL Gate ==="
 
 # 1. Verify targets.toml exists and contains required matrix + LLVM 20 drivers
 if [[ ! -f "$TARGETS_TOML" ]]; then
@@ -77,13 +77,13 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 cargo test --manifest-path "$PAL_DIR/Cargo.toml" --release -- --nocapture
 cargo build --manifest-path "$PAL_DIR/Cargo.toml" --release
 
-LOCAL_LIB="$PAL_DIR/target/release/libvex_pal.a"
+LOCAL_LIB="$PAL_DIR/target/release/libvuro_pal.a"
 if [[ ! -f "$LOCAL_LIB" ]]; then
   echo "FAIL: static archive missing: $LOCAL_LIB" >&2
   exit 1
 fi
 LOCAL_SYMS="$(nm -g "$LOCAL_LIB" 2>/dev/null || true)"
-for sym in vex_pal_alloc_aligned vex_pal_free_aligned vex_pal_now_ns vex_pal_cpu_count; do
+for sym in vuro_pal_alloc_aligned vuro_pal_free_aligned vuro_pal_now_ns vuro_pal_cpu_count; do
   if ! grep -q "$sym" <<< "$LOCAL_SYMS"; then
     echo "FAIL: $LOCAL_LIB missing exported C-ABI symbol '$sym'" >&2
     exit 1
@@ -118,13 +118,13 @@ elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&
     done
     cargo test --manifest-path \"\$HOME/$REMOTE_DIR/Cargo.toml\" --release -- --nocapture
     cargo build --manifest-path \"\$HOME/$REMOTE_DIR/Cargo.toml\" --release
-    LIB=\"\$HOME/$REMOTE_DIR/target/release/libvex_pal.a\"
+    LIB=\"\$HOME/$REMOTE_DIR/target/release/libvuro_pal.a\"
     test -f \"\$LIB\"
     SYMS=\"\$(nm -g \"\$LIB\" 2>/dev/null || true)\"
-    for sym in vex_pal_alloc_aligned vex_pal_free_aligned vex_pal_now_ns vex_pal_cpu_count pal_uring_init; do
+    for sym in vuro_pal_alloc_aligned vuro_pal_free_aligned vuro_pal_now_ns vuro_pal_cpu_count pal_uring_init; do
       grep -q \"\$sym\" <<< \"\$SYMS\" || { echo \"FAIL: missing symbol \$sym in \$LIB\" >&2; exit 1; }
     done
-    echo \"[OK] Remote Linux io_uring + LLVM 20 drivers + libvex_pal.a verified\"
+    echo \"[OK] Remote Linux io_uring + LLVM 20 drivers + libvuro_pal.a verified\"
   '"
 else
   echo "[WARN] Remote Linux host '$REMOTE_HOST' unreachable; skipped remote io_uring test"

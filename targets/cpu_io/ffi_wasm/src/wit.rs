@@ -1,5 +1,5 @@
-//! WebAssembly Interface Types (`.wit`) parser, dual `.vx` / C11 C-ABI header
-//! codegen, and built-in VEX v1.0 syntax validator (`platform/spec/grammar.ebnf`).
+//! WebAssembly Interface Types (`.wit`) parser, dual `.vuro` / C11 C-ABI header
+//! codegen, and built-in VURO v1.0 syntax validator (`platform/spec/grammar.ebnf`).
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -31,7 +31,7 @@ pub struct WitFunc { pub name: String, pub params: Vec<WitParam>, pub result: Op
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WitWorld { pub name: String, pub imports: Vec<String>, pub exports: Vec<String> }
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VexSyntaxSummary { pub module_path: String, pub struct_count: usize, pub fn_count: usize }
+pub struct VuroSyntaxSummary { pub module_path: String, pub struct_count: usize, pub fn_count: usize }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WitInterface {
@@ -293,7 +293,7 @@ pub fn parse_wit(src: &str) -> FfiWasmResult<WitDocument> {
 }
 
 // =========================================================================
-// Dual Codegen: Canonical VEX `.vx` Extern Stubs + Strict C11 ABI Header
+// Dual Codegen: Canonical VURO `.vuro` Extern Stubs + Strict C11 ABI Header
 // =========================================================================
 
 pub fn to_snake(s: &str) -> String {
@@ -332,7 +332,7 @@ fn type_mangle(ty: &WitType) -> String {
     }
 }
 
-fn vex_type(ty: &WitType) -> String {
+fn vuro_type(ty: &WitType) -> String {
     match ty {
         WitType::Bool => "bool".into(),
         WitType::U8 | WitType::U16 | WitType::U32 | WitType::Char => "u32".into(),
@@ -340,8 +340,8 @@ fn vex_type(ty: &WitType) -> String {
         WitType::S8 | WitType::S16 | WitType::S32 => "i32".into(),
         WitType::S64 => "i64".into(),
         WitType::F32 => "f32".into(), WitType::F64 => "f64".into(), WitType::String => "str".into(),
-        WitType::List(t) => format!("Slice<{}>", vex_type(t)),
-        WitType::Option(t) => format!("Option<{}>", vex_type(t)),
+        WitType::List(t) => format!("Slice<{}>", vuro_type(t)),
+        WitType::Option(t) => format!("Option<{}>", vuro_type(t)),
         WitType::Result { ok, err } => format!("Result_{}_{}", to_pascal(&ok.as_deref().map_or_else(|| "unit".into(), type_mangle)), to_pascal(&err.as_deref().map_or_else(|| "unit".into(), type_mangle))),
         WitType::Named(n) => to_pascal(n),
     }
@@ -353,7 +353,7 @@ fn c_type(ty: &WitType, pfx: &str) -> String {
         WitType::U32 | WitType::Char => "uint32_t".into(), WitType::U64 => "uint64_t".into(),
         WitType::S8 => "int8_t".into(), WitType::S16 => "int16_t".into(), WitType::S32 => "int32_t".into(),
         WitType::S64 => "int64_t".into(), WitType::F32 => "float".into(), WitType::F64 => "double".into(),
-        WitType::String => "VexWitString".into(),
+        WitType::String => "VuroWitString".into(),
         WitType::List(t) => format!("{pfx}_list_{}", type_mangle(t)),
         WitType::Option(t) => format!("{pfx}_opt_{}", type_mangle(t)),
         WitType::Result { ok, err } => format!("{pfx}_res_{}_{}", ok.as_deref().map_or_else(|| "unit".into(), type_mangle), err.as_deref().map_or_else(|| "unit".into(), type_mangle)),
@@ -387,13 +387,13 @@ fn scan_compounds(doc: &WitDocument) -> (BTreeSet<(Option<WitType>, Option<WitTy
     (r, l, o)
 }
 
-pub fn emit_vex_stubs(doc: &WitDocument) -> String {
+pub fn emit_vuro_stubs(doc: &WitDocument) -> String {
     let mut out = String::new();
     let (mod_path, pkg_pfx) = match &doc.package {
         Some(p) => (format!("wit::{}::{}", to_snake(&p.namespace), to_snake(&p.name)), format!("{}_{}", to_snake(&p.namespace), to_snake(&p.name))),
-        None => ("wit::component".into(), "vex_wit".into()),
+        None => ("wit::component".into(), "vuro_wit".into()),
     };
-    let _ = writeln!(out, "// Auto-generated canonical VEX v1.0 WIT extern stubs\nmodule {mod_path};\n");
+    let _ = writeln!(out, "// Auto-generated canonical VURO v1.0 WIT extern stubs\nmodule {mod_path};\n");
     let (results, _, _) = scan_compounds(doc);
 
     for iface in &doc.interfaces {
@@ -406,14 +406,14 @@ pub fn emit_vex_stubs(doc: &WitDocument) -> String {
         }
         for r in &iface.records {
             let _ = writeln!(out, "struct {} {{", to_pascal(&r.name));
-            for f in &r.fields { let _ = writeln!(out, "    {}: {},", to_snake(&f.name), vex_type(&f.ty)); }
+            for f in &r.fields { let _ = writeln!(out, "    {}: {},", to_snake(&f.name), vuro_type(&f.ty)); }
             let _ = writeln!(out, "}}\n");
         }
     }
     for (ok, err) in &results {
-        let sname = vex_type(&WitType::Result { ok: ok.clone().map(Box::new), err: err.clone().map(Box::new) });
-        let ok_t = ok.as_ref().map_or_else(|| "u32".into(), vex_type);
-        let err_t = err.as_ref().map_or_else(|| "u32".into(), vex_type);
+        let sname = vuro_type(&WitType::Result { ok: ok.clone().map(Box::new), err: err.clone().map(Box::new) });
+        let ok_t = ok.as_ref().map_or_else(|| "u32".into(), vuro_type);
+        let err_t = err.as_ref().map_or_else(|| "u32".into(), vuro_type);
         let _ = writeln!(out, "struct {sname} {{\n    is_err: bool,\n    ok_val: {ok_t},\n    err_val: {err_t},\n}}\n");
     }
     for iface in &doc.interfaces {
@@ -421,13 +421,13 @@ pub fn emit_vex_stubs(doc: &WitDocument) -> String {
         for f in &iface.funcs {
             let fn_name = format!("{ip}_{}", to_snake(&f.name));
             let c_sym = format!("{pkg_pfx}_{fn_name}");
-            let params: Vec<String> = f.params.iter().map(|p| format!("{}: {}", to_snake(&p.name), vex_type(&p.ty))).collect();
+            let params: Vec<String> = f.params.iter().map(|p| format!("{}: {}", to_snake(&p.name), vuro_type(&p.ty))).collect();
             let args: Vec<String> = f.params.iter().map(|p| to_snake(&p.name)).collect();
-            let ret = f.result.as_ref().map_or_else(|| "void".into(), vex_type);
-            let _ = writeln!(out, "// @vex.extern(abi = \"c-abi\", interface = \"{}\", symbol = \"{c_sym}\")", iface.name);
+            let ret = f.result.as_ref().map_or_else(|| "void".into(), vuro_type);
+            let _ = writeln!(out, "// @vuro.extern(abi = \"c-abi\", interface = \"{}\", symbol = \"{c_sym}\")", iface.name);
             let _ = writeln!(out, "fn {fn_name}({}) -> {ret} effect(io) {{", params.join(", "));
-            if ret == "void" { let _ = writeln!(out, "    __vex_extern_{c_sym}({});\n    return;\n}}\n", args.join(", ")); }
-            else { let _ = writeln!(out, "    return __vex_extern_{c_sym}({});\n}}\n", args.join(", ")); }
+            if ret == "void" { let _ = writeln!(out, "    __vuro_extern_{c_sym}({});\n    return;\n}}\n", args.join(", ")); }
+            else { let _ = writeln!(out, "    return __vuro_extern_{c_sym}({});\n}}\n", args.join(", ")); }
         }
     }
     out
@@ -436,15 +436,15 @@ pub fn emit_vex_stubs(doc: &WitDocument) -> String {
 pub fn emit_c_abi_header(doc: &WitDocument) -> String {
     let pfx = match &doc.package {
         Some(p) => format!("{}_{}", to_snake(&p.namespace), to_snake(&p.name)),
-        None => "vex_wit".into(),
+        None => "vuro_wit".into(),
     };
-    let guard = format!("VEX_WIT_{}_H", pfx.to_ascii_uppercase());
+    let guard = format!("VURO_WIT_{}_H", pfx.to_ascii_uppercase());
     let mut out = format!(
-        "/* Auto-generated VEX Wasm Component Model C-ABI glue header */\n\
+        "/* Auto-generated VURO Wasm Component Model C-ABI glue header */\n\
          #ifndef {guard}\n#define {guard}\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\
          #ifdef __cplusplus\nextern \"C\" {{\n#endif\n\
-         #ifndef VEX_WIT_STRING_DEFINED\n#define VEX_WIT_STRING_DEFINED\n\
-         typedef struct VexWitString {{ const uint8_t *ptr; uint32_t len; }} VexWitString;\n#endif\n\n"
+         #ifndef VURO_WIT_STRING_DEFINED\n#define VURO_WIT_STRING_DEFINED\n\
+         typedef struct VuroWitString {{ const uint8_t *ptr; uint32_t len; }} VuroWitString;\n#endif\n\n"
     );
     let (results, lists, options) = scan_compounds(doc);
 
@@ -507,13 +507,13 @@ pub fn emit_c_abi_header(doc: &WitDocument) -> String {
 }
 
 // =========================================================================
-// Canonical VEX v1.0 Syntax Validator (mirrors platform/spec/grammar.ebnf)
+// Canonical VURO v1.0 Syntax Validator (mirrors platform/spec/grammar.ebnf)
 // =========================================================================
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum VTok { Ident(String), Lit, ColonColon, Arrow, Colon, Semi, Comma, LBrace, RBrace, LParen, RParen, LAngle, RAngle, Eof }
 
-fn lex_vex(src: &str) -> FfiWasmResult<Vec<(VTok, usize)>> {
+fn lex_vuro(src: &str) -> FfiWasmResult<Vec<(VTok, usize)>> {
     let (b, mut i, mut line, mut toks) = (src.as_bytes(), 0usize, 1usize, Vec::new());
     while i < b.len() {
         match b[i] {
@@ -534,7 +534,7 @@ fn lex_vex(src: &str) -> FfiWasmResult<Vec<(VTok, usize)>> {
             b'"' => {
                 i += 1;
                 while i < b.len() && b[i] != b'"' { i += if b[i] == b'\\' { 2 } else { 1 }; }
-                if i >= b.len() { return Err(FfiWasmError::WitParse { line, col: 1, message: "unterminated VEX string".into() }); }
+                if i >= b.len() { return Err(FfiWasmError::WitParse { line, col: 1, message: "unterminated VURO string".into() }); }
                 i += 1; toks.push((VTok::Lit, line));
             }
             b'0'..=b'9' => {
@@ -546,16 +546,16 @@ fn lex_vex(src: &str) -> FfiWasmResult<Vec<(VTok, usize)>> {
                 while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') { i += 1; }
                 toks.push((VTok::Ident(std::str::from_utf8(&b[s..i]).unwrap_or("").into()), line));
             }
-            o => return Err(FfiWasmError::WitParse { line, col: 1, message: format!("illegal VEX token '{}'", o as char) }),
+            o => return Err(FfiWasmError::WitParse { line, col: 1, message: format!("illegal VURO token '{}'", o as char) }),
         }
     }
     toks.push((VTok::Eof, line));
     Ok(toks)
 }
 
-struct VexCheck { toks: Vec<(VTok, usize)>, pos: usize }
+struct VuroCheck { toks: Vec<(VTok, usize)>, pos: usize }
 
-impl VexCheck {
+impl VuroCheck {
     fn cur(&self) -> &VTok { &self.toks[self.pos.min(self.toks.len() - 1)].0 }
     fn err<T>(&self, msg: &str) -> FfiWasmResult<T> {
         Err(FfiWasmError::WitParse { line: self.toks[self.pos.min(self.toks.len() - 1)].1, col: 1, message: msg.into() })
@@ -598,13 +598,13 @@ impl VexCheck {
                 }
                 Ok(())
             }
-            _ => self.err("expected VEX expr"),
+            _ => self.err("expected VURO expr"),
         }
     }
 }
 
-pub fn validate_vex_syntax(src: &str) -> FfiWasmResult<VexSyntaxSummary> {
-    let mut p = VexCheck { toks: lex_vex(src)?, pos: 0 };
+pub fn validate_vuro_syntax(src: &str) -> FfiWasmResult<VuroSyntaxSummary> {
+    let mut p = VuroCheck { toks: lex_vuro(src)?, pos: 0 };
     p.eat_kw("module")?;
     let module_path = p.parse_path()?;
     p.eat(VTok::Semi)?;
@@ -642,7 +642,7 @@ pub fn validate_vex_syntax(src: &str) -> FfiWasmResult<VexSyntaxSummary> {
             _ => return p.err("expected top-level struct or fn"),
         }
     }
-    Ok(VexSyntaxSummary { module_path, struct_count, fn_count })
+    Ok(VuroSyntaxSummary { module_path, struct_count, fn_count })
 }
 
 #[cfg(test)]
@@ -652,7 +652,7 @@ mod tests {
     #[test]
     fn wit_parse_and_dual_codegen() {
         let doc = parse_wit(r#"
-            package vex:compute@1.0.0;
+            package vuro:compute@1.0.0;
             interface kernels {
                 enum status { ok, overflow, bad-input }
                 record vec2 { x: f64, y: f64 }
@@ -660,10 +660,10 @@ mod tests {
                 label: func(v: option<vec2>, tag: string) -> string;
             }
         "#).unwrap();
-        let vx = emit_vex_stubs(&doc);
-        let s = validate_vex_syntax(&vx).unwrap();
-        assert_eq!((s.module_path.as_str(), s.struct_count, s.fn_count), ("wit::vex::compute", 3, 5));
+        let vx = emit_vuro_stubs(&doc);
+        let s = validate_vuro_syntax(&vx).unwrap();
+        assert_eq!((s.module_path.as_str(), s.struct_count, s.fn_count), ("wit::vuro::compute", 3, 5));
         let hdr = emit_c_abi_header(&doc);
-        assert!(hdr.contains("vex_compute_kernels_dot") && hdr.contains("VexWitString"));
+        assert!(hdr.contains("vuro_compute_kernels_dot") && hdr.contains("VuroWitString"));
     }
 }

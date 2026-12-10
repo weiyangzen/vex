@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
-use vex_hardening::SeededBuildHasher;
-use vex_runtime_mem::ActiveMask;
+use vuro_hardening::SeededBuildHasher;
+use vuro_runtime_mem::ActiveMask;
 
 use crate::mmap_seg::MmapSegment;
 use crate::SoaError;

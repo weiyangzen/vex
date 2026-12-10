@@ -1,4 +1,4 @@
-// Shared deterministic utilities for VEX W1-W8 reference workloads (Node v22 & Bun 1.3+).
+// Shared deterministic utilities for VURO W1-W8 reference workloads (Node v22 & Bun 1.3+).
 // Zero external dependencies; pure ES module.
 
 import fs from "node:fs";
@@ -41,7 +41,7 @@ export function parseArgs(argv = process.argv.slice(2)) {
   return opts;
 }
 
-// Deterministic SplitMix32 PRNG: pure 32-bit unsigned ops, bit-exact across JS/Rust/C/VEX.
+// Deterministic SplitMix32 PRNG: pure 32-bit unsigned ops, bit-exact across JS/Rust/C/VURO.
 export function createRng(seed) {
   let state = (seed >>> 0) || 0x9e3779b9;
   function nextU32() {

@@ -3,48 +3,48 @@
 version = 4
 
 [[package]]
-name = "vex-c11"
+name = "vuro-c11"
 version = "0.1.2"
 dependencies = [
- "vex-frontend",
- "vex-hardening",
- "vex-v12",
+ "vuro-frontend",
+ "vuro-hardening",
+ "vuro-v12",
 ]
 
 [[package]]
-name = "vex-frontend"
+name = "vuro-frontend"
 version = "0.1.0"
 
 [[package]]
-name = "vex-hardening"
+name = "vuro-hardening"
 version = "0.1.0"
 
 [[package]]
-name = "vex-hir"
+name = "vuro-hir"
 version = "0.1.0"
 dependencies = [
- "vex-frontend",
- "vex-runtime-mem",
+ "vuro-frontend",
+ "vuro-runtime-mem",
 ]
 
 [[package]]
-name = "vex-runtime-mem"
+name = "vuro-runtime-mem"
 version = "0.1.0"
 
 [[package]]
-name = "vex-v12"
+name = "vuro-v12"
 version = "0.1.2"
 dependencies = [
- "vex-frontend",
- "vex-hardening",
- "vex-hir",
+ "vuro-frontend",
+ "vuro-hardening",
+ "vuro-hir",
 ]
 
 [[package]]
-name = "vex-wasm32"
+name = "vuro-wasm32"
 version = "0.1.2"
 dependencies = [
- "vex-c11",
- "vex-frontend",
- "vex-v12",
+ "vuro-c11",
+ "vuro-frontend",
+ "vuro-v12",
 ]

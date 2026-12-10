@@ -145,7 +145,7 @@ pub struct RelatedLocation {
     pub label: String,
 }
 
-/// Canonical VEX diagnostic matching `platform/spec/diagnostics_schema.json`.
+/// Canonical VURO diagnostic matching `platform/spec/diagnostics_schema.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
     pub code: &'static str,
@@ -282,7 +282,7 @@ impl Diagnostic {
 
 pub fn diagnostics_to_batch_json(diags: &[Diagnostic], sources: &[SourceFile]) -> String {
     let mut out = String::with_capacity(64 + diags.len() * 256);
-    out.push_str("{\"schema_version\":\"vex-diagnostics/v1\",\"diagnostics\":[");
+    out.push_str("{\"schema_version\":\"vuro-diagnostics/v1\",\"diagnostics\":[");
     for (i, d) in diags.iter().enumerate() {
         if i > 0 { out.push(','); }
         d.write_json(&mut out, sources);

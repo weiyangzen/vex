@@ -1,9 +1,9 @@
-//! Pillar 1: Declarative `WebIDL / WIT -> VEX` Instant API Codegen.
+//! Pillar 1: Declarative `WebIDL / WIT -> VURO` Instant API Codegen.
 //!
 //! Parses `.webidl` and `.wit` specifications and emits four synchronized artifacts:
-//!   1. Typed VEX module (`.vx`) with `effect(pure | io | async)`, `Handle<T>`, `Slice<T>`, `Result<T, E>`, C-ABI layouts.
+//!   1. Typed VURO module (`.vuro`) with `effect(pure | io | async)`, `Handle<T>`, `Slice<T>`, `Result<T, E>`, C-ABI layouts.
 //!   2. Browser host glue (`.mjs` + `.d.ts`) for Chrome/Safari/Firefox/Node Wasm.
-//!   3. Future native VEX browser C-ABI host header (`*_native_host.h`).
+//!   3. Future native VURO browser C-ABI host header (`*_native_host.h`).
 //!   4. Kernel-checked Lean 4 contract (`*_Contract.lean`) with effect monotonicity & handle-tag injectivity.
 
 use std::collections::BTreeSet;
@@ -16,10 +16,10 @@ use std::time::Instant;
 pub enum SpecKind { WebIdl, Wit }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum VexEffect { Pure, Io, Async }
+pub enum VuroEffect { Pure, Io, Async }
 
-impl VexEffect {
-    pub fn as_vex(self) -> &'static str {
+impl VuroEffect {
+    pub fn as_vuro(self) -> &'static str {
         match self { Self::Pure => "pure", Self::Io => "io", Self::Async => "async" }
     }
     pub fn as_lean(self) -> &'static str {
@@ -47,7 +47,7 @@ pub struct ApiParam { pub name: String, pub ty: ApiType }
 #[derive(Debug, Clone)]
 pub struct ApiMethod {
     pub owner: String, pub name: String, pub params: Vec<ApiParam>,
-    pub ret: ApiType, pub effect: VexEffect, pub takes_self_handle: bool,
+    pub ret: ApiType, pub effect: VuroEffect, pub takes_self_handle: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -61,14 +61,14 @@ pub struct ApiSchema {
 pub struct GeneratedBundle {
     pub stem: String, pub kind: SpecKind, pub elapsed_ms: f64,
     pub enums: usize, pub records: usize, pub handles: usize, pub methods: usize,
-    pub vex_source: String, pub mjs_source: String, pub dts_source: String,
+    pub vuro_source: String, pub mjs_source: String, pub dts_source: String,
     pub c_header_source: String, pub lean_source: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct WrittenBindgenFiles {
     pub stem: String, pub elapsed_ms: f64, pub methods: usize, pub handles: usize,
-    pub vex_path: PathBuf, pub mjs_path: PathBuf, pub dts_path: PathBuf,
+    pub vuro_path: PathBuf, pub mjs_path: PathBuf, pub dts_path: PathBuf,
     pub header_path: PathBuf, pub lean_path: PathBuf,
 }
 
@@ -278,9 +278,9 @@ pub fn parse_webidl(stem: &str, src: &str) -> Result<ApiSchema, String> {
                     if let Some(rest) = s.strip_prefix('[') {
                         if let Some(end) = rest.find(']') {
                             let a = &rest[..end];
-                            if a.contains("Pure") || a.contains("Effect=pure") { eff = Some(VexEffect::Pure); }
-                            else if a.contains("Effect=async") { eff = Some(VexEffect::Async); }
-                            else if a.contains("Effect=io") { eff = Some(VexEffect::Io); }
+                            if a.contains("Pure") || a.contains("Effect=pure") { eff = Some(VuroEffect::Pure); }
+                            else if a.contains("Effect=async") { eff = Some(VuroEffect::Async); }
+                            else if a.contains("Effect=io") { eff = Some(VuroEffect::Io); }
                             s = rest[end + 1..].trim();
                         }
                     }
@@ -289,7 +289,7 @@ pub fn parse_webidl(stem: &str, src: &str) -> Result<ApiSchema, String> {
                         methods.push(ApiMethod {
                             owner: name.clone(), name: format!("get_{}", to_snake_case(an)),
                             params: vec![], ret: parse_webidl_type(ts, &en, &rn, &hn),
-                            effect: eff.unwrap_or(VexEffect::Pure), takes_self_handle: true,
+                            effect: eff.unwrap_or(VuroEffect::Pure), takes_self_handle: true,
                         });
                     } else if let Some(lp) = s.find('(') {
                         let rp = s.rfind(')').ok_or_else(|| format!("missing ')' in '{s}'"))?;
@@ -300,7 +300,7 @@ pub fn parse_webidl(stem: &str, src: &str) -> Result<ApiSchema, String> {
                             let (pts, pns) = split_webidl_decl(&p)?;
                             params.push(ApiParam { name: to_snake_case(pns), ty: parse_webidl_type(pts, &en, &rn, &hn) });
                         }
-                        let effect = eff.unwrap_or(if matches!(ret, ApiType::Promise(_)) { VexEffect::Async } else { VexEffect::Io });
+                        let effect = eff.unwrap_or(if matches!(ret, ApiType::Promise(_)) { VuroEffect::Async } else { VuroEffect::Io });
                         methods.push(ApiMethod { owner: name.clone(), name: to_snake_case(mn), params, ret, effect, takes_self_handle: true });
                     }
                 }
@@ -422,9 +422,9 @@ fn parse_wit_func(
     }
     let ret = rest[rp + 1..].trim().strip_prefix("->").map(|t| parse_wit_type(t, en, rn, hn)).unwrap_or(ApiType::Void);
     let name = to_snake_case(lhs.trim());
-    let effect = if is_async || name.starts_with("await_") || name.starts_with("poll_") { VexEffect::Async }
-    else if self_h && params.is_empty() && !matches!(ret, ApiType::Void | ApiType::Result(_, _)) { VexEffect::Pure }
-    else { VexEffect::Io };
+    let effect = if is_async || name.starts_with("await_") || name.starts_with("poll_") { VuroEffect::Async }
+    else if self_h && params.is_empty() && !matches!(ret, ApiType::Void | ApiType::Result(_, _)) { VuroEffect::Pure }
+    else { VuroEffect::Io };
     Ok(Some(ApiMethod { owner: owner.into(), name, params, ret, effect, takes_self_handle: self_h }))
 }
 
@@ -453,7 +453,7 @@ pub fn compute_record_layout(rec: &ApiRecord, recs: &[ApiRecord]) -> ((usize, us
     ((align_up(off, max_al).max(1), max_al), offs)
 }
 
-fn vex_type(ty: &ApiType) -> String {
+fn vuro_type(ty: &ApiType) -> String {
     match ty {
         ApiType::Void => "void".into(), ApiType::Bool => "bool".into(),
         ApiType::I32 => "i32".into(), ApiType::I64 => "i64".into(),
@@ -461,10 +461,10 @@ fn vex_type(ty: &ApiType) -> String {
         ApiType::U64 => "u64".into(), ApiType::F32 => "f32".into(), ApiType::F64 => "f64".into(),
         ApiType::Str => "str".into(), ApiType::Record(r) => r.clone(),
         ApiType::Handle(h) => format!("Handle<{h}>"),
-        ApiType::Slice(t) => format!("Slice<{}>", vex_type(t)),
-        ApiType::Option(t) => format!("Option<{}>", vex_type(t)),
-        ApiType::Result(a, b) => format!("Result<{}, {}>", vex_type(a), vex_type(b)),
-        ApiType::Promise(t) => format!("Result<{}, str>", vex_type(t)),
+        ApiType::Slice(t) => format!("Slice<{}>", vuro_type(t)),
+        ApiType::Option(t) => format!("Option<{}>", vuro_type(t)),
+        ApiType::Result(a, b) => format!("Result<{}, {}>", vuro_type(a), vuro_type(b)),
+        ApiType::Promise(t) => format!("Result<{}, str>", vuro_type(t)),
     }
 }
 
@@ -475,10 +475,10 @@ fn c_type(ty: &ApiType, pfx: &str) -> String {
         ApiType::U8 => "uint8_t".into(), ApiType::U16 => "uint16_t".into(),
         ApiType::U32 => "uint32_t".into(), ApiType::U64 => "uint64_t".into(),
         ApiType::F32 => "float".into(), ApiType::F64 => "double".into(),
-        ApiType::Str => "VexStr".into(), ApiType::Handle(_) => "VexHandle".into(),
-        ApiType::Record(r) => format!("Vex{pfx}{r}"), ApiType::Enum(e) => format!("Vex{pfx}{e}"),
-        ApiType::Slice(t) => match **t { ApiType::U8 => "VexSliceU8", ApiType::F32 => "VexSliceF32", ApiType::F64 => "VexSliceF64", _ => "VexSliceU32" }.into(),
-        ApiType::Option(_) | ApiType::Result(_, _) | ApiType::Promise(_) => "VexResult".into(),
+        ApiType::Str => "VuroStr".into(), ApiType::Handle(_) => "VuroHandle".into(),
+        ApiType::Record(r) => format!("Vuro{pfx}{r}"), ApiType::Enum(e) => format!("Vuro{pfx}{e}"),
+        ApiType::Slice(t) => match **t { ApiType::U8 => "VuroSliceU8", ApiType::F32 => "VuroSliceF32", ApiType::F64 => "VuroSliceF64", _ => "VuroSliceU32" }.into(),
+        ApiType::Option(_) | ApiType::Result(_, _) | ApiType::Promise(_) => "VuroResult".into(),
     }
 }
 
@@ -487,16 +487,16 @@ fn ts_type(ty: &ApiType) -> String {
         ApiType::Void => "void".into(), ApiType::Bool => "boolean".into(),
         ApiType::I32 | ApiType::U8 | ApiType::U16 | ApiType::U32 | ApiType::F32 | ApiType::F64 => "number".into(),
         ApiType::I64 | ApiType::U64 => "bigint".into(), ApiType::Str => "string".into(),
-        ApiType::Handle(h) => format!("VexHandle<'{h}'>"), ApiType::Record(r) => r.clone(), ApiType::Enum(e) => e.clone(),
+        ApiType::Handle(h) => format!("VuroHandle<'{h}'>"), ApiType::Record(r) => r.clone(), ApiType::Enum(e) => e.clone(),
         ApiType::Slice(t) => match **t { ApiType::U8 => "Uint8Array", ApiType::F32 => "Float32Array", ApiType::F64 => "Float64Array", _ => "Uint32Array" }.into(),
         ApiType::Option(t) => format!("{} | null", ts_type(t)),
-        ApiType::Result(a, b) => format!("VexResult<{}, {}>", ts_type(a), ts_type(b)),
+        ApiType::Result(a, b) => format!("VuroResult<{}, {}>", ts_type(a), ts_type(b)),
         ApiType::Promise(t) => format!("Promise<{}>", ts_type(t)),
     }
 }
 
-fn emit_vex(sc: &ApiSchema) -> String {
-    let mut s = format!("// Auto-generated by vex-web bindgen ({:?}: {})\nmodule web::api::{};\n\n", sc.kind, sc.stem, sc.stem);
+fn emit_vuro(sc: &ApiSchema) -> String {
+    let mut s = format!("// Auto-generated by vuro-web bindgen ({:?}: {})\nmodule web::api::{};\n\n", sc.kind, sc.stem, sc.stem);
     for e in &sc.enums {
         for (i, v) in e.variants.iter().enumerate() {
             let _ = writeln!(s, "fn {}_{}() -> u32 effect(pure) {{ return {}u32; }}", to_snake_case(&e.name), to_snake_case(v), i);
@@ -510,15 +510,15 @@ fn emit_vex(sc: &ApiSchema) -> String {
     for r in &sc.records {
         let ((sz, al), offs) = compute_record_layout(r, &sc.records);
         let _ = writeln!(s, "// C-ABI struct {} (size={sz}, align={al})\nstruct {} {{", r.name, r.name);
-        for (f, o) in r.fields.iter().zip(&offs) { let _ = writeln!(s, "    {}: {}, // +{o}", f.name, vex_type(&f.ty)); }
+        for (f, o) in r.fields.iter().zip(&offs) { let _ = writeln!(s, "    {}: {}, // +{o}", f.name, vuro_type(&f.ty)); }
         s.push_str("}\n\n");
     }
     for m in &sc.methods {
         let fn_n = format!("{}_{}", to_snake_case(&m.owner), m.name);
         let mut ps = Vec::new();
         if m.takes_self_handle { ps.push(format!("self_handle: Handle<{}>", m.owner)); }
-        for p in &m.params { ps.push(format!("{}: {}", p.name, vex_type(&p.ty))); }
-        let _ = writeln!(s, "fn {fn_n}({}) -> {}\n    effect({})", ps.join(", "), vex_type(&m.ret), m.effect.as_vex());
+        for p in &m.params { ps.push(format!("{}: {}", p.name, vuro_type(&p.ty))); }
+        let _ = writeln!(s, "fn {fn_n}({}) -> {}\n    effect({})", ps.join(", "), vuro_type(&m.ret), m.effect.as_vuro());
         if m.takes_self_handle { s.push_str("    pre(self_handle.gen >= 0u32)\n"); }
         let ret_expr = match &m.ret {
             ApiType::Void => "return;".into(), ApiType::Bool => "return true;".into(),
@@ -543,11 +543,11 @@ fn emit_mjs(sc: &ApiSchema) -> String {
     let _ = writeln!(s, "export const HANDLE_TAGS = Object.freeze({{ {} }});",
         sc.handles.iter().map(|h| format!("{}: {}", h.name, h.tag_id)).collect::<Vec<_>>().join(", "));
     let _ = writeln!(s, "export const METHOD_EFFECTS = Object.freeze({{ {} }});\n",
-        sc.methods.iter().map(|m| format!("{}_{}: '{}'", to_snake_case(&m.owner), m.name, m.effect.as_vex())).collect::<Vec<_>>().join(", "));
-    s.push_str(r#"export class VexHostHandleTable {
+        sc.methods.iter().map(|m| format!("{}_{}: '{}'", to_snake_case(&m.owner), m.name, m.effect.as_vuro())).collect::<Vec<_>>().join(", "));
+    s.push_str(r#"export class VuroHostHandleTable {
   constructor() { this._slots = []; this._free = []; }
   alloc(tag, value) {
-    if (tag <= 0) throw new Error('VexInvalidHandleTag');
+    if (tag <= 0) throw new Error('VuroInvalidHandleTag');
     const idx = this._free.length ? this._free.pop() : this._slots.length;
     const prev = this._slots[idx];
     const gen = prev ? (prev.gen + 1) >>> 0 : 1;
@@ -556,7 +556,7 @@ fn emit_mjs(sc: &ApiSchema) -> String {
   }
   get(h, tag) {
     const s = this._slots[h.idx];
-    if (!s || !s.live || s.gen !== h.gen || s.tag !== tag) throw new Error(`VexStaleOrMismatchedHandle(tag=${tag})`);
+    if (!s || !s.live || s.gen !== h.gen || s.tag !== tag) throw new Error(`VuroStaleOrMismatchedHandle(tag=${tag})`);
     return s.value;
   }
   free(h) {
@@ -567,12 +567,12 @@ fn emit_mjs(sc: &ApiSchema) -> String {
 }
 "#);
     let _ = writeln!(s, "export function create{pasc}HostImports(hostImpl = {{}}, memoryGuard = null) {{");
-    s.push_str("  const handleTable = new VexHostHandleTable();\n  const check = () => { if (memoryGuard) memoryGuard.syncEpoch(); };\n  const env = {\n");
+    s.push_str("  const handleTable = new VuroHostHandleTable();\n  const check = () => { if (memoryGuard) memoryGuard.syncEpoch(); };\n  const env = {\n");
     for m in &sc.methods {
         let fn_n = format!("{}_{}", to_snake_case(&m.owner), m.name);
         let js_n = to_camel_case(&fn_n);
-        let akw = if m.effect == VexEffect::Async { "async " } else { "" };
-        let _ = writeln!(s, "    {fn_n}: {akw}(...args) => {{ check(); return typeof hostImpl.{js_n} === 'function' ? hostImpl.{js_n}(...args, {{ handleTable, memoryGuard }}) : {{ ok: true, method: '{fn_n}', effect: '{}', argsCount: args.length }}; }},", m.effect.as_vex());
+        let akw = if m.effect == VuroEffect::Async { "async " } else { "" };
+        let _ = writeln!(s, "    {fn_n}: {akw}(...args) => {{ check(); return typeof hostImpl.{js_n} === 'function' ? hostImpl.{js_n}(...args, {{ handleTable, memoryGuard }}) : {{ ok: true, method: '{fn_n}', effect: '{}', argsCount: args.length }}; }},", m.effect.as_vuro());
     }
     s.push_str("  };\n  return { env, handleTable, tags: HANDLE_TAGS, effects: METHOD_EFFECTS };\n}\n");
     s
@@ -580,7 +580,7 @@ fn emit_mjs(sc: &ApiSchema) -> String {
 
 fn emit_dts(sc: &ApiSchema) -> String {
     let pasc = to_pascal_case(&sc.stem);
-    let mut s = format!("// Auto-generated TypeScript declarations ({})\nexport interface VexHandle<Tag extends string> {{ readonly idx: number; readonly gen: number; readonly tag: number; readonly __brand?: Tag; }}\nexport type VexResult<T, E> = {{ ok: true; value: T }} | {{ ok: false; error: E }};\n\n", sc.stem);
+    let mut s = format!("// Auto-generated TypeScript declarations ({})\nexport interface VuroHandle<Tag extends string> {{ readonly idx: number; readonly gen: number; readonly tag: number; readonly __brand?: Tag; }}\nexport type VuroResult<T, E> = {{ ok: true; value: T }} | {{ ok: false; error: E }};\n\n", sc.stem);
     for e in &sc.enums {
         let _ = writeln!(s, "export declare const {}: {{ {} }};\nexport type {} = (typeof {})[keyof typeof {}];",
             e.name, e.variants.iter().enumerate().map(|(i, v)| format!("readonly {}: {i}", to_pascal_case(v))).collect::<Vec<_>>().join("; "), e.name, e.name, e.name);
@@ -593,9 +593,9 @@ fn emit_dts(sc: &ApiSchema) -> String {
     for m in &sc.methods {
         let fn_n = format!("{}_{}", to_snake_case(&m.owner), m.name);
         let mut ps = Vec::new();
-        if m.takes_self_handle { ps.push(format!("selfHandle: VexHandle<'{}'>", m.owner)); }
+        if m.takes_self_handle { ps.push(format!("selfHandle: VuroHandle<'{}'>", m.owner)); }
         for p in &m.params { ps.push(format!("{}: {}", to_camel_case(&p.name), ts_type(&p.ty))); }
-        let ret = if m.effect == VexEffect::Async && !matches!(m.ret, ApiType::Promise(_)) { format!("Promise<{}>", ts_type(&m.ret)) } else { ts_type(&m.ret) };
+        let ret = if m.effect == VuroEffect::Async && !matches!(m.ret, ApiType::Promise(_)) { format!("Promise<{}>", ts_type(&m.ret)) } else { ts_type(&m.ret) };
         let _ = writeln!(s, "  {}?: ({}) => {ret};", to_camel_case(&fn_n), ps.join(", "));
     }
     let _ = writeln!(s, "}}\nexport declare function create{pasc}HostImports(hostImpl?: {pasc}HostImpl, memoryGuard?: unknown): {{ env: Record<string, (...args: unknown[]) => unknown>; handleTable: unknown; tags: Record<string, number>; effects: Record<string, 'pure' | 'io' | 'async'> }};");
@@ -604,8 +604,8 @@ fn emit_dts(sc: &ApiSchema) -> String {
 
 fn emit_c_header(sc: &ApiSchema) -> String {
     let pfx = to_pascal_case(&sc.stem);
-    let guard = format!("VEX_NATIVE_HOST_{}_H", sc.stem.to_ascii_uppercase());
-    let mut s = format!(r#"/* Auto-generated Future Native VEX Browser C-ABI Host Header ({stem}) */
+    let guard = format!("VURO_NATIVE_HOST_{}_H", sc.stem.to_ascii_uppercase());
+    let mut s = format!(r#"/* Auto-generated Future Native VURO Browser C-ABI Host Header ({stem}) */
 #ifndef {guard}
 #define {guard}
 #include <stdbool.h>
@@ -614,48 +614,48 @@ fn emit_c_header(sc: &ApiSchema) -> String {
 #ifdef __cplusplus
 extern "C" {{
 #endif
-#ifndef VEX_NATIVE_CORE_TYPES_DEFINED
-#define VEX_NATIVE_CORE_TYPES_DEFINED
-typedef struct VexHandle {{ uint32_t idx; uint32_t gen; uint32_t tag; uint32_t reserved; }} VexHandle;
-typedef struct VexStr {{ const uint8_t *ptr; uint64_t len; }} VexStr;
-typedef struct VexSliceU8 {{ const uint8_t *ptr; uint64_t len; }} VexSliceU8;
-typedef struct VexSliceU32 {{ const uint32_t *ptr; uint64_t len; }} VexSliceU32;
-typedef struct VexSliceF32 {{ const float *ptr; uint64_t len; }} VexSliceF32;
-typedef struct VexSliceF64 {{ const double *ptr; uint64_t len; }} VexSliceF64;
-typedef struct VexResult {{ uint32_t ok; uint32_t err_code; uint64_t value; VexStr err_msg; }} VexResult;
-_Static_assert(sizeof(VexHandle) == 16, "VexHandle ABI size");
-_Static_assert(sizeof(VexResult) == 32, "VexResult ABI size");
+#ifndef VURO_NATIVE_CORE_TYPES_DEFINED
+#define VURO_NATIVE_CORE_TYPES_DEFINED
+typedef struct VuroHandle {{ uint32_t idx; uint32_t gen; uint32_t tag; uint32_t reserved; }} VuroHandle;
+typedef struct VuroStr {{ const uint8_t *ptr; uint64_t len; }} VuroStr;
+typedef struct VuroSliceU8 {{ const uint8_t *ptr; uint64_t len; }} VuroSliceU8;
+typedef struct VuroSliceU32 {{ const uint32_t *ptr; uint64_t len; }} VuroSliceU32;
+typedef struct VuroSliceF32 {{ const float *ptr; uint64_t len; }} VuroSliceF32;
+typedef struct VuroSliceF64 {{ const double *ptr; uint64_t len; }} VuroSliceF64;
+typedef struct VuroResult {{ uint32_t ok; uint32_t err_code; uint64_t value; VuroStr err_msg; }} VuroResult;
+_Static_assert(sizeof(VuroHandle) == 16, "VuroHandle ABI size");
+_Static_assert(sizeof(VuroResult) == 32, "VuroResult ABI size");
 #endif
 "#, stem = sc.stem);
     for h in &sc.handles {
-        let _ = writeln!(s, "#define VEX_TAG_{}_{} ((uint32_t){}u)", sc.stem.to_ascii_uppercase(), to_snake_case(&h.name).to_ascii_uppercase(), h.tag_id);
+        let _ = writeln!(s, "#define VURO_TAG_{}_{} ((uint32_t){}u)", sc.stem.to_ascii_uppercase(), to_snake_case(&h.name).to_ascii_uppercase(), h.tag_id);
     }
     for e in &sc.enums {
-        let cn = format!("Vex{pfx}{}", e.name);
+        let cn = format!("Vuro{pfx}{}", e.name);
         let _ = writeln!(s, "typedef enum {cn} {{ {} }} {cn};\n_Static_assert(sizeof({cn}) == 4, \"{cn} ABI\");",
-            e.variants.iter().enumerate().map(|(i, v)| format!("VEX_{}_{}_{} = {i}", sc.stem.to_ascii_uppercase(), to_snake_case(&e.name).to_ascii_uppercase(), to_snake_case(v).to_ascii_uppercase())).collect::<Vec<_>>().join(", "));
+            e.variants.iter().enumerate().map(|(i, v)| format!("VURO_{}_{}_{} = {i}", sc.stem.to_ascii_uppercase(), to_snake_case(&e.name).to_ascii_uppercase(), to_snake_case(v).to_ascii_uppercase())).collect::<Vec<_>>().join(", "));
     }
     for r in &sc.records {
-        let cn = format!("Vex{pfx}{}", r.name);
+        let cn = format!("Vuro{pfx}{}", r.name);
         let ((sz, _), _) = compute_record_layout(r, &sc.records);
         let _ = writeln!(s, "typedef struct {cn} {{ {} }} {cn};\n_Static_assert(sizeof({cn}) == {sz}, \"{cn} C-ABI size\");",
             r.fields.iter().map(|f| format!("{} {};", c_type(&f.ty, &pfx), f.name)).collect::<Vec<_>>().join(" "));
     }
-    let vt = format!("Vex{pfx}NativeVTable");
+    let vt = format!("Vuro{pfx}NativeVTable");
     let _ = writeln!(s, "typedef struct {vt} {{\n    uint32_t abi_version; uint32_t method_count; void *host_ctx;");
     for m in &sc.methods {
         let fn_n = format!("{}_{}", to_snake_case(&m.owner), m.name);
         let mut cp = vec!["void *host_ctx".to_string()];
-        if m.takes_self_handle { cp.push("VexHandle self_handle".into()); }
+        if m.takes_self_handle { cp.push("VuroHandle self_handle".into()); }
         for p in &m.params { cp.push(format!("{} {}", c_type(&p.ty, &pfx), p.name)); }
-        let _ = writeln!(s, "    {} (*{fn_n})({}); /* effect({}) */", c_type(&m.ret, &pfx), cp.join(", "), m.effect.as_vex());
+        let _ = writeln!(s, "    {} (*{fn_n})({}); /* effect({}) */", c_type(&m.ret, &pfx), cp.join(", "), m.effect.as_vuro());
     }
-    let _ = writeln!(s, "}} {vt};\nint32_t vex_{}_bind_native_vtable(const {vt} *vtable);\n#ifdef __cplusplus\n}}\n#endif\n#endif", sc.stem);
+    let _ = writeln!(s, "}} {vt};\nint32_t vuro_{}_bind_native_vtable(const {vt} *vtable);\n#ifdef __cplusplus\n}}\n#endif\n#endif", sc.stem);
     s
 }
 
 fn emit_lean_contract(sc: &ApiSchema) -> String {
-    let ns = format!("VexWeb.Contracts.{}", to_pascal_case(&sc.stem));
+    let ns = format!("VuroWeb.Contracts.{}", to_pascal_case(&sc.stem));
     let mut s = format!(r#"/-!
 Auto-generated Lean 4 Effect Monotonicity & Handle-Tag Contract for `{stem}`.
 Kernel-checked with purely constructive Lean 4 tactics (total, no gaps, no extra postulates).
@@ -704,13 +704,13 @@ pub fn generate_from_file(spec_path: &Path) -> Result<GeneratedBundle, String> {
         "wit" => parse_wit(stem, &src)?,
         ext => return Err(format!("unsupported extension '.{ext}'")),
     };
-    let (vex_source, mjs_source, dts_source, c_header_source, lean_source) = (
-        emit_vex(&schema), emit_mjs(&schema), emit_dts(&schema), emit_c_header(&schema), emit_lean_contract(&schema),
+    let (vuro_source, mjs_source, dts_source, c_header_source, lean_source) = (
+        emit_vuro(&schema), emit_mjs(&schema), emit_dts(&schema), emit_c_header(&schema), emit_lean_contract(&schema),
     );
     Ok(GeneratedBundle {
         stem: schema.stem, kind: schema.kind, elapsed_ms: t0.elapsed().as_secs_f64() * 1_000.0,
         enums: schema.enums.len(), records: schema.records.len(), handles: schema.handles.len(), methods: schema.methods.len(),
-        vex_source, mjs_source, dts_source, c_header_source, lean_source,
+        vuro_source, mjs_source, dts_source, c_header_source, lean_source,
     })
 }
 
@@ -718,17 +718,17 @@ pub fn write_generated_bundle(spec_path: &Path, out_dir: &Path) -> Result<Writte
     fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
     let g = generate_from_file(spec_path)?;
     let pasc = to_pascal_case(&g.stem);
-    let vex_path = out_dir.join(format!("{}.vx", g.stem));
+    let vuro_path = out_dir.join(format!("{}.vuro", g.stem));
     let mjs_path = out_dir.join(format!("{}.mjs", g.stem));
     let dts_path = out_dir.join(format!("{}.d.ts", g.stem));
     let header_path = out_dir.join(format!("{}_native_host.h", g.stem));
     let lean_path = out_dir.join(format!("{pasc}_Contract.lean"));
-    fs::write(&vex_path, &g.vex_source).map_err(|e| e.to_string())?;
+    fs::write(&vuro_path, &g.vuro_source).map_err(|e| e.to_string())?;
     fs::write(&mjs_path, &g.mjs_source).map_err(|e| e.to_string())?;
     fs::write(&dts_path, &g.dts_source).map_err(|e| e.to_string())?;
     fs::write(&header_path, &g.c_header_source).map_err(|e| e.to_string())?;
     fs::write(&lean_path, &g.lean_source).map_err(|e| e.to_string())?;
-    Ok(WrittenBindgenFiles { stem: g.stem, elapsed_ms: g.elapsed_ms, methods: g.methods, handles: g.handles, vex_path, mjs_path, dts_path, header_path, lean_path })
+    Ok(WrittenBindgenFiles { stem: g.stem, elapsed_ms: g.elapsed_ms, methods: g.methods, handles: g.handles, vuro_path, mjs_path, dts_path, header_path, lean_path })
 }
 
 #[cfg(test)]
@@ -742,13 +742,13 @@ mod tests {
             let g = generate_from_file(&dir.join(f)).expect("bindgen failed");
             assert_eq!(g.methods, exp_m, "{f}");
             assert!(g.handles >= 2 && g.elapsed_ms < 250.0);
-            for line in g.vex_source.lines().filter(|l| l.starts_with("fn ")) {
+            for line in g.vuro_source.lines().filter(|l| l.starts_with("fn ")) {
                 assert!(!line.split('{').next().unwrap_or("").contains(';'), "malformed fn: {line}");
             }
-            assert!(g.vex_source.contains("effect(pure)") && g.vex_source.contains("effect(async)"));
+            assert!(g.vuro_source.contains("effect(pure)") && g.vuro_source.contains("effect(async)"));
             assert!(g.c_header_source.contains("_Static_assert") && g.c_header_source.contains("NativeVTable"));
             assert!(!g.lean_source.contains("sorry") && !g.lean_source.contains("axiom") && !g.lean_source.contains("native_decide"));
-            assert!(g.mjs_source.contains("VexHostHandleTable") && g.dts_source.contains("VexHandle<"));
+            assert!(g.mjs_source.contains("VuroHostHandleTable") && g.dts_source.contains("VuroHandle<"));
         }
     }
 }

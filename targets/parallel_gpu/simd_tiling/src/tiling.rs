@@ -5,8 +5,8 @@
 //! - [`ArchProfile::Neon`] (ARM64 Apple/Graviton: 128-bit, 32 V -> 4x4)
 //! - [`ArchProfile::Sve2`] (ARMv9 SVE2 scalable `vscale`, 32 Z -> 4x[4], honoring `C-MLIR` Rule 6)
 
-use vex_hir::HirType;
-use vex_runtime_mem::CACHE_LINE_ALIGN;
+use vuro_hir::HirType;
+use vuro_runtime_mem::CACHE_LINE_ALIGN;
 
 /// Supported SIMD target microarchitectures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

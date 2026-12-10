@@ -1,4 +1,4 @@
-//! `vex-soa-bench` — Persistent `mmap`-backed `SoaStore<T>` benchmark & crash-recovery witness:
+//! `vuro-soa-bench` — Persistent `mmap`-backed `SoaStore<T>` benchmark & crash-recovery witness:
 //! 1. Indexes 250,000+ structured records (`u64`, `i64`, `f32`, `u32`, `BlobRef` + 32-dim `i8` vectors).
 //! 2. Checkpoints 80%, appends 20% to CRC32C WAL, injects a torn uncommitted WAL tail frame,
 //!    reopens from disk, and verifies 100% bit-exact CRC32C state & Hybrid RRF recall parity.
@@ -10,10 +10,10 @@ use std::io::{Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::time::Instant;
 
-use vex_runtime_mem::perceus::RC_STICKY_THRESHOLD;
-use vex_runtime_mem::ActiveMask;
-use vex_soa_store::wal::WAL_FRAME_MAGIC;
-use vex_soa_store::{HybridQuery, RowEncoder, SoaError, SoaStore, StandardDoc32};
+use vuro_runtime_mem::perceus::RC_STICKY_THRESHOLD;
+use vuro_runtime_mem::ActiveMask;
+use vuro_soa_store::wal::WAL_FRAME_MAGIC;
+use vuro_soa_store::{HybridQuery, RowEncoder, SoaError, SoaStore, StandardDoc32};
 
 struct BenchConfig {
     records: usize,
@@ -203,7 +203,7 @@ fn run_bench(cfg: BenchConfig) -> Result<(), String> {
     let auto_cleanup = cfg.custom_dir.is_none();
     let work_dir = match cfg.custom_dir {
         Some(d) => d,
-        None => std::env::temp_dir().join(format!("vex_soa_bench_{}", std::process::id())),
+        None => std::env::temp_dir().join(format!("vuro_soa_bench_{}", std::process::id())),
     };
     if work_dir.exists() && auto_cleanup {
         let _ = fs::remove_dir_all(&work_dir);
@@ -373,7 +373,7 @@ fn run_bench(cfg: BenchConfig) -> Result<(), String> {
         }
 
         println!(
-            "vex-soa-bench PASS: records={} scan_rows={} recovery_crc32c={:#010x} p99_records_ms={:.3} p99_scan_ms={:.3}",
+            "vuro-soa-bench PASS: records={} scan_rows={} recovery_crc32c={:#010x} p99_records_ms={:.3} p99_scan_ms={:.3}",
             cfg.records, cfg.scan_rows, recovered_crc, p99_rec, p99_1m
         );
         Ok(())
@@ -394,7 +394,7 @@ fn main() {
         }
     };
     if let Err(err) = run_bench(cfg) {
-        eprintln!("vex-soa-bench FAIL: {err}");
+        eprintln!("vuro-soa-bench FAIL: {err}");
         std::process::exit(1);
     }
 }

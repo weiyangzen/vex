@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CRATE_DIR="$REPO_ROOT/platform/soa_store"
-HEADER="$CRATE_DIR/include/vex_soa_store.h"
+HEADER="$CRATE_DIR/include/vuro_soa_store.h"
 C_TEST="$CRATE_DIR/tests/c11_soa_store_test.c"
 GATE_PATH="$REPO_ROOT/verify/gates/PLT-016.sh"
 
@@ -62,7 +62,7 @@ for p in all_owned:
 
 # Zero external crates.io dependencies in Cargo.toml
 cargo_txt = (crate_dir / "Cargo.toml").read_text(encoding="utf-8")
-assert 'name = "vex-soa-store"' in cargo_txt, "Cargo.toml must set name = 'vex-soa-store'"
+assert 'name = "vuro-soa-store"' in cargo_txt, "Cargo.toml must set name = 'vuro-soa-store'"
 assert 'license = "Apache-2.0"' in cargo_txt, "Cargo.toml must set license = 'Apache-2.0'"
 for forbidden_sec in ("[dev-dependencies]", "[build-dependencies]"):
     assert forbidden_sec not in cargo_txt, f"Cargo.toml must not declare {forbidden_sec}"
@@ -96,38 +96,38 @@ echo "[INFO] Host: $(uname -s) $(uname -m) | $(rustc --version)"
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$CRATE_DIR/Cargo.toml" --release -- --nocapture
 RUSTFLAGS="-D warnings" cargo build --manifest-path "$CRATE_DIR/Cargo.toml" --release
 
-STATIC_LIB="$CRATE_DIR/target/release/libvex_soa_store.a"
-BENCH_BIN="$CRATE_DIR/target/release/vex-soa-bench"
+STATIC_LIB="$CRATE_DIR/target/release/libvuro_soa_store.a"
+BENCH_BIN="$CRATE_DIR/target/release/vuro-soa-bench"
 if [[ ! -f "$STATIC_LIB" || ! -x "$BENCH_BIN" ]]; then
   echo "FAIL: missing release artifacts ($STATIC_LIB or $BENCH_BIN)" >&2
   exit 1
 fi
 
-# 5. Verify exported C-ABI symbols in libvex_soa_store.a
+# 5. Verify exported C-ABI symbols in libvuro_soa_store.a
 NM_SYMS="$(nm -g "$STATIC_LIB" 2>/dev/null || true)"
 for sym in \
-  vex_soa_crc32c \
-  vex_soa_dot_i8_simd \
-  vex_soa_open \
-  vex_soa_close \
-  vex_soa_row_count \
-  vex_soa_active_pins \
-  vex_soa_state_crc32c \
-  vex_soa_append_doc32 \
-  vex_soa_truncate \
-  vex_soa_checkpoint \
-  vex_soa_pin_column \
-  vex_soa_pin_vectors \
-  vex_soa_pin_fts_postings \
-  vex_soa_pin_wal \
-  vex_soa_unpin_slice \
-  vex_soa_query_hybrid_rrf32; do
+  vuro_soa_crc32c \
+  vuro_soa_dot_i8_simd \
+  vuro_soa_open \
+  vuro_soa_close \
+  vuro_soa_row_count \
+  vuro_soa_active_pins \
+  vuro_soa_state_crc32c \
+  vuro_soa_append_doc32 \
+  vuro_soa_truncate \
+  vuro_soa_checkpoint \
+  vuro_soa_pin_column \
+  vuro_soa_pin_vectors \
+  vuro_soa_pin_fts_postings \
+  vuro_soa_pin_wal \
+  vuro_soa_unpin_slice \
+  vuro_soa_query_hybrid_rrf32; do
   if ! grep -Fq "$sym" <<< "$NM_SYMS"; then
     echo "FAIL: $STATIC_LIB missing exported C11 ABI symbol '$sym'" >&2
     exit 1
   fi
 done
-echo "[OK] Staticlib exports all required VEX SoaStore C11 ABI symbols"
+echo "[OK] Staticlib exports all required VURO SoaStore C11 ABI symbols"
 
 # 6. Strict ISO C11 header + consumer compilation & execution
 TMP_DIR="$(mktemp -d)"
@@ -146,7 +146,7 @@ echo "[OK] Strict cc -std=c11 -Wall -Wextra -Wpedantic -Werror passed for ABI he
 # 7. Live 250,000-record indexing + torn-WAL recovery + 1,000,000-row scan & Hybrid RRF P99 (< 3.0 ms)
 OUT_BENCH="$("$BENCH_BIN" --records 250000 --scan-rows 1000000 --queries 200 --top-k 10 --max-p99-ms 3.0)"
 echo "$OUT_BENCH"
-grep -Fq "vex-soa-bench PASS: records=250000 scan_rows=1000000" <<< "$OUT_BENCH"
+grep -Fq "vuro-soa-bench PASS: records=250000 scan_rows=1000000" <<< "$OUT_BENCH"
 
 # 8. Adversarial CLI invocation check (invalid --scan-rows < --records must fail cleanly)
 set +e

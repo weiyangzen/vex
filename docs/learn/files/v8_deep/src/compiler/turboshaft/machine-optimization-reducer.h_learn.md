@@ -1,7 +1,7 @@
 # `src/compiler/turboshaft/machine-optimization-reducer.h` — Learn Note (`depth=why`)
 
 - **Upstream**: `https://github.com/v8/v8` @ `b280bda3e54ee506b401232b0e874aa23267fe8c` (`3,452` LOC)
-- **Governs VEX**: `M-004`, `PLT-006` (`VexHIR`), `PLT-008` (`VexCoreSem`), `PLT-009` (IEEE/int edge semantics), `MIG-002` (V8 diff-fuzzer)
+- **Governs VURO**: `M-004`, `PLT-006` (`VuroHIR`), `PLT-008` (`VuroCoreSem`), `PLT-009` (IEEE/int edge semantics), `MIG-002` (V8 diff-fuzzer)
 
 ## What
 
@@ -36,29 +36,29 @@
 - driver: Supporting both JS/asm.js wrapping bit-arithmetic and Wasm trapping integer division (`INT_MIN / -1`, `x / 0`) without baking control-flow traps into arithmetic opcodes.
 - alternatives: Making `WordBinop(kSignedDiv)` implicitly trap on `0` or `INT_MIN / -1` — worse: blocks hoisting/reordering and prevents unconditional constant folding (`0 / right => 0`, `left / -1 => 0 - left`, magic-multiplier lowering) unless proof of non-trapping is re-established at every rewrite.
 - tradeoff: Frontends must emit explicit `TrapIf` checks before `WordBinop(kSignedDiv/Mod)` when trapping is required (e.g., Wasm), and checked signed arithmetic (`OverflowCheckedBinop`) must carefully lower `left * -1` to `IntSubCheckOverflow(0, left)` rather than wrapping `0 - left`.
-- significance: Cleanly separates trapping guards (`TrapIf`/`DeoptimizeIf`) from total modular arithmetic in `VexHIR`, enabling branchless magic-number division while keeping overflow traps formally isolated.
+- significance: Cleanly separates trapping guards (`TrapIf`/`DeoptimizeIf`) from total modular arithmetic in `VuroHIR`, enabling branchless magic-number division while keeping overflow traps formally isolated.
 - level: V (`src/compiler/turboshaft/machine-optimization-reducer.h:804-828,1143-1173,1545-1553,2174-2195,3192-3256`)
 
 ### Target-Gated Shift-Mask Elision and Single-Use (`saturated_use_count == 0`) Live-Range Guards
 - driver: Cross-architecture correctness (`x86_64` vs `ARM64`/`RISC-V` hardware shift-count masking) and avoiding register-spill regressions during on-the-fly peephole rewriting.
 - alternatives: Unconditionally stripping `y & 31` on all targets and unconditionally reassociating `(a + k1) + k2 => a + (k1 + k2)` — worse: miscompiles on ISAs where shift counts `>= 32` zero the register or mask differently, and extends the live range of `a` when `(a + k1)` has another user, increasing register pressure with zero runtime instruction savings.
 - tradeoff: Adds ISA capability checks (`SupportedOperations::word32_shift_is_safe()`) into the mid-end reducer and misses occasional secondary folding when `saturated_use_count` is non-zero (mitigated for shift-comparisons via speculative `WillGVNOp`).
-- significance: Prevents subtle cross-target miscompilations in VEX's multi-arch matrix (`MIG-003`: `x86_64`, `aarch64`, `riscv64`) and establishes use-count gating as a mandatory rule for `VexHIR` algebraic rewrites.
+- significance: Prevents subtle cross-target miscompilations in VURO's multi-arch matrix (`MIG-003`: `x86_64`, `aarch64`, `riscv64`) and establishes use-count gating as a mandatory rule for `VuroHIR` algebraic rewrites.
 - level: V (`src/compiler/turboshaft/machine-optimization-reducer.h:857-873,1834-1890,2099-2115`)
 
 ### Conservative GC-Aware Constant Folding for `TaggedBitcast`, Strings, and `Map` Loads
 - driver: Correctness under concurrent/moving GC and dynamic hidden-class transitions when folding tagged/heap-constant operations at compile time.
 - alternatives: Treating `TaggedBitcast` pairs as pure bit-level inverses and comparing `Handle<HeapObject>` pointers by handle slot equality — worse: removing `Untagged -> Tagged -> Untagged` skips GC pointer relocation updates, and folding two distinct non-internalized `String` handles as unequal miscompiles if GC later shortcuts a `ThinString` to the same target.
 - tradeoff: Keeps conservative runtime loads/checks for unstable maps and non-internalized strings, and must unpark `JSHeapBroker` and register `DependOnStableMap` compilation dependencies on demand.
-- significance: Highlights the exact class of speculative GC-interaction hazards VEX eliminates by design (`DECIDE memory_paradigm=route_x_mvs_pool_arena`, native immutable UTF-8 slices, zero moving GC).
+- significance: Highlights the exact class of speculative GC-interaction hazards VURO eliminates by design (`DECIDE memory_paradigm=route_x_mvs_pool_arena`, native immutable UTF-8 slices, zero moving GC).
 - level: V (`src/compiler/turboshaft/machine-optimization-reducer.h:327-336,2352-2404,2701-2728,3397-3416`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-1. **Signed-Zero & NaN-Preserving Algebraic Rewrites (`PLT-006`, `PLT-009`, `MIG-002`)**: `VexHIR` (`platform/hir/`) and MLIR lowering (`PLT-007`) must forbid unsound FP identities (`x + +0.0 => x`, `x == x => true`, `x <= x => true`), define an explicit canonical-NaN vs IEEE-preserving mode (including `NaN ** 0 == 1`, `Math.pow(x, 0.5)` with `x = -Infinity`, and exact normal-reciprocal division), and clamp float-to-int truncations against `kMaxDoubleRepresentableInt64` without host C/Rust UB.
-2. **Integer Overflow Traps & Portable Shift Masking (`PLT-006`, `PLT-009`, `MIG-003`)**: VEX must separate total wrapping ops from trapping/checked integer ops (`INT_MIN / -1`, `x / 0`, `INT_MIN % -1`, checked `x * -1` -> `0 - x` overflow) and emit explicit shift-amount masking (`y & (w - 1)`) before LLVM/MLIR `arith.shl`/`arith.shrsi` (where shift count `>= w` is poison/UB), stripping the mask only in target-verified lowering.
-3. **Addressing-Mode Overflow & Use-Count Guards (`PLT-006`)**: Any `VexHIR` offset/stride folding for `Table<T>` SoA loads/stores must verify `SignedAddOverflow32/64` (never silently wrapping element offsets) and gate algebraic reassociation on single-use checks to avoid register-pressure spikes.
-4. **Lean 4 Obligations (`formal/Specs/Models/VexCoreSem.lean` in `PLT-008`)**:
+1. **Signed-Zero & NaN-Preserving Algebraic Rewrites (`PLT-006`, `PLT-009`, `MIG-002`)**: `VuroHIR` (`platform/hir/`) and MLIR lowering (`PLT-007`) must forbid unsound FP identities (`x + +0.0 => x`, `x == x => true`, `x <= x => true`), define an explicit canonical-NaN vs IEEE-preserving mode (including `NaN ** 0 == 1`, `Math.pow(x, 0.5)` with `x = -Infinity`, and exact normal-reciprocal division), and clamp float-to-int truncations against `kMaxDoubleRepresentableInt64` without host C/Rust UB.
+2. **Integer Overflow Traps & Portable Shift Masking (`PLT-006`, `PLT-009`, `MIG-003`)**: VURO must separate total wrapping ops from trapping/checked integer ops (`INT_MIN / -1`, `x / 0`, `INT_MIN % -1`, checked `x * -1` -> `0 - x` overflow) and emit explicit shift-amount masking (`y & (w - 1)`) before LLVM/MLIR `arith.shl`/`arith.shrsi` (where shift count `>= w` is poison/UB), stripping the mask only in target-verified lowering.
+3. **Addressing-Mode Overflow & Use-Count Guards (`PLT-006`)**: Any `VuroHIR` offset/stride folding for `Table<T>` SoA loads/stores must verify `SignedAddOverflow32/64` (never silently wrapping element offsets) and gate algebraic reassociation on single-use checks to avoid register-pressure spikes.
+4. **Lean 4 Obligations (`formal/Specs/Models/VuroCoreSem.lean` in `PLT-008`)**:
    - `fp_signed_zero_identities`: Prove bit-exact `x - (+0.0) = x` and `x + (-0.0) = x` for finite/zero `F64`, and witness counterexample `(-0.0) + (+0.0) = (+0.0) ≠ (-0.0)` blocking `x + +0.0 => x`.
    - `int_div_min_neg1_and_mul_neg1`: Over finite-width `BitVec 32`/`BitVec 64`, prove `checked_div(INT_MIN, -1) = Trap`, `checked_div(x, 0) = Trap`, `checked_mul(INT_MIN, -1) = Overflow`, and `wrapping_div(INT_MIN, -1) = INT_MIN`.
    - `shift_mask_and_compose_sound`: Prove `shl x (y &&& (w - 1)) = shl_masked x y` and `(x >>a a) >>a b = x >>a (a + b)` iff `a + b < w` (with counterexample for mixed logical/arithmetic shifts).

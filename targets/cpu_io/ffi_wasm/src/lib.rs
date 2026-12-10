@@ -1,5 +1,5 @@
-//! VEX Zero-Copy C-ABI & WebAssembly Component Model Interop Layer (`vex-ffi-wasm`).
-//! Zero external crates; built on `vex-runtime-mem`, `vex-pal`, and `vex-io-runtime`.
+//! VURO Zero-Copy C-ABI & WebAssembly Component Model Interop Layer (`vuro-ffi-wasm`).
+//! Zero external crates; built on `vuro-runtime-mem`, `vuro-pal`, and `vuro-io-runtime`.
 
 pub mod c_abi_bridge;
 pub mod canonical_abi;
@@ -33,9 +33,9 @@ impl std::error::Error for FfiWasmError {}
 pub type FfiWasmResult<T> = Result<T, FfiWasmError>;
 
 pub use c_abi_bridge::{
-    VexErrorC, VexHandleC, VexSliceF64, VexSliceU8, VexStrC, VexTableView, VEX_FFI_OK,
-    VEX_SLICE_FLAG_ALIGNED_64, VEX_SLICE_FLAG_BORROWED, VEX_SLICE_FLAG_IO_FIXED,
-    VEX_SLICE_FLAG_MUTABLE, VEX_SLICE_FLAG_UTF8, VEX_TABLE_VIEW_MAX_COLS,
+    VuroErrorC, VuroHandleC, VuroSliceF64, VuroSliceU8, VuroStrC, VuroTableView, VURO_FFI_OK,
+    VURO_SLICE_FLAG_ALIGNED_64, VURO_SLICE_FLAG_BORROWED, VURO_SLICE_FLAG_IO_FIXED,
+    VURO_SLICE_FLAG_MUTABLE, VURO_SLICE_FLAG_UTF8, VURO_TABLE_VIEW_MAX_COLS,
 };
 pub use canonical_abi::{
     align_of_type, align_to, flatten_value, lift_from_memory, lower_alloc, lower_to_memory,
@@ -47,7 +47,7 @@ pub use wasm_module::{
     WasmValType, WASM_MAGIC, WASM_VERSION_1,
 };
 pub use wit::{
-    emit_c_abi_header, emit_vex_stubs, parse_wit, validate_vex_syntax, VexSyntaxSummary,
+    emit_c_abi_header, emit_vuro_stubs, parse_wit, validate_vuro_syntax, VuroSyntaxSummary,
     WitDocument, WitEnum, WitFunc, WitInterface, WitPackage, WitParam, WitRecord, WitType,
     WitWorld,
 };

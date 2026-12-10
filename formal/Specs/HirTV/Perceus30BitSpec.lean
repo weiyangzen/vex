@@ -1,8 +1,8 @@
 /-!
-# VEX HIR Translation Validation Spec 3 — Perceus 30-Bit Sticky FBIP (`Perceus30BitSpec`)
+# VURO HIR Translation Validation Spec 3 — Perceus 30-Bit Sticky FBIP (`Perceus30BitSpec`)
 
 Formalizes the unified **30-bit sticky guard band** Perceus Functional-But-In-Place
-(FBIP) reference-counting state machine (`VexHIR` v1.1–v1.2):
+(FBIP) reference-counting state machine (`VuroHIR` v1.1–v1.2):
 - `RC_STICKY    = -0x40000000 = -1073741824` (`-2^30`, upper bound of sticky guard band)
 - `RC_MAX_LOCAL =  0x3FFFFFFF =  1073741823` (`2^30 - 1`, local shared ceiling)
 - `INT32_MIN    = -0x80000000 = -2147483648` (`-2^31`, signed 32-bit minimum)
@@ -299,7 +299,7 @@ def traceAllSafe (obj : RcObject) : List PerceusOp → Bool
       else
         false
 
-/-- Witness payload emitted by `VexHIR` Perceus 30-bit pass (`schema_version = 1`). -/
+/-- Witness payload emitted by `VuroHIR` Perceus 30-bit pass (`schema_version = 1`). -/
 structure Perceus30BitWitness where
   initialRc           : Int
   ops                 : List PerceusOp
@@ -307,7 +307,7 @@ structure Perceus30BitWitness where
   reuseOnlyWhenUnique : Bool
   deriving Repr, DecidableEq
 
-/-- Decidable translation-validation witness check for `VexHIR` Perceus 30-bit FBIP. -/
+/-- Decidable translation-validation witness check for `VuroHIR` Perceus 30-bit FBIP. -/
 def checkPerceus30BitWitness (w : Perceus30BitWitness) : Bool :=
   let threshOk := w.stickyThreshold == RC_STICKY.toInt
   let initOk := decide (INT32_MIN.toInt ≤ w.initialRc) && decide (w.initialRc ≤ RC_MAX_LOCAL.toInt)
@@ -424,7 +424,7 @@ def FreedAbsorbingRcSpec : Prop :=
     obj.alive = false → isRcOp op = true →
     (step obj op).obj = obj ∧ (step obj op).outcome = .errFreed
 
-/-- Master formal contract for the `VexHIR` Perceus 30-bit FBIP pass. -/
+/-- Master formal contract for the `VuroHIR` Perceus 30-bit FBIP pass. -/
 def Perceus30BitSpec : Prop :=
   DropReuseLocalOnlyUniqueSpec ∧
   DropReuseAtomicOnlyLastSpec ∧

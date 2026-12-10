@@ -6,15 +6,15 @@ FFI_DIR="$REPO_ROOT/targets/cpu_io/ffi_wasm"
 IO_DIR="$REPO_ROOT/targets/cpu_io/io_runtime"
 PAL_DIR="$REPO_ROOT/platform/pal"
 MEM_DIR="$REPO_ROOT/platform/runtime_mem"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 
-echo "=== [CIO-004] VEX Zero-Copy C-ABI & Wasm Component Model Interop Gate ==="
+echo "=== [CIO-004] VURO Zero-Copy C-ABI & Wasm Component Model Interop Gate ==="
 
 # 1. Verify required files exist
 for f in \
   "$FFI_DIR/Cargo.toml" \
-  "$FFI_DIR/include/vex_ffi.h" \
+  "$FFI_DIR/include/vuro_ffi.h" \
   "$FFI_DIR/src/lib.rs" \
   "$FFI_DIR/src/c_abi_bridge.rs" \
   "$FFI_DIR/src/wit.rs" \
@@ -27,7 +27,7 @@ for f in \
     exit 1
   fi
 done
-echo "[OK] All required vex-ffi-wasm modules, C11 header, plugin, and tests present"
+echo "[OK] All required vuro-ffi-wasm modules, C11 header, plugin, and tests present"
 
 # 2. Boundary Law check inside targets/cpu_io/ffi_wasm/ (no sibling leaf references)
 for forbidden in "targets/parallel_gpu" "targets/migrate"; do
@@ -70,7 +70,7 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 cargo test --manifest-path "$FFI_DIR/Cargo.toml" --release -- --nocapture
 cargo build --manifest-path "$FFI_DIR/Cargo.toml" --release
 
-LOCAL_LIB="$FFI_DIR/target/release/libvex_ffi_wasm.a"
+LOCAL_LIB="$FFI_DIR/target/release/libvuro_ffi_wasm.a"
 if [[ ! -f "$LOCAL_LIB" ]]; then
   echo "FAIL: static archive missing: $LOCAL_LIB" >&2
   exit 1
@@ -78,17 +78,17 @@ fi
 
 NM_SYMS="$(nm -g "$LOCAL_LIB" 2>/dev/null || true)"
 for sym in \
-  vex_ffi_abi_layout_check \
-  vex_ffi_slice_f64_validate \
-  vex_ffi_slice_u8_validate \
-  vex_ffi_table_view_validate \
-  vex_ffi_str_validate_zero_copy \
-  vex_ffi_table_column_f64 \
-  vex_ffi_f64_axpy_zero_copy \
-  vex_ffi_table_masked_sum_f64 \
-  vex_ffi_handle_pack_roundtrip \
-  vex_ffi_io_fixed_slice_roundtrip \
-  vex_ffi_monotonic_now_ns; do
+  vuro_ffi_abi_layout_check \
+  vuro_ffi_slice_f64_validate \
+  vuro_ffi_slice_u8_validate \
+  vuro_ffi_table_view_validate \
+  vuro_ffi_str_validate_zero_copy \
+  vuro_ffi_table_column_f64 \
+  vuro_ffi_f64_axpy_zero_copy \
+  vuro_ffi_table_masked_sum_f64 \
+  vuro_ffi_handle_pack_roundtrip \
+  vuro_ffi_io_fixed_slice_roundtrip \
+  vuro_ffi_monotonic_now_ns; do
   if ! grep -Fq "$sym" <<< "$NM_SYMS"; then
     echo "FAIL: $LOCAL_LIB missing exported C-ABI symbol '$sym'" >&2
     exit 1
@@ -103,7 +103,7 @@ if [[ "$(uname -s)" == "Linux" ]]; then
   EXTRA_LIBS="-luring"
 fi
 "$CC_BIN" -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
-  -DVEX_NATIVE_PLUGIN_MAIN \
+  -DVURO_NATIVE_PLUGIN_MAIN \
   -I "$FFI_DIR/include" \
   "$FFI_DIR/tests/native_plugin.c" \
   "$LOCAL_LIB" \
@@ -127,7 +127,7 @@ sync_dir() {
 }
 
 if [[ "$(uname -s)" == "Linux" ]]; then
-  VEX_REQUIRE_WASM32=1 cargo test --manifest-path "$FFI_DIR/Cargo.toml" --release -- --nocapture
+  VURO_REQUIRE_WASM32=1 cargo test --manifest-path "$FFI_DIR/Cargo.toml" --release -- --nocapture
   echo "[OK] Native Linux + wasm32 verification passed locally"
 elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&1; then
   echo "=== [CIO-004] Syncing sources to $REMOTE_HOST:~/$REMOTE_ROOT ==="
@@ -142,12 +142,12 @@ elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&
     CC_REM=\"\$(command -v clang-20)\"
     FFI_REM=\"\$HOME/$REMOTE_ROOT/targets/cpu_io/ffi_wasm\"
     echo \"[REMOTE] \$(uname -srm) | \$(rustc --version) | \$(\$CC_REM --version | head -n 1)\"
-    VEX_REQUIRE_WASM32=1 cargo test --manifest-path \"\$FFI_REM/Cargo.toml\" --release -- --nocapture
+    VURO_REQUIRE_WASM32=1 cargo test --manifest-path \"\$FFI_REM/Cargo.toml\" --release -- --nocapture
     cargo build --manifest-path \"\$FFI_REM/Cargo.toml\" --release
-    LIB=\"\$FFI_REM/target/release/libvex_ffi_wasm.a\"
+    LIB=\"\$FFI_REM/target/release/libvuro_ffi_wasm.a\"
     test -f \"\$LIB\"
     \"\$CC_REM\" -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
-      -DVEX_NATIVE_PLUGIN_MAIN \
+      -DVURO_NATIVE_PLUGIN_MAIN \
       -I \"\$FFI_REM/include\" \
       \"\$FFI_REM/tests/native_plugin.c\" \
       \"\$LIB\" \

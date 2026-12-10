@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://vex-lang.dev/schemas/diagnostics-v1.schema.json",
-  "title": "VEX v1 Structured Diagnostic",
-  "description": "Machine-actionable compiler and contract verification diagnostic emitted by VEX frontends, optimizers, and runtime contract checks.",
+  "$id": "https://vuro-lang.dev/schemas/diagnostics-v1.schema.json",
+  "title": "VURO v1 Structured Diagnostic",
+  "description": "Machine-actionable compiler and contract verification diagnostic emitted by VURO frontends, optimizers, and runtime contract checks.",
   "type": "object",
   "required": [
     "code",
@@ -16,8 +16,8 @@
   "properties": {
     "code": {
       "type": "string",
-      "pattern": "^VEX[1-7][0-9]{3}$",
-      "description": "Canonical VEX diagnostic code: VEX1xxx lex/parse, VEX2xxx module DAG, VEX3xxx types, VEX4xxx MVS exclusivity, VEX5xxx effects, VEX6xxx contracts, VEX7xxx pool/handle/SoA."
+      "pattern": "^VURO[1-7][0-9]{3}$",
+      "description": "Canonical VURO diagnostic code: VURO1xxx lex/parse, VURO2xxx module DAG, VURO3xxx types, VURO4xxx MVS exclusivity, VURO5xxx effects, VURO6xxx contracts, VURO7xxx pool/handle/SoA."
     },
     "severity": {
       "$ref": "#/$defs/Severity"
@@ -52,8 +52,8 @@
     },
     "spec_ref": {
       "type": "string",
-      "pattern": "^vex_spec_v1#[A-Za-z0-9._-]+$",
-      "description": "Optional anchor into platform/spec/vex_spec_v1.md."
+      "pattern": "^vuro_spec_v1#[A-Za-z0-9._-]+$",
+      "description": "Optional anchor into platform/spec/vuro_spec_v1.md."
     }
   },
   "$defs": {
@@ -118,7 +118,7 @@
         },
         "canonical_example": {
           "type": "string",
-          "description": "Optional canonical VEX snippet demonstrating the valid form."
+          "description": "Optional canonical VURO snippet demonstrating the valid form."
         }
       }
     },
@@ -185,7 +185,7 @@
       "required": ["schema_version", "diagnostics"],
       "additionalProperties": false,
       "properties": {
-        "schema_version": { "const": "vex-diagnostics/v1" },
+        "schema_version": { "const": "vuro-diagnostics/v1" },
         "diagnostics": {
           "type": "array",
           "items": { "$ref": "#" }

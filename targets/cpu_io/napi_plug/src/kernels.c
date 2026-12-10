@@ -1,5 +1,5 @@
 /*
- * VEX Zero-Copy Native Compute & Scan Kernels
+ * VURO Zero-Copy Native Compute & Scan Kernels
  *
  * Compiled with `-O3 -ffp-contract=off -fno-math-errno` (+ `-march=native` on
  * Linux x86_64) for strict IEEE-754 bit-exact parity with JS alongside full
@@ -13,30 +13,30 @@
 
 #if defined(__AVX512F__) && defined(__AVX512BW__) && defined(__AVX512VL__)
 #include <immintrin.h>
-#define VEX_HAVE_AVX512 1
+#define VURO_HAVE_AVX512 1
 #elif defined(__AVX2__)
 #include <immintrin.h>
-#define VEX_HAVE_AVX2 1
+#define VURO_HAVE_AVX2 1
 #elif defined(__ARM_NEON) || defined(__aarch64__)
 #include <arm_neon.h>
-#define VEX_HAVE_NEON 1
+#define VURO_HAVE_NEON 1
 #endif
 
-#define VEX_TILE_BODIES 256u
+#define VURO_TILE_BODIES 256u
 
-const char *vex_kernel_simd_isa(void) {
-#if defined(VEX_HAVE_AVX512)
+const char *vuro_kernel_simd_isa(void) {
+#if defined(VURO_HAVE_AVX512)
     return "avx512f+bw+vl";
-#elif defined(VEX_HAVE_AVX2)
+#elif defined(VURO_HAVE_AVX2)
     return "avx2";
-#elif defined(VEX_HAVE_NEON)
+#elif defined(VURO_HAVE_NEON)
     return "aarch64-neon";
 #else
     return "scalar-swar64";
 #endif
 }
 
-int32_t vex_kernel_step_bodies(
+int32_t vuro_kernel_step_bodies(
     double *restrict x,
     double *restrict y,
     double *restrict vx,
@@ -45,30 +45,30 @@ int32_t vex_kernel_step_bodies(
     size_t n,
     double dt,
     uint32_t steps,
-    const VexStackGuard *guard,
+    const VuroStackGuard *guard,
     double *out_ke
 ) {
-    const double drag = VEX_PHYS_DRAG;
-    const double gy_dt = VEX_PHYS_GRAVITY * dt;
-    const double gm = VEX_PHYS_GM;
-    const double k_spring = VEX_PHYS_SPRING;
-    const double soften = VEX_PHYS_SOFTEN;
+    const double drag = VURO_PHYS_DRAG;
+    const double gy_dt = VURO_PHYS_GRAVITY * dt;
+    const double gm = VURO_PHYS_GM;
+    const double k_spring = VURO_PHYS_SPRING;
+    const double soften = VURO_PHYS_SOFTEN;
 
-    double dt_inv_m[VEX_TILE_BODIES];
+    double dt_inv_m[VURO_TILE_BODIES];
 
     const uintptr_t sp_approx = (uintptr_t)&dt_inv_m[0];
 
-    for (size_t base = 0; base < n; base += VEX_TILE_BODIES) {
+    for (size_t base = 0; base < n; base += VURO_TILE_BODIES) {
         if (guard != NULL) {
-            int32_t action = vex_stack_guard_poll(
-                guard, (uint8_t)VEX_EFFECT_NO_HEAP_WRITES, sp_approx);
-            if (action != (int32_t)VEX_POLL_CONTINUE) {
+            int32_t action = vuro_stack_guard_poll(
+                guard, (uint8_t)VURO_EFFECT_NO_HEAP_WRITES, sp_approx);
+            if (action != (int32_t)VURO_POLL_CONTINUE) {
                 return action;
             }
         }
 
         const size_t rem = n - base;
-        const size_t len = rem < VEX_TILE_BODIES ? rem : VEX_TILE_BODIES;
+        const size_t len = rem < VURO_TILE_BODIES ? rem : VURO_TILE_BODIES;
 
         double *restrict tx = x + base;
         double *restrict ty = y + base;
@@ -110,7 +110,7 @@ int32_t vex_kernel_step_bodies(
     if (out_ke != NULL) {
         *out_ke = ke;
     }
-    return (int32_t)VEX_POLL_CONTINUE;
+    return (int32_t)VURO_POLL_CONTINUE;
 }
 
 /*
@@ -118,12 +118,12 @@ int32_t vex_kernel_step_bodies(
  * Fuses UTF-8 validation, '\n' line counting, and codepoint counting in a
  * single zero-copy memory pass.
  */
-void vex_kernel_scan_and_hash(
+void vuro_kernel_scan_and_hash(
     const uint8_t *data,
     size_t len,
     uint64_t seed_lo,
     uint64_t seed_hi,
-    VexScanHashResult *out
+    VuroScanHashResult *out
 ) {
     uint64_t lines = 0;
     uint64_t codepoints = 0;
@@ -131,18 +131,18 @@ void vex_kernel_scan_and_hash(
     size_t first_invalid = len;
     size_t i = 0;
 
-#if defined(VEX_HAVE_AVX512)
+#if defined(VURO_HAVE_AVX512)
     const __m512i v_nl_512 = _mm512_set1_epi8('\n');
-#elif defined(VEX_HAVE_AVX2)
+#elif defined(VURO_HAVE_AVX2)
     const __m256i v_nl_256 = _mm256_set1_epi8('\n');
-#elif defined(VEX_HAVE_NEON)
+#elif defined(VURO_HAVE_NEON)
     const uint8x16_t v_nl_128 = vdupq_n_u8('\n');
     const uint8x16_t v_hi_128 = vdupq_n_u8(0x80u);
     const uint8x16_t v_one_128 = vdupq_n_u8(1u);
 #endif
 
     while (i < len) {
-#if defined(VEX_HAVE_AVX512)
+#if defined(VURO_HAVE_AVX512)
         /* Fast 64-byte all-ASCII AVX-512 path. */
         while (i + 64 <= len) {
             __m512i chunk = _mm512_loadu_si512((const void *)(data + i));
@@ -154,7 +154,7 @@ void vex_kernel_scan_and_hash(
             codepoints += 64;
             i += 64;
         }
-#elif defined(VEX_HAVE_AVX2)
+#elif defined(VURO_HAVE_AVX2)
         /* Fast 32-byte all-ASCII AVX2 path. */
         while (i + 32 <= len) {
             __m256i chunk = _mm256_loadu_si256((const __m256i *)(const void *)(data + i));
@@ -166,7 +166,7 @@ void vex_kernel_scan_and_hash(
             codepoints += 32;
             i += 32;
         }
-#elif defined(VEX_HAVE_NEON)
+#elif defined(VURO_HAVE_NEON)
         /* Fast 16-byte all-ASCII NEON path. */
         while (i + 16 <= len) {
             uint8x16_t chunk = vld1q_u8(data + i);
@@ -268,6 +268,6 @@ void vex_kernel_scan_and_hash(
     out->lines = lines;
     out->codepoints = codepoints;
     out->bytes = (uint64_t)len;
-    out->hash = vex_seeded_hash64(data, len, seed_lo, seed_hi);
+    out->hash = vuro_seeded_hash64(data, len, seed_lo, seed_hi);
     out->first_invalid_offset = first_invalid;
 }

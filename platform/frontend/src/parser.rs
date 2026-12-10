@@ -33,12 +33,12 @@ impl<'a> Parser<'a> {
                 TokenKind::KwStruct => { if let Some(s) = self.parse_struct_decl() { structs.push(s); } }
                 TokenKind::KwFn => { if let Some(f) = self.parse_fn_decl() { functions.push(f); } }
                 TokenKind::KwImport => {
-                    self.diags.push(Diagnostic::err("VEX1005", self.peek().span, "`import` must precede `struct` and `fn` declarations", "vex_spec_v1#modules"));
+                    self.diags.push(Diagnostic::err("VURO1005", self.peek().span, "`import` must precede `struct` and `fn` declarations", "vuro_spec_v1#modules"));
                     if let Some(imp) = self.parse_import_decl() { imports.push(imp); }
                 }
                 _ => {
                     let tok = self.peek();
-                    self.diags.push(Diagnostic::err("VEX1001", tok.span, format!("unexpected {} at top level; expected `struct` or `fn`", tok.kind.describe()), "vex_spec_v1#modules"));
+                    self.diags.push(Diagnostic::err("VURO1001", tok.span, format!("unexpected {} at top level; expected `struct` or `fn`", tok.kind.describe()), "vuro_spec_v1#modules"));
                     self.sync_top_level();
                 }
             }
@@ -62,7 +62,7 @@ impl<'a> Parser<'a> {
     fn expect(&mut self, k: TokenKind) -> Option<Token> {
         if self.at(k) { Some(self.advance()) } else {
             let f = self.peek();
-            self.diags.push(Diagnostic::err("VEX1001", f.span, format!("expected {}, found {}", k.describe(), f.kind.describe()), "vex_spec_v1#lexical"));
+            self.diags.push(Diagnostic::err("VURO1001", f.span, format!("expected {}, found {}", k.describe(), f.kind.describe()), "vuro_spec_v1#lexical"));
             None
         }
     }
@@ -73,7 +73,7 @@ impl<'a> Parser<'a> {
             Some((self.intern_span(t.span), t.span))
         } else {
             let f = self.peek();
-            self.diags.push(Diagnostic::err("VEX1001", f.span, format!("expected identifier, found {}", f.kind.describe()), "vex_spec_v1#lexical"));
+            self.diags.push(Diagnostic::err("VURO1001", f.span, format!("expected identifier, found {}", f.kind.describe()), "vuro_spec_v1#lexical"));
             None
         }
     }
@@ -99,7 +99,7 @@ impl<'a> Parser<'a> {
         if !self.at(TokenKind::KwModule) {
             let sp = self.peek().span;
             self.diags.push(
-                Diagnostic::err("VEX1005", sp, "VEX files must begin with a canonical `module a::b;` declaration", "vex_spec_v1#modules")
+                Diagnostic::err("VURO1005", sp, "VURO files must begin with a canonical `module a::b;` declaration", "vuro_spec_v1#modules")
                     .with_fix(FixHint::edit("Insert a canonical `module` header at the top of the file.", Confidence::Placeholders, self.file_id, 0, 0, "module main;\n\n", Some("module physics::integrator;"))),
             );
             return ModulePath { segments: vec![self.interner.intern_on_tid(self.tid, "<unnamed>")], span: sp };
@@ -183,7 +183,7 @@ impl<'a> Parser<'a> {
                 }
             }
             _ => {
-                self.diags.push(Diagnostic::err("VEX1001", tok.span, format!("expected type expression, found {}", tok.kind.describe()), "vex_spec_v1#types"));
+                self.diags.push(Diagnostic::err("VURO1001", tok.span, format!("expected type expression, found {}", tok.kind.describe()), "vuro_spec_v1#types"));
                 TypeExpr { kind: TypeExprKind::Prim(PrimType::Void), span: tok.span }
             }
         }
@@ -210,7 +210,7 @@ impl<'a> Parser<'a> {
         } else {
             let sp = self.peek().span;
             self.diags.push(
-                Diagnostic::err("VEX1001", sp, "missing explicit `-> ReturnType` in canonical function signature", "vex_spec_v1#functions")
+                Diagnostic::err("VURO1001", sp, "missing explicit `-> ReturnType` in canonical function signature", "vuro_spec_v1#functions")
                     .with_fix(FixHint::edit("Add an explicit `-> void` return type.", Confidence::Placeholders, self.file_id, sp.start, sp.start, " -> void", Some("fn work() -> void effect(pure) {}"))),
             );
             TypeExpr { kind: TypeExprKind::Prim(PrimType::Void), span: sp }
@@ -221,7 +221,7 @@ impl<'a> Parser<'a> {
         } else {
             let sp = self.peek().span;
             self.diags.push(
-                Diagnostic::err("VEX1003", sp, format!("missing mandatory `effect(pure|io|async)` clause on function `{}`", self.interner.resolve(name)), "vex_spec_v1#effects")
+                Diagnostic::err("VURO1003", sp, format!("missing mandatory `effect(pure|io|async)` clause on function `{}`", self.interner.resolve(name)), "vuro_spec_v1#effects")
                     .with_fix(FixHint::edit("Insert an explicit `effect(pure)` clause.", Confidence::MachineApplicable, self.file_id, sp.start, sp.start, "effect(pure) ", Some("fn f(x: i64) -> i64 effect(pure) { return x; }"))),
             );
             (Effect::Pure, sp)
@@ -259,7 +259,7 @@ impl<'a> Parser<'a> {
             TokenKind::KwAsync => { self.advance(); Effect::Async }
             _ => {
                 let t = self.peek();
-                self.diags.push(Diagnostic::err("VEX1003", t.span, format!("expected `pure`, `io`, or `async`, found {}", t.kind.describe()), "vex_spec_v1#effects"));
+                self.diags.push(Diagnostic::err("VURO1003", t.span, format!("expected `pure`, `io`, or `async`, found {}", t.kind.describe()), "vuro_spec_v1#effects"));
                 Effect::Pure
             }
         };
@@ -322,7 +322,7 @@ impl<'a> Parser<'a> {
         } else {
             let sp = self.peek().span;
             self.diags.push(
-                Diagnostic::err("VEX1002", sp, format!("missing explicit type annotation on `let` binding `{}`", self.interner.resolve(name)), "vex_spec_v1#statements")
+                Diagnostic::err("VURO1002", sp, format!("missing explicit type annotation on `let` binding `{}`", self.interner.resolve(name)), "vuro_spec_v1#statements")
                     .with_fix(FixHint::edit("Add an explicit `: Type` annotation.", Confidence::Placeholders, self.file_id, name_span.end, name_span.end, ": i64", Some("let x: i64 = 0;"))),
             );
             TypeExpr { kind: TypeExprKind::Prim(PrimType::Void), span: sp }
@@ -552,7 +552,7 @@ impl<'a> Parser<'a> {
                 }
             }
             _ => {
-                self.diags.push(Diagnostic::err("VEX1001", tok.span, format!("expected expression, found {}", tok.kind.describe()), "vex_spec_v1#lexical"));
+                self.diags.push(Diagnostic::err("VURO1001", tok.span, format!("expected expression, found {}", tok.kind.describe()), "vuro_spec_v1#lexical"));
                 if !self.at(TokenKind::Eof) && !matches!(tok.kind, TokenKind::Semi | TokenKind::RBrace | TokenKind::RParen) {
                     self.advance();
                 }
@@ -575,7 +575,7 @@ impl<'a> Parser<'a> {
         match parsed {
             Ok(v) => (v, suffix),
             Err(_) => {
-                self.diags.push(Diagnostic::err("VEX1004", span, format!("integer literal `{}` overflows 64-bit range", raw), "vex_spec_v1#lexical"));
+                self.diags.push(Diagnostic::err("VURO1004", span, format!("integer literal `{}` overflows 64-bit range", raw), "vuro_spec_v1#lexical"));
                 (0, suffix)
             }
         }
@@ -589,7 +589,7 @@ impl<'a> Parser<'a> {
         match parsed {
             Ok(v) => (v, suffix),
             Err(_) => {
-                self.diags.push(Diagnostic::err("VEX1004", span, format!("invalid float literal `{}`", raw), "vex_spec_v1#lexical"));
+                self.diags.push(Diagnostic::err("VURO1004", span, format!("invalid float literal `{}`", raw), "vuro_spec_v1#lexical"));
                 (0.0, suffix)
             }
         }

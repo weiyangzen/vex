@@ -6,19 +6,19 @@ PLUG_DIR="$REPO_ROOT/targets/cpu_io/napi_plug"
 HARD_DIR="$REPO_ROOT/platform/hardening"
 GATE_PATH="$REPO_ROOT/verify/gates/CIO-005.sh"
 RECEIPT_LOCAL="$PLUG_DIR/napi_receipt_sansha249.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 
 echo "=== [CIO-005] Zero-Copy Node-API v8 Hot-Plug Addon Gate ==="
 
 # 1. Verify all required files exist
 for f in \
-  "$PLUG_DIR/include/vex_node_api.h" \
+  "$PLUG_DIR/include/vuro_node_api.h" \
   "$PLUG_DIR/src/kernels.h" \
   "$PLUG_DIR/src/kernels.c" \
-  "$PLUG_DIR/src/vex_napi_addon.c" \
-  "$PLUG_DIR/tools/vex-napi.mjs" \
-  "$PLUG_DIR/vex-napi" \
+  "$PLUG_DIR/src/vuro_napi_addon.c" \
+  "$PLUG_DIR/tools/vuro-napi.mjs" \
+  "$PLUG_DIR/vuro-napi" \
   "$PLUG_DIR/tests/js_reference.mjs" \
   "$PLUG_DIR/tests/napi_test.mjs" \
   "$PLUG_DIR/bench/bench_napi.mjs"; do
@@ -31,7 +31,7 @@ echo "[OK] All required napi_plug headers, C11 kernels, N-API bridge, CLI, tests
 
 # 2. Verify zero external Node-API headers / zero node-gyp / zero npm deps
 if grep -rnE '#include\s*<node_api\.h>|#include\s*"node_api\.h"' "$PLUG_DIR/src" "$PLUG_DIR/include" >/dev/null 2>&1; then
-  echo "FAIL: must use self-contained include/vex_node_api.h, not external node_api.h" >&2
+  echo "FAIL: must use self-contained include/vuro_node_api.h, not external node_api.h" >&2
   exit 1
 fi
 if [[ -f "$PLUG_DIR/binding.gyp" || -d "$PLUG_DIR/node_modules" ]]; then
@@ -52,7 +52,7 @@ echo "[OK] Boundary Law clean in targets/cpu_io/napi_plug/"
 # 4. LOC budget check (< 4000 LOC across targets/cpu_io/napi_plug/ + verify/gates/CIO-005.sh)
 PLUG_LOC="$(
   find "$PLUG_DIR" -type f \
-    \( -name '*.c' -o -name '*.h' -o -name '*.mjs' -o -name '*.ts' -o -name '*.sh' -o -name 'vex-napi' \) -print0 \
+    \( -name '*.c' -o -name '*.h' -o -name '*.mjs' -o -name '*.ts' -o -name '*.sh' -o -name 'vuro-napi' \) -print0 \
   | xargs -0 wc -l | tail -n 1 | awk '{print $1}'
 )"
 GATE_LOC="$(wc -l < "$GATE_PATH" | tr -d ' ')"
@@ -63,9 +63,9 @@ if (( TOTAL_LOC >= 4000 )); then
   exit 1
 fi
 
-# 5. Ensure local libvex_hardening.a exists, compile local vex_addon.node & run Node v22 tests
+# 5. Ensure local libvuro_hardening.a exists, compile local vuro_addon.node & run Node v22 tests
 export PATH="$HOME/.cargo/bin:$PATH"
-if [[ ! -f "$HARD_DIR/target/release/libvex_hardening.a" ]]; then
+if [[ ! -f "$HARD_DIR/target/release/libvuro_hardening.a" ]]; then
   echo "[INFO] Building platform/hardening release staticlib locally..."
   cargo build --manifest-path "$HARD_DIR/Cargo.toml" --release
 fi
@@ -74,12 +74,12 @@ LOCAL_NODE="${HOME}/opt/node22/bin/node"
 [[ -x "$LOCAL_NODE" ]] || LOCAL_NODE="$(command -v node)"
 echo "[INFO] Local host: $(uname -s) $(uname -m) | node $($LOCAL_NODE --version)"
 
-VEX_NODE_BIN="$LOCAL_NODE" "$PLUG_DIR/vex-napi" build
-test -f "$PLUG_DIR/vex_addon.node"
-test -f "$PLUG_DIR/dist/vex_addon.d.ts"
+VURO_NODE_BIN="$LOCAL_NODE" "$PLUG_DIR/vuro-napi" build
+test -f "$PLUG_DIR/vuro_addon.node"
+test -f "$PLUG_DIR/dist/vuro_addon.d.ts"
 test -f "$PLUG_DIR/dist/index.mjs"
 "$LOCAL_NODE" "$PLUG_DIR/tests/napi_test.mjs"
-echo "[OK] Local build + dist/{vex_addon.d.ts,index.mjs} + live Node tests passed"
+echo "[OK] Local build + dist/{vuro_addon.d.ts,index.mjs} + live Node tests passed"
 
 # 6. Native Linux x86_64 verification + dual-host Node v22 & Bun 1.3 tests + paired ABBA/BAAB N=7 bench on sansha-249
 sync_dir() {
@@ -113,14 +113,14 @@ test -x "$CLANG_BIN"
 
 echo "[LINUX] $(uname -srm) | $($CLANG_BIN --version | head -n 1) | node $($NODE_BIN --version) | bun $($BUN_BIN --version)"
 
-if [[ ! -f "$HARD_DIR/target/release/libvex_hardening.a" ]]; then
-  echo "[LINUX] Building libvex_hardening.a..."
+if [[ ! -f "$HARD_DIR/target/release/libvuro_hardening.a" ]]; then
+  echo "[LINUX] Building libvuro_hardening.a..."
   cargo build --manifest-path "$HARD_DIR/Cargo.toml" --release
 fi
 
 cd "$PLUG_DIR"
-VEX_CC="$CLANG_BIN" VEX_NODE_BIN="$NODE_BIN" ./vex-napi build
-ls -lh "$PLUG_DIR/vex_addon.node" "$PLUG_DIR/dist/vex_addon.d.ts" "$PLUG_DIR/dist/index.mjs"
+VURO_CC="$CLANG_BIN" VURO_NODE_BIN="$NODE_BIN" ./vuro-napi build
+ls -lh "$PLUG_DIR/vuro_addon.node" "$PLUG_DIR/dist/vuro_addon.d.ts" "$PLUG_DIR/dist/index.mjs"
 
 echo "=== [LINUX] Live Node v22.14.0 Safety & Parity Suite ==="
 "$NODE_BIN" "$PLUG_DIR/tests/napi_test.mjs"
@@ -128,9 +128,9 @@ echo "=== [LINUX] Live Node v22.14.0 Safety & Parity Suite ==="
 echo "=== [LINUX] Live Bun 1.3.14 Safety & Parity Suite ==="
 "$BUN_BIN" "$PLUG_DIR/tests/napi_test.mjs"
 
-BUN_TMP="/tmp/vex_napi_bun_smoke.json"
-echo "=== [LINUX] Live Paired ABBA/BAAB Benchmark under flock /tmp/vex_bench.lock ==="
-flock /tmp/vex_bench.lock bash -lc "
+BUN_TMP="/tmp/vuro_napi_bun_smoke.json"
+echo "=== [LINUX] Live Paired ABBA/BAAB Benchmark under flock /tmp/vuro_bench.lock ==="
+flock /tmp/vuro_bench.lock bash -lc "
   set -euo pipefail
   '$BUN_BIN' '$PLUG_DIR/bench/bench_napi.mjs' --mode quick --output '$BUN_TMP'
   '$NODE_BIN' '$PLUG_DIR/bench/bench_napi.mjs' --pairs 7 --warmups 2 --merge-bun '$BUN_TMP' --output '$RECEIPT_OUT'
@@ -163,7 +163,7 @@ import json, sys
 with open(sys.argv[1], "r", encoding="utf-8") as f:
     r = json.load(f)
 
-assert r["schema"] == "vex.napi_plug.receipt.v1", f"unexpected schema: {r.get('schema')}"
+assert r["schema"] == "vuro.napi_plug.receipt.v1", f"unexpected schema: {r.get('schema')}"
 assert r["item"] == "cio#CIO-005", f"unexpected item: {r.get('item')}"
 assert r["all_parity_passed"] is True, "all_parity_passed must be True"
 assert r["host"]["runtime"] == "node", f"expected node primary host, got {r['host']['runtime']}"
@@ -183,7 +183,7 @@ for wid, min_ci_lo in targets.items():
     ci_lo, ci_hi = w["speedup_ci95"]
     assert ci_lo >= min_ci_lo, f"{wid}: 95% CI lower bound {ci_lo:.3f}x < {min_ci_lo:.1f}x"
     print(
-        f"[VERIFIED Node] {wid}: JS={w['js_median_ms']:.2f} ms -> VEX(.node)={w['vex_median_ms']:.2f} ms "
+        f"[VERIFIED Node] {wid}: JS={w['js_median_ms']:.2f} ms -> VURO(.node)={w['vuro_median_ms']:.2f} ms "
         f"| Geomean={w['speedup_geomean']:.2f}x 95% CI=[{ci_lo:.2f}x, {ci_hi:.2f}x] (>= {min_ci_lo:.1f}x)"
     )
 
@@ -197,7 +197,7 @@ for wid in ("W4_napi", "W5_napi", "W3_json_napi"):
     assert bw["checksum"] == nw["checksum"], f"{wid}: Bun vs Node checksum divergence!"
     print(
         f"[VERIFIED Bun {bun['runtime_version']}] {wid}: JS={bw['js_median_ms']:.2f} ms -> "
-        f"VEX(.node)={bw['vex_median_ms']:.2f} ms | Geomean={bw['speedup_geomean']:.2f}x | checksum match"
+        f"VURO(.node)={bw['vuro_median_ms']:.2f} ms | Geomean={bw['speedup_geomean']:.2f}x | checksum match"
     )
 PY
 

@@ -1,6 +1,6 @@
 //! MLIR type mapping, shared arith/unary instruction formatting, symbol mangling, and `TargetConfig::resolve()` (`C-ZIG`).
 
-use vex_hir::{HirBinOp, HirFunction, HirType, HirUnaryOp, StructLayout};
+use vuro_hir::{HirBinOp, HirFunction, HirType, HirUnaryOp, StructLayout};
 
 /// Compilation profile controlling MLIR pass pipeline, LLVM optimization, and LLD linking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,7 +110,7 @@ pub fn mangle_fn_name(func: &HirFunction) -> String {
 
 pub fn mangle_qualified_name(qualified: &str, no_module: bool) -> String {
     let mut out = String::with_capacity(qualified.len() + 8);
-    if no_module { out.push_str("vex_fn__"); }
+    if no_module { out.push_str("vuro_fn__"); }
     let mut chars = qualified.chars().peekable();
     while let Some(c) = chars.next() {
         if c == ':' && chars.peek() == Some(&':') { chars.next(); out.push_str("__"); }

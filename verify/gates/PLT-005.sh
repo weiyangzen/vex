@@ -4,10 +4,10 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FE_DIR="$REPO_ROOT/platform/frontend"
 SCHEMA_PATH="$REPO_ROOT/platform/spec/diagnostics_schema.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_DIR="${VEX_REMOTE_FE_DIR:-vex-work/platform/frontend}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_DIR="${VURO_REMOTE_FE_DIR:-vuro-work/platform/frontend}"
 
-echo "=== [PLT-005] VEX 32-Thread Parallel Rust Frontend Gate ==="
+echo "=== [PLT-005] VURO 32-Thread Parallel Rust Frontend Gate ==="
 
 # 1. Boundary Law audit inside platform/frontend/
 for forbidden in "targets/cpu_io" "targets/parallel_gpu" "targets/migrate"; do
@@ -50,7 +50,7 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 cargo test --manifest-path "$FE_DIR/Cargo.toml" --release -- --nocapture
 cargo build --manifest-path "$FE_DIR/Cargo.toml" --release
 
-LOCAL_BIN="$FE_DIR/target/release/vex-fe"
+LOCAL_BIN="$FE_DIR/target/release/vuro-fe"
 if [[ ! -x "$LOCAL_BIN" ]]; then
   echo "FAIL: missing compiled CLI binary $LOCAL_BIN" >&2
   exit 1
@@ -68,7 +68,7 @@ schema_path = pathlib.Path(sys.argv[1])
 schema = json.loads(schema_path.read_text(encoding="utf-8"))
 payload = json.loads(sys.argv[2])
 
-assert payload.get("schema_version") == "vex-diagnostics/v1", payload.get("schema_version")
+assert payload.get("schema_version") == "vuro-diagnostics/v1", payload.get("schema_version")
 diags = payload.get("diagnostics")
 assert isinstance(diags, list) and len(diags) >= 7, f"expected >= 7 diagnostics, got {len(diags)}"
 
@@ -82,11 +82,11 @@ except ImportError:
     req = {"code", "severity", "span", "message", "fix_hint", "counterexample"}
     for d in diags:
         assert req.issubset(d.keys()), f"missing required keys: {req - set(d.keys())}"
-        assert re.match(r"^VEX[1-7][0-9]{3}$", d["code"]), d["code"]
+        assert re.match(r"^VURO[1-7][0-9]{3}$", d["code"]), d["code"]
     mode = "stdlib-fallback"
 
 codes = sorted({d["code"] for d in diags})
-for family in ("VEX1", "VEX2", "VEX3", "VEX4", "VEX5", "VEX6", "VEX7"):
+for family in ("VURO1", "VURO2", "VURO3", "VURO4", "VURO5", "VURO6", "VURO7"):
     assert any(c.startswith(family) for c in codes), f"missing {family}xxx in {codes}"
 print(f"[OK] JSON diagnostics schema validated ({mode}): {len(diags)} diagnostics across {codes}")
 PY
@@ -126,7 +126,7 @@ elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&
     echo \"[REMOTE] \$(uname -srm) | nproc=\$(nproc) | \$(rustc --version)\"
     cargo test --manifest-path \"\$HOME/$REMOTE_DIR/Cargo.toml\" --release -- --nocapture
     cargo build --manifest-path \"\$HOME/$REMOTE_DIR/Cargo.toml\" --release
-    BIN=\"\$HOME/$REMOTE_DIR/target/release/vex-fe\"
+    BIN=\"\$HOME/$REMOTE_DIR/target/release/vuro-fe\"
     BENCH_1T=\"\$(\$BIN bench --modules 100 --loc 100000 --threads 1)\"
     BENCH_32T=\"\$(\$BIN bench --modules 100 --loc 100000 --threads \$(nproc))\"
     echo \"[REMOTE-1T]  \$BENCH_1T\"

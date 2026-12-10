@@ -1,4 +1,4 @@
-# VEX Full-Spectrum Frozen Oracle Contract (`W1–W8`)
+# VURO Full-Spectrum Frozen Oracle Contract (`W1–W8`)
 
 > Governed by `b3ehive core v2` Law 2 (*Oracle first*) & Law 4 (*Accept only what you re-run*) and `optimization-cron-builder/references/measured-mode.md`.
 > Workers read this file and **never** edit oracle harnesses, baselines, fixtures, or thresholds.
@@ -29,4 +29,4 @@
 | `W5` | Parsing / UTF-8 / Crypto | Multi-GB UTF-8 log tokenization + structural scan + BLAKE3 pipeline | `>= 12x` faster | `perf`, `llvm-mca` |
 | `W6` | Multi-Core `pure` Auto-Parallel | 9950X3D2 16C/32T lock-free graph traversal + columnar aggregation | `>= 40x` vs V8 1T / `>= 6x` vs Worker pool | `perf c2c`, `perf stat` |
 | `W7` | Heterogeneous GPU Offload | 10M-element vector search / GEMM / stencil kernel lowered from `effect(pure)` on RTX 3090 | `>= 150x` faster | `ncu`, `nsys` |
-| `W8` | Multi-Core Self-Compilation | `VexCore` compiling a 100k-LOC synthetic multi-module Vex workspace on 9950X3D2 | `< 1.5s` Dev / `< 6.0s` Release | Compiler trace JSON |
+| `W8` | Multi-Core Self-Compilation | `VuroCore` compiling a 100k-LOC synthetic multi-module Vuro workspace on 9950X3D2 | `< 1.5s` Dev / `< 6.0s` Release | Compiler trace JSON |

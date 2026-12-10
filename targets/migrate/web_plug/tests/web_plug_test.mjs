@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Live V8 WebAssembly Verification & Paired ABBA/BAAB Benchmark Harness for MIG-004 (`vex-web`).
+// Live V8 WebAssembly Verification & Paired ABBA/BAAB Benchmark Harness for MIG-004 (`vuro-web`).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,7 +16,7 @@ function parseArgs(argv) {
     else if (a === '--bench') out.mode = 'bench';
     else if (a === '--dist') out.dist = argv[++i];
     else if (a === '--bindgen-dir') out.bindgenDir = argv[++i];
-    else if (a === '--vex-web-bin') out.vexWebBin = argv[++i];
+    else if (a === '--vuro-web-bin') out.vuroWebBin = argv[++i];
     else if (a === '--out') out.out = argv[++i];
     else if (a === '--trials') out.trials = Number(argv[++i]);
     else throw new Error(`unknown argument: ${a}`);
@@ -227,42 +227,42 @@ function jsReactiveSceneTickSoa(cols, nodeCount, dirtyMask, dx, dy) {
 async function runVerify(args) {
   assert(args.dist, '--verify requires --dist <dir>');
   const bundleMod = await import(pathToFileURL(path.join(args.dist, 'bundle.mjs')).href);
-  const vex = await bundleMod.instantiateVexWeb();
+  const vuro = await bundleMod.instantiateVuroWeb();
 
   // 1. Custom `name` section check (G13)
-  assert.equal(vex.hasNameSection, true);
-  const rawSec = WebAssembly.Module.customSections(vex.module, 'name');
+  assert.equal(vuro.hasNameSection, true);
+  const rawSec = WebAssembly.Module.customSections(vuro.module, 'name');
   assert.equal(rawSec.length, 1);
   const parsedName = parseNameCustomSection(rawSec[0]);
-  assert.equal(parsedName.moduleName, 'vex_web_kernel');
+  assert.equal(parsedName.moduleName, 'vuro_web_kernel');
   const expFuncs = ['step_bodies_soa', 'reactive_scene_tick', 'sum_u8_checksum', 'grow_memory', 'memory_pages'];
   expFuncs.forEach((fn, i) => assert.equal(parsedName.funcNames.get(i), fn));
   assert(parsedName.localNameCount >= 10);
 
   // 2. Exact parity: step_bodies_soa + sum_u8_checksum
   const bodyCount = 20_000, dt = 0.015625, steps = 20;
-  const wb = vex.bindBodySoa(64, bodyCount);
+  const wb = vuro.bindBodySoa(64, bodyCount);
   seedBodyColumns(wb.active.view, wb.mass.view, wb.px.view, wb.py.view, wb.pz.view, wb.vx.view, wb.vy.view, wb.vz.view, bodyCount, 1337);
   const jb = [new Uint8Array(bodyCount), ...Array.from({ length: 7 }, () => new Float64Array(bodyCount))];
   seedBodyColumns(jb[0], jb[1], jb[2], jb[3], jb[4], jb[5], jb[6], jb[7], bodyCount, 1337);
-  const wE = vex.stepBodiesSoa(64, bodyCount, dt, steps);
+  const wE = vuro.stepBodiesSoa(64, bodyCount, dt, steps);
   const jE = jsStepBodiesSoa(jb[0], jb[1], jb[2], jb[3], jb[4], jb[5], jb[6], jb[7], bodyCount, dt, steps);
   const relErr = Math.abs(wE - jE) / Math.max(1.0, Math.abs(jE));
   assert(Number.isFinite(wE) && relErr <= 1e-12, `step_bodies_soa mismatch: relErr=${relErr}`);
 
-  const testLen = 16387, bv = vex.guard.createEpochView('u8', 64, testLen);
+  const testLen = 16387, bv = vuro.guard.createEpochView('u8', 64, testLen);
   let jsSum = 0;
   for (let i = 0; i < testLen; i++) { const v = (i * 37 + 13) & 0xff; bv.view[i] = v; jsSum = (jsSum + v) >>> 0; }
-  assert.equal(vex.sumU8Checksum(64, testLen), jsSum);
+  assert.equal(vuro.sumU8Checksum(64, testLen), jsSum);
 
   // 3. Bit-exact 10,000-node reactive_scene_tick (--target web Wasm vs --target native C-ABI)
-  const nodeCount = 10_000, ws = vex.bindSceneSoa(64, nodeCount);
+  const nodeCount = 10_000, ws = vuro.bindSceneSoa(64, nodeCount);
   seedDeterministicScene({
     parent: ws.parent.view, x: ws.x.view, y: ws.y.view, w: ws.w.view, h: ws.h.view,
     dirty: ws.dirty.view, styleFlags: ws.styleFlags.view, textHash: ws.textHash.view, zIndex: ws.zIndex.view,
   }, nodeCount);
-  const wPatches = vex.reactiveSceneTick(64, nodeCount, 15, 1.5, -0.75);
-  const memU8 = new Uint8Array(vex.memory.buffer), lay = ws.layout, cb = nodeCount * 4;
+  const wPatches = vuro.reactiveSceneTick(64, nodeCount, 15, 1.5, -0.75);
+  const memU8 = new Uint8Array(vuro.memory.buffer), lay = ws.layout, cb = nodeCount * 4;
   const webDigest = {
     patch_count: wPatches,
     patch_crc32: crc32Bytes(memU8.subarray(lay.offPatch, lay.offPatch + wPatches * 16)),
@@ -277,8 +277,8 @@ async function runVerify(args) {
     ]),
   };
   let nativeChecked = false;
-  if (args.vexWebBin) {
-    const nat = JSON.parse(execFileSync(args.vexWebBin, ['native-parity', '--nodes', String(nodeCount), '--dirty-mask', '15', '--dx', '1.5', '--dy', '-0.75'], { encoding: 'utf8' }));
+  if (args.vuroWebBin) {
+    const nat = JSON.parse(execFileSync(args.vuroWebBin, ['native-parity', '--nodes', String(nodeCount), '--dirty-mask', '15', '--dx', '1.5', '--dy', '-0.75'], { encoding: 'utf8' }));
     for (const k of ['patch_count', 'patch_crc32', 'x_crc32', 'y_crc32', 'w_crc32', 'h_crc32', 'style_crc32', 'text_crc32']) {
       assert.equal(webDigest[k], nat[k], `web vs native mismatch on ${k}`);
     }
@@ -287,31 +287,31 @@ async function runVerify(args) {
   }
 
   // 4. Real memory.grow(4) + guest grow_memory(2) + G05/G07/G13 guards
-  const pin = vex.guard.acquireLease('u32', 0, 8);
+  const pin = vuro.guard.acquireLease('u32', 0, 8);
   pin.view[0] = 0xdeadbeef;
-  assert.throws(() => vex.guard.grow(4), /WasmMemoryGrowBlockedByActiveLease/);
+  assert.throws(() => vuro.guard.grow(4), /WasmMemoryGrowBlockedByActiveLease/);
   pin.release();
 
-  const ev = vex.guard.createEpochView('u32', 0, 8);
+  const ev = vuro.guard.createEpochView('u32', 0, 8);
   assert.equal(ev.view[0], 0xdeadbeef);
-  const ep0 = vex.guard.epoch, pg0 = vex.memoryPages();
-  vex.guard.grow(4);
-  assert.equal(vex.memoryPages(), pg0 + 4);
-  assert.equal(vex.guard.epoch, ep0 + 1);
+  const ep0 = vuro.guard.epoch, pg0 = vuro.memoryPages();
+  vuro.guard.grow(4);
+  assert.equal(vuro.memoryPages(), pg0 + 4);
+  assert.equal(vuro.guard.epoch, ep0 + 1);
   assert.throws(() => ev.view, /WasmMemoryEpochStale/);
   assert.equal(ev.reacquire()[0], 0xdeadbeef);
 
-  assert.equal(vex.growMemory(2), pg0 + 4);
-  assert.equal(vex.memoryPages(), pg0 + 6);
-  assert.equal(vex.guard.epoch, ep0 + 2);
+  assert.equal(vuro.growMemory(2), pg0 + 4);
+  assert.equal(vuro.memoryPages(), pg0 + 6);
+  assert.equal(vuro.guard.epoch, ep0 + 2);
   assert.throws(() => ev.view, /WasmMemoryEpochStale/);
   assert.equal(ev.reacquire()[0], 0xdeadbeef);
 
-  assert.throws(() => vex.guard.grow(70000), /WasmPageLimitExceeded/);
-  assert.equal(vex.growMemory(70000), -1);
-  assert.throws(() => vex.guard.acquireLease('u32', 2, 4), /WasmSliceMisaligned/);
-  assert.throws(() => vex.guard.acquireLease('u8', vex.memory.buffer.byteLength, 1), /WasmSliceOutOfBounds/);
-  for (const kind of Object.keys(bundleMod.TYPED_ARRAY_KINDS)) vex.guard.withLease(kind, 0, 4, (v) => assert.equal(v.length, 4));
+  assert.throws(() => vuro.guard.grow(70000), /WasmPageLimitExceeded/);
+  assert.equal(vuro.growMemory(70000), -1);
+  assert.throws(() => vuro.guard.acquireLease('u32', 2, 4), /WasmSliceMisaligned/);
+  assert.throws(() => vuro.guard.acquireLease('u8', vuro.memory.buffer.byteLength, 1), /WasmSliceOutOfBounds/);
+  for (const kind of Object.keys(bundleMod.TYPED_ARRAY_KINDS)) vuro.guard.withLease(kind, 0, 4, (v) => assert.equal(v.length, 4));
 
   // 5. Live execution of all 3 generated WebIDL/WIT .mjs host bridges
   let bridges = 0;
@@ -319,26 +319,26 @@ async function runVerify(args) {
     const dom = await import(pathToFileURL(path.join(args.bindgenDir, 'dom_scene.mjs')).href);
     const fet = await import(pathToFileURL(path.join(args.bindgenDir, 'fetch_streams.mjs')).href);
     const gpu = await import(pathToFileURL(path.join(args.bindgenDir, 'webgpu_compute.mjs')).href);
-    const db = dom.createDomSceneHostImports({ domSceneBridgeLiveNodeCount: () => 10_000 }, vex.guard);
+    const db = dom.createDomSceneHostImports({ domSceneBridgeLiveNodeCount: () => 10_000 }, vuro.guard);
     const h1 = db.handleTable.alloc(dom.HANDLE_TAGS.SceneNode, { id: 7 });
     assert.equal(db.handleTable.get(h1, dom.HANDLE_TAGS.SceneNode).id, 7);
-    assert.throws(() => db.handleTable.get(h1, dom.HANDLE_TAGS.DomSceneBridge), /VexStaleOrMismatchedHandle/);
+    assert.throws(() => db.handleTable.get(h1, dom.HANDLE_TAGS.DomSceneBridge), /VuroStaleOrMismatchedHandle/);
     assert.equal(db.handleTable.free(h1), true);
     const h2 = db.handleTable.alloc(dom.HANDLE_TAGS.SceneNode, { id: 8 });
     assert.equal(h2.gen, h1.gen + 1);
-    assert.throws(() => db.handleTable.get(h1, dom.HANDLE_TAGS.SceneNode), /VexStaleOrMismatchedHandle/);
+    assert.throws(() => db.handleTable.get(h1, dom.HANDLE_TAGS.SceneNode), /VuroStaleOrMismatchedHandle/);
     assert.equal(db.env.dom_scene_bridge_live_node_count(h2), 10_000);
-    assert.equal((await fet.createFetchStreamsHostImports({}, vex.guard).env.fetch_client_fetch_meta({}, 'https://vex.local', {})).effect, 'async');
-    assert.equal((await gpu.createWebgpuComputeHostImports({}, vex.guard).env.compute_await_fence(1)).effect, 'async');
+    assert.equal((await fet.createFetchStreamsHostImports({}, vuro.guard).env.fetch_client_fetch_meta({}, 'https://vuro.local', {})).effect, 'async');
+    assert.equal((await gpu.createWebgpuComputeHostImports({}, vuro.guard).env.compute_await_fence(1)).effect, 'async');
     bridges = 3;
   }
 
   console.log(JSON.stringify({
     status: 'PASS', node_version: process.version,
-    wasm_name_section: { module_name: parsedName.moduleName, symbolized_funcs: expFuncs, local_names: parsedName.localNameCount, bytes: vex.nameSectionBytes },
+    wasm_name_section: { module_name: parsedName.moduleName, symbolized_funcs: expFuncs, local_names: parsedName.localNameCount, bytes: vuro.nameSectionBytes },
     step_bodies_parity: { count: bodyCount, steps, wasm: wE, js: jE, rel_err: relErr },
     reactive_scene_parity_10k: { native_parity_checked: nativeChecked, patch_count: webDigest.patch_count, patch_crc32: webDigest.patch_crc32, x_crc32: webDigest.x_crc32 },
-    memory_grow_guard: { pages_before: pg0, pages_after: vex.memoryPages(), epoch_before: ep0, epoch_after: vex.guard.epoch, typed_array_kinds_verified: Object.keys(bundleMod.TYPED_ARRAY_KINDS).length },
+    memory_grow_guard: { pages_before: pg0, pages_after: vuro.memoryPages(), epoch_before: ep0, epoch_after: vuro.guard.epoch, typed_array_kinds_verified: Object.keys(bundleMod.TYPED_ARRAY_KINDS).length },
     bindgen_bridges_tested: bridges,
   }, null, 2));
 }
@@ -363,17 +363,17 @@ async function runBench(args) {
   assert(args.dist && args.out, '--bench requires --dist <dir> --out <receipt_json>');
   const bundleMod = await import(pathToFileURL(path.join(args.dist, 'bundle.mjs')).href);
   const manifest = JSON.parse(fs.readFileSync(path.join(args.dist, 'bundle_manifest.json'), 'utf8'));
-  const vex = await bundleMod.instantiateVexWeb();
+  const vuro = await bundleMod.instantiateVuroWeb();
   const nPairs = args.trials || 7;
 
   // Workload 1: step_bodies_soa (100,000 bodies x 20 steps)
   const bodyN = 100_000, bodySteps = 20, dt = 0.015625;
-  const wb = vex.bindBodySoa(64, bodyN);
+  const wb = vuro.bindBodySoa(64, bodyN);
   const jb = [new Uint8Array(bodyN), ...Array.from({ length: 7 }, () => new Float64Array(bodyN))];
   const tWasmB = () => {
     seedBodyColumns(wb.active.view, wb.mass.view, wb.px.view, wb.py.view, wb.pz.view, wb.vx.view, wb.vy.view, wb.vz.view, bodyN, 1337);
     const t0 = performance.now();
-    const res = vex.stepBodiesSoa(64, bodyN, dt, bodySteps);
+    const res = vuro.stepBodiesSoa(64, bodyN, dt, bodySteps);
     return { ms: performance.now() - t0, res };
   };
   const tJsAos = () => {
@@ -402,7 +402,7 @@ async function runBench(args) {
   }
 
   // Workload 2: reactive_scene_tick (10,000 nodes x 200 ticks)
-  const sceneN = 10_000, sceneTicks = 200, ws = vex.bindSceneSoa(64, sceneN);
+  const sceneN = 10_000, sceneTicks = 200, ws = vuro.bindSceneSoa(64, sceneN);
   const jsCols = {
     parent: new Int32Array(sceneN), x: new Float32Array(sceneN), y: new Float32Array(sceneN),
     w: new Float32Array(sceneN), h: new Float32Array(sceneN), dirty: new Uint32Array(sceneN),
@@ -415,7 +415,7 @@ async function runBench(args) {
   const tWasmS = () => {
     seedDeterministicScene({ parent: ws.parent.view, x: ws.x.view, y: ws.y.view, w: ws.w.view, h: ws.h.view, dirty: ws.dirty.view, styleFlags: ws.styleFlags.view, textHash: ws.textHash.view, zIndex: ws.zIndex.view }, sceneN);
     const dv = ws.dirty.view; let tot = 0; const t0 = performance.now();
-    for (let t = 0; t < sceneTicks; t++) { reDirtyT(dv); tot += vex.reactiveSceneTick(64, sceneN, 15, 1.5, -0.75); }
+    for (let t = 0; t < sceneTicks; t++) { reDirtyT(dv); tot += vuro.reactiveSceneTick(64, sceneN, 15, 1.5, -0.75); }
     return { ms: performance.now() - t0, tot };
   };
   const tJsObjS = () => {
@@ -441,7 +441,7 @@ async function runBench(args) {
   }
 
   const receipt = {
-    schema_version: 'vex-web-plug-receipt/v1', timestamp_utc: new Date().toISOString(),
+    schema_version: 'vuro-web-plug-receipt/v1', timestamp_utc: new Date().toISOString(),
     host: { hostname: os.hostname(), platform: os.platform(), arch: os.arch(), cpu_model: os.cpus()[0]?.model || 'unknown', cpu_threads: os.cpus().length, node_version: process.version },
     bundle: { wasm_bytes: manifest.wasm_bytes, wasm_sha256: manifest.wasm_sha256, name_section_bytes: manifest.name_section_bytes, dead_stripped_funcs: manifest.dead_stripped_funcs, exported_funcs: manifest.exported_funcs },
     protocol: 'paired_ABBA_BAAB', trials_n: nPairs,

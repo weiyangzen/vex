@@ -1,13 +1,13 @@
 //! Lock-step fuzzer for Machine 4: `SandboxLease`
-//! (`SandboxLeaseModel` <-> `VirtualCage`, `SandboxQuota`, `VexStackGuard`, `ReentryGuard`, `TerminationState`, `ExternalBufferLease`).
+//! (`SandboxLeaseModel` <-> `VirtualCage`, `SandboxQuota`, `VuroStackGuard`, `ReentryGuard`, `TerminationState`, `ExternalBufferLease`).
 
-use vex_hardening::buffer_lease::{
+use vuro_hardening::buffer_lease::{
     AtomicOrder, BufferState, ExternalBufferLease, LeaseError, LeaseToken, MAX_WASM_PAGES, WASM_PAGE_SIZE,
 };
-use vex_hardening::cage::{cage_page_size, CageRegion, VirtualCage};
-use vex_hardening::quota::{QuotaError, SandboxQuota, MAX_RECLAIM_RETRIES};
-use vex_hardening::stack_guard::{
-    InterruptLevel, PollAction, ReentryGuard, TerminationState, VexStackGuard,
+use vuro_hardening::cage::{cage_page_size, CageRegion, VirtualCage};
+use vuro_hardening::quota::{QuotaError, SandboxQuota, MAX_RECLAIM_RETRIES};
+use vuro_hardening::stack_guard::{
+    InterruptLevel, PollAction, ReentryGuard, TerminationState, VuroStackGuard,
     INTERRUPT_ALL_MASK, INTERRUPT_API, INTERRUPT_TERMINATE, INTERRUPT_WATCHDOG, K_INTERRUPT_LIMIT,
 };
 
@@ -20,7 +20,7 @@ const REAL_LIMIT: usize = 0x1_0000;
 struct SandboxHarness {
     cage: VirtualCage, region: CageRegion,
     quota: SandboxQuota, soft_limit: u64, hard_limit: u64, reclaim_retries: u32,
-    guard: VexStackGuard, term: TerminationState, reentry_mask: u8, interrupt_level: InterruptLevel,
+    guard: VuroStackGuard, term: TerminationState, reentry_mask: u8, interrupt_level: InterruptLevel,
     buf_state: BufferState, buf_len: u64, buf_max_pages: u64,
     buf: ExternalBufferLease, wasm_buf: Option<ExternalBufferLease>,
     lease_tokens: Vec<LeaseToken>, wasm_tokens: Vec<LeaseToken>, detach_epoch: u64,
@@ -66,7 +66,7 @@ impl SandboxHarness {
             .then(|| ExternalBufferLease::new_wasm_memory((clamped_len as usize / WASM_PAGE_SIZE) as u32, capped_p as u32).unwrap());
         let h = Self {
             cage, region, quota, soft_limit: clamped_soft, hard_limit: hard, reclaim_retries: 0,
-            guard: VexStackGuard::new(REAL_LIMIT), term: TerminationState::new(), reentry_mask: 0,
+            guard: VuroStackGuard::new(REAL_LIMIT), term: TerminationState::new(), reentry_mask: 0,
             interrupt_level: InterruptLevel::AnyEffect, buf_state: st, buf_len: clamped_len,
             buf_max_pages: capped_p, buf, wasm_buf, lease_tokens: Vec::new(), wasm_tokens: Vec::new(), detach_epoch: 0,
         };

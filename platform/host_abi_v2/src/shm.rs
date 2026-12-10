@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::ptr::{self, NonNull};
 use std::sync::OnceLock;
 
-use vex_runtime_mem::{align_up, CACHE_LINE_ALIGN};
+use vuro_runtime_mem::{align_up, CACHE_LINE_ALIGN};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShmError {

@@ -1,10 +1,10 @@
-//! Deterministic AI AST Repair Oracle (`vex check --json-fix` & `--apply-fixes`).
+//! Deterministic AI AST Repair Oracle (`vuro check --json-fix` & `--apply-fixes`).
 
 use std::collections::{HashMap, HashSet};
 
-use vex_frontend::{Effect, Severity, Span};
-use vex_lsp_lite::json::JsonValue;
-use vex_v12::{
+use vuro_frontend::{Effect, Severity, Span};
+use vuro_lsp_lite::json::JsonValue;
+use vuro_v12::{
     check_module, compile_source, AssignOp, BinOp, Block, CallArg, CheckedModule, ElseBranch, Expr,
     ExprKind, ExternDecl, FnAttr, FnDecl, Lexer, MatchArms, ModuleAst, PipelineStage, ScalarType,
     Stmt, Token, TokenKind, Ty, TypeExpr, TypeExprKind, UnaryOp,
@@ -54,7 +54,7 @@ impl JsonFixReport {
     pub fn to_json(&self, include_healed_source: bool) -> String {
         let fixes_arr = self.fixes.iter().map(FixSuggestion::to_json_value).collect();
         let mut fields = vec![
-            ("schema_version", JsonValue::Str("vex-json-fix/v1".into())),
+            ("schema_version", JsonValue::Str("vuro-json-fix/v1".into())),
             ("file", JsonValue::Str(self.file.clone())),
             ("status", JsonValue::Str(if self.healed_valid { "ok" } else { "error" }.into())),
             ("already_valid", JsonValue::Bool(self.already_valid)),
@@ -210,11 +210,11 @@ fn default_module_path(path: &str) -> String {
     let clean: String = stem.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c.to_ascii_lowercase() } else { '_' }).collect();
     let clean = clean.trim_matches('_');
     let seg = if clean.is_empty() || clean.as_bytes()[0].is_ascii_digit() { format!("m_{clean}") }
-        else if is_vex_keyword(clean) { format!("{clean}_mod") } else { clean.to_string() };
+        else if is_vuro_keyword(clean) { format!("{clean}_mod") } else { clean.to_string() };
     format!("vibe::{seg}")
 }
 
-fn is_vex_keyword(s: &str) -> bool {
+fn is_vuro_keyword(s: &str) -> bool {
     matches!(
         s, "module" | "import" | "struct" | "fn" | "inout" | "effect" | "pure" | "io" | "async"
             | "pre" | "post" | "let" | "mut" | "if" | "else" | "while" | "for" | "in" | "match"
@@ -228,14 +228,14 @@ fn collect_syntax_repairs(path: &str, src: &str) -> Vec<FixSuggestion> {
     let (tokens, lex_diags) = Lexer::new(0, src).tokenize();
     for d in &lex_diags {
         if d.message.contains("unterminated block comment") {
-            fixes.push(FixSuggestion::new("VEX1001", "close unterminated block comment", src.len(), src.len(), " */"));
+            fixes.push(FixSuggestion::new("VURO1001", "close unterminated block comment", src.len(), src.len(), " */"));
         } else if d.message.contains("unterminated string literal") {
-            fixes.push(FixSuggestion::new("VEX1001", "close unterminated string literal", d.span.end as usize, d.span.end as usize, "\""));
+            fixes.push(FixSuggestion::new("VURO1001", "close unterminated string literal", d.span.end as usize, d.span.end as usize, "\""));
         } else if let Some(sfx) = d.message.strip_prefix("unknown numeric suffix '").and_then(|s| s.strip_suffix('\'')) {
             let end = d.span.end as usize;
             let start = end.saturating_sub(sfx.len());
             let rep = map_foreign_numeric_suffix(sfx, src[d.span.start as usize..start].contains('.'));
-            fixes.push(FixSuggestion::new("VEX1001", format!("replace numeric suffix '{sfx}' with '{rep}'"), start, end, rep));
+            fixes.push(FixSuggestion::new("VURO1001", format!("replace numeric suffix '{sfx}' with '{rep}'"), start, end, rep));
         }
     }
     if !fixes.is_empty() { return fixes; }
@@ -243,14 +243,14 @@ fn collect_syntax_repairs(path: &str, src: &str) -> Vec<FixSuggestion> {
     if tokens.first().map(|t| &t.kind) != Some(&TokenKind::Eof) {
         if tokens[0].kind != TokenKind::KwModule {
             let mpath = default_module_path(path);
-            fixes.push(FixSuggestion::new("VEX1001", format!("insert missing 'module {mpath};' header"), 0, 0, format!("module {mpath};\n")));
+            fixes.push(FixSuggestion::new("VURO1001", format!("insert missing 'module {mpath};' header"), 0, 0, format!("module {mpath};\n")));
         } else {
             let mut idx = 1usize;
             while idx < tokens.len() {
                 if !matches!(tokens[idx].kind, TokenKind::Ident(_) | TokenKind::Semi | TokenKind::Eof) {
                     let raw_seg = &src[tokens[idx].span.start as usize..tokens[idx].span.end as usize];
                     if raw_seg.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-                        fixes.push(FixSuggestion::new("VEX1001", format!("rename keyword '{raw_seg}' in module path"), tokens[idx].span.start as usize, tokens[idx].span.end as usize, format!("{raw_seg}_mod")));
+                        fixes.push(FixSuggestion::new("VURO1001", format!("rename keyword '{raw_seg}' in module path"), tokens[idx].span.start as usize, tokens[idx].span.end as usize, format!("{raw_seg}_mod")));
                     }
                 }
                 idx += 1;
@@ -258,7 +258,7 @@ fn collect_syntax_repairs(path: &str, src: &str) -> Vec<FixSuggestion> {
             }
             if fixes.is_empty() && tokens.get(idx).map(|t| &t.kind) != Some(&TokenKind::Semi) && idx >= 2 {
                 let pos = tokens[idx - 1].span.end as usize;
-                fixes.push(FixSuggestion::new("VEX1001", "insert missing ';' after module declaration", pos, pos, ";"));
+                fixes.push(FixSuggestion::new("VURO1001", "insert missing ';' after module declaration", pos, pos, ";"));
             }
         }
     }
@@ -268,24 +268,24 @@ fn collect_syntax_repairs(path: &str, src: &str) -> Vec<FixSuggestion> {
     while i < tokens.len() {
         match &tokens[i].kind {
             TokenKind::Ident(s) if s == "pub" && matches!(tokens.get(i + 1).map(|t| &t.kind), Some(TokenKind::KwFn | TokenKind::KwStruct | TokenKind::KwExtern | TokenKind::KwSignal | TokenKind::KwDerived | TokenKind::At | TokenKind::KwAsync)) => {
-                fixes.push(FixSuggestion::new("VEX1001", "remove unsupported 'pub' modifier", tokens[i].span.start as usize, tokens[i + 1].span.start as usize, ""));
+                fixes.push(FixSuggestion::new("VURO1001", "remove unsupported 'pub' modifier", tokens[i].span.start as usize, tokens[i + 1].span.start as usize, ""));
             }
             TokenKind::KwAsync if tokens.get(i + 1).map(|t| &t.kind) == Some(&TokenKind::KwFn) => {
-                fixes.push(FixSuggestion::new("VEX1001", "convert 'async fn' to effect(async)", tokens[i].span.start as usize, tokens[i + 1].span.start as usize, ""));
+                fixes.push(FixSuggestion::new("VURO1001", "convert 'async fn' to effect(async)", tokens[i].span.start as usize, tokens[i + 1].span.start as usize, ""));
             }
             TokenKind::Colon | TokenKind::KwInout => {
                 if let Some(Token { kind: TokenKind::Ident(tn), span }) = tokens.get(i + 1) {
                     if let Some(mapped) = map_foreign_type_ident(tn) {
-                        fixes.push(FixSuggestion::new("VEX3003", format!("map foreign type '{tn}' -> '{mapped}'"), span.start as usize, span.end as usize, mapped));
+                        fixes.push(FixSuggestion::new("VURO3003", format!("map foreign type '{tn}' -> '{mapped}'"), span.start as usize, span.end as usize, mapped));
                     }
                 }
             }
             TokenKind::Arrow => {
                 if tokens.get(i + 1).map(|t| &t.kind) == Some(&TokenKind::LParen) && tokens.get(i + 2).map(|t| &t.kind) == Some(&TokenKind::RParen) {
-                    fixes.push(FixSuggestion::new("VEX1001", "replace '()' return type with 'void'", tokens[i + 1].span.start as usize, tokens[i + 2].span.end as usize, "void"));
+                    fixes.push(FixSuggestion::new("VURO1001", "replace '()' return type with 'void'", tokens[i + 1].span.start as usize, tokens[i + 2].span.end as usize, "void"));
                 } else if let Some(Token { kind: TokenKind::Ident(tn), span }) = tokens.get(i + 1) {
                     if let Some(mapped) = map_foreign_type_ident(tn) {
-                        fixes.push(FixSuggestion::new("VEX3003", format!("map foreign return type '{tn}' -> '{mapped}'"), span.start as usize, span.end as usize, mapped));
+                        fixes.push(FixSuggestion::new("VURO3003", format!("map foreign return type '{tn}' -> '{mapped}'"), span.start as usize, span.end as usize, mapped));
                     }
                 }
             }
@@ -303,22 +303,22 @@ fn collect_syntax_repairs(path: &str, src: &str) -> Vec<FixSuggestion> {
                             cur_fn_non_void = ret_slice != "void" && ret_slice != "()";
                             if tokens.get(after_ty).map(|t| &t.kind) != Some(&TokenKind::KwEffect) {
                                 let pos = tokens[after_ty - 1].span.end as usize;
-                                fixes.push(FixSuggestion::new("VEX1001", format!("insert missing 'effect({def_eff})'"), pos, pos, format!(" effect({def_eff})")));
+                                fixes.push(FixSuggestion::new("VURO1001", format!("insert missing 'effect({def_eff})'"), pos, pos, format!(" effect({def_eff})")));
                             } else if was_async && tokens.get(after_ty + 2).map(|t| &t.kind) != Some(&TokenKind::KwAsync) {
                                 if let Some(et) = tokens.get(after_ty + 2) {
-                                    fixes.push(FixSuggestion::new("VEX5101", "upgrade effect to 'async'", et.span.start as usize, et.span.end as usize, "async"));
+                                    fixes.push(FixSuggestion::new("VURO5101", "upgrade effect to 'async'", et.span.start as usize, et.span.end as usize, "async"));
                                 }
                             }
                         },
                         Some(TokenKind::KwEffect) => {
                             cur_fn_non_void = false;
                             let pos = tokens[rparen].span.end as usize;
-                            fixes.push(FixSuggestion::new("VEX1001", "insert missing '-> void'", pos, pos, " -> void"));
+                            fixes.push(FixSuggestion::new("VURO1001", "insert missing '-> void'", pos, pos, " -> void"));
                         }
                         Some(TokenKind::LBrace | TokenKind::KwPre | TokenKind::KwPost | TokenKind::Semi) => {
                             cur_fn_non_void = false;
                             let pos = tokens[rparen].span.end as usize;
-                            fixes.push(FixSuggestion::new("VEX1001", format!("insert '-> void effect({def_eff})'"), pos, pos, format!(" -> void effect({def_eff})")));
+                            fixes.push(FixSuggestion::new("VURO1001", format!("insert '-> void effect({def_eff})'"), pos, pos, format!(" -> void effect({def_eff})")));
                         }
                         _ => {}
                     }
@@ -337,16 +337,16 @@ fn collect_syntax_repairs(path: &str, src: &str) -> Vec<FixSuggestion> {
                         let inferred = infer_tokens_type(rhs_toks, &local_types, &fn_ret_map);
                         local_types.insert(vname.clone(), inferred.clone());
                         let pos = vspan.end as usize;
-                        fixes.push(FixSuggestion::new("VEX1002", format!("insert ': {inferred}' on let '{vname}'"), pos, pos, format!(": {inferred}")));
+                        fixes.push(FixSuggestion::new("VURO1002", format!("insert ': {inferred}' on let '{vname}'"), pos, pos, format!(": {inferred}")));
                         if rhs_toks.len() == 1 {
                             match &rhs_toks[0].kind {
                                 TokenKind::IntLit { suffix: None, .. } if inferred == "i64" => {
                                     let p = rhs_toks[0].span.end as usize;
-                                    fixes.push(FixSuggestion::new("VEX3101", "append 'i64' literal suffix", p, p, "i64"));
+                                    fixes.push(FixSuggestion::new("VURO3101", "append 'i64' literal suffix", p, p, "i64"));
                                 }
                                 TokenKind::FloatLit { suffix: None, .. } if inferred == "f64" => {
                                     let p = rhs_toks[0].span.end as usize;
-                                    fixes.push(FixSuggestion::new("VEX3101", "append 'f64' literal suffix", p, p, "f64"));
+                                    fixes.push(FixSuggestion::new("VURO3101", "append 'f64' literal suffix", p, p, "f64"));
                                 }
                                 _ => {}
                             }
@@ -360,7 +360,7 @@ fn collect_syntax_repairs(path: &str, src: &str) -> Vec<FixSuggestion> {
     }
     if !fixes.is_empty() { return fixes; }
 
-    let (_ast, parse_diags) = vex_v12::Parser::parse_source(0, src);
+    let (_ast, parse_diags) = vuro_v12::Parser::parse_source(0, src);
     for d in &parse_diags {
         if d.severity == Severity::Error && d.message.contains("expected ';', found RBrace") {
             if let Some(rb_idx) = tokens.iter().position(|t| t.span.start == d.span.start && t.kind == TokenKind::RBrace) {
@@ -370,9 +370,9 @@ fn collect_syntax_repairs(path: &str, src: &str) -> Vec<FixSuggestion> {
                     let has_assign = tokens[stmt_start..rb_idx].iter().any(|t| matches!(t.kind, TokenKind::Eq | TokenKind::PlusEq | TokenKind::MinusEq | TokenKind::StarEq | TokenKind::SlashEq));
                     if cur_fn_non_void && !has_assign && !matches!(tokens[stmt_start].kind, TokenKind::KwReturn | TokenKind::KwLet | TokenKind::KwIf | TokenKind::KwWhile | TokenKind::KwFor | TokenKind::KwMatch | TokenKind::KwLease) {
                         let sp = tokens[stmt_start].span.start as usize;
-                        fixes.push(FixSuggestion::new("VEX1001", "insert explicit 'return'", sp, sp, "return "));
+                        fixes.push(FixSuggestion::new("VURO1001", "insert explicit 'return'", sp, sp, "return "));
                     }
-                    fixes.push(FixSuggestion::new("VEX1001", "insert missing ';'", prev_end, prev_end, ";"));
+                    fixes.push(FixSuggestion::new("VURO1001", "insert missing ';'", prev_end, prev_end, ";"));
                 }
             }
         }
@@ -571,7 +571,7 @@ fn collect_effect_and_shader_repairs(src: &str, ast: &ModuleAst, checked: &Check
             if let FnAttr::Shader { workgroup, span } = *attr {
                 shader_fns.insert(f.name.clone());
                 if f.effect.kind != Effect::Pure {
-                    fixes.push(FixSuggestion::new("VEX5101", format!("@shader fn '{}' must be effect(pure)", f.name), f.effect.span.start as usize, f.effect.span.end as usize, "effect(pure)"));
+                    fixes.push(FixSuggestion::new("VURO5101", format!("@shader fn '{}' must be effect(pure)", f.name), f.effect.span.start as usize, f.effect.span.end as usize, "effect(pure)"));
                 }
                 if workgroup == 0 || workgroup > 1024 || !workgroup.is_power_of_two() {
                     let fixed_wg = if workgroup == 0 { 64 } else if workgroup > 1024 { 1024 } else { workgroup.next_power_of_two().min(1024) };
@@ -580,7 +580,7 @@ fn collect_effect_and_shader_repairs(src: &str, ast: &ModuleAst, checked: &Check
                         if let Some(d_off) = attr_slice[eq_off + 1..].find(|c: char| c.is_ascii_digit()) {
                             let num_start = span.start as usize + eq_off + 1 + d_off;
                             let num_len = src[num_start..].chars().take_while(|c| c.is_ascii_digit()).count();
-                            fixes.push(FixSuggestion::new("VEX5101", format!("normalize @shader workgroup -> {fixed_wg}"), num_start, num_start + num_len, fixed_wg.to_string()));
+                            fixes.push(FixSuggestion::new("VURO5101", format!("normalize @shader workgroup -> {fixed_wg}"), num_start, num_start + num_len, fixed_wg.to_string()));
                         }
                     }
                 }
@@ -615,7 +615,7 @@ fn collect_effect_and_shader_repairs(src: &str, ast: &ModuleAst, checked: &Check
         if shader_fns.contains(&f.name) { continue; }
         let target_eff = eff_map.get(&f.name).copied().unwrap_or(f.effect.kind);
         if target_eff > f.effect.kind {
-            let code = if f.effect.kind == Effect::Pure { "VEX5101" } else { "VEX5001" };
+            let code = if f.effect.kind == Effect::Pure { "VURO5101" } else { "VURO5001" };
             let noalloc_sfx = if f.effect.noalloc { ", noalloc" } else { "" };
             fixes.push(FixSuggestion::new(
                 code,
@@ -750,7 +750,7 @@ impl<'a> SemanticRepairWalker<'a> {
     fn remove_param_inout(&self, p_span: Span, ty_span: Span, fixes: &mut Vec<FixSuggestion>) {
         if let Some(off) = self.src[p_span.start as usize..ty_span.start as usize].find("inout") {
             let s = p_span.start as usize + off;
-            fixes.push(FixSuggestion::new("VEX4101", "remove 'inout' from SharedSlice<T> parameter", s, ty_span.start as usize, ""));
+            fixes.push(FixSuggestion::new("VURO4101", "remove 'inout' from SharedSlice<T> parameter", s, ty_span.start as usize, ""));
         }
     }
 
@@ -784,10 +784,10 @@ impl<'a> SemanticRepairWalker<'a> {
         if info.is_mut { return; }
         match info.decl {
             BindingDecl::LocalLet { let_kw_start } => if self.mutated_lets.insert(let_kw_start) && self.src.get(let_kw_start..let_kw_start + 3) == Some("let") {
-                fixes.push(FixSuggestion::new("VEX4002", format!("add 'mut' to reassigned let '{root}'"), let_kw_start, let_kw_start + 3, "let mut"));
+                fixes.push(FixSuggestion::new("VURO4002", format!("add 'mut' to reassigned let '{root}'"), let_kw_start, let_kw_start + 3, "let mut"));
             },
             BindingDecl::FnParam { ty_start } => if !matches!(info.ty, Ty::SharedSlice(_)) && self.mutated_params.insert(ty_start) {
-                fixes.push(FixSuggestion::new("VEX4002", format!("add 'inout' to mutated param '{root}'"), ty_start, ty_start, "inout "));
+                fixes.push(FixSuggestion::new("VURO4002", format!("add 'inout' to mutated param '{root}'"), ty_start, ty_start, "inout "));
             },
             BindingDecl::Global => {}
         }
@@ -806,7 +806,7 @@ impl<'a> SemanticRepairWalker<'a> {
                     if let Ty::SharedSlice(elem) = self.infer_expr_only(base) {
                         if *op == AssignOp::Assign {
                             let rep = format!("{}.atomic_store({}, {});", self.slice(base.span), self.format_u64_index(index), self.format_coerced_str(rhs, &elem));
-                            fixes.push(FixSuggestion::new("VEX4101", "use SharedSlice.atomic_store", span.start as usize, span.end as usize, rep));
+                            fixes.push(FixSuggestion::new("VURO4101", "use SharedSlice.atomic_store", span.start as usize, span.end as usize, rep));
                             return;
                         }
                     }
@@ -851,12 +851,12 @@ impl<'a> SemanticRepairWalker<'a> {
                 for st in &body.stmts {
                     if let Some(st_sp) = lease_forbidden_stmt_span(st, &root_name) {
                         hoisted.push(self.slice(st_sp).to_string());
-                        fixes.push(FixSuggestion::new("VEX4102", "remove detach/resize inside lease", st_sp.start as usize, st_sp.end as usize, ""));
+                        fixes.push(FixSuggestion::new("VURO4102", "remove detach/resize inside lease", st_sp.start as usize, st_sp.end as usize, ""));
                     } else { self.walk_stmt(st, fixes); }
                 }
                 self.scopes.pop();
                 if !hoisted.is_empty() {
-                    fixes.push(FixSuggestion::new("VEX4102", "hoist detach/resize after lease", span.end as usize, span.end as usize, format!("\n{}", hoisted.join("\n"))));
+                    fixes.push(FixSuggestion::new("VURO4102", "hoist detach/resize after lease", span.end as usize, span.end as usize, format!("\n{}", hoisted.join("\n"))));
                 }
             }
             Stmt::Match { scrutinee, arms, span } => {
@@ -864,7 +864,7 @@ impl<'a> SemanticRepairWalker<'a> {
                 match arms {
                     MatchArms::IllegalTerminate { term_span } => {
                         let start = self.src[..term_span.start as usize].rfind(',').filter(|&p| p > scrutinee.span.end as usize).unwrap_or(term_span.start as usize);
-                        fixes.push(FixSuggestion::new("VEX5102", "remove uncatchable !Terminate arm", start, (span.end as usize).saturating_sub(1), ""));
+                        fixes.push(FixSuggestion::new("VURO5102", "remove uncatchable !Terminate arm", start, (span.end as usize).saturating_sub(1), ""));
                     }
                     MatchArms::Option { some_var, some_body, none_body } => {
                         let inner = match sty { Ty::Option(t) => *t, _ => Ty::Unknown };
@@ -901,7 +901,7 @@ impl<'a> SemanticRepairWalker<'a> {
             _ => None,
         };
         if let Some(z) = zero {
-            fixes.push(FixSuggestion::new("VEX3002", "convert numeric condition to bool comparison", cond.span.start as usize, cond.span.end as usize, format!("({}) != {z}", self.slice(cond.span))));
+            fixes.push(FixSuggestion::new("VURO3002", "convert numeric condition to bool comparison", cond.span.start as usize, cond.span.end as usize, format!("({}) != {z}", self.slice(cond.span))));
         }
     }
 
@@ -976,7 +976,7 @@ impl<'a> SemanticRepairWalker<'a> {
                 match bt {
                     Ty::SharedSlice(elem) => {
                         let rep = format!("{}.atomic_load({})", self.slice(base.span), self.format_u64_index(index));
-                        fixes.push(FixSuggestion::new("VEX4101", "use SharedSlice.atomic_load", expr.span.start as usize, expr.span.end as usize, rep));
+                        fixes.push(FixSuggestion::new("VURO4101", "use SharedSlice.atomic_load", expr.span.start as usize, expr.span.end as usize, rep));
                         *elem
                     }
                     Ty::Slice(t) | Ty::Buffer(t) | Ty::Table(t) => *t,
@@ -1023,9 +1023,9 @@ impl<'a> SemanticRepairWalker<'a> {
                 let is_shared = matches!(param_ty, Ty::SharedSlice(_));
                 if *param_io && !is_shared && !a.is_inout {
                     if let Some(root) = expr_root_ident(&a.expr) { self.mark_binding_mutable(root, fixes); }
-                    fixes.push(FixSuggestion::new("VEX4003", format!("insert call-site 'inout' for arg {} to '{name}'", i + 1), a.span.start as usize, a.span.start as usize, "inout "));
+                    fixes.push(FixSuggestion::new("VURO4003", format!("insert call-site 'inout' for arg {} to '{name}'", i + 1), a.span.start as usize, a.span.start as usize, "inout "));
                 } else if a.is_inout && (is_shared || !*param_io) {
-                    fixes.push(FixSuggestion::new(if is_shared { "VEX4101" } else { "VEX4003" }, "remove invalid call-site 'inout'", a.span.start as usize, a.expr.span.start as usize, ""));
+                    fixes.push(FixSuggestion::new(if is_shared { "VURO4101" } else { "VURO4003" }, "remove invalid call-site 'inout'", a.span.start as usize, a.expr.span.start as usize, ""));
                 }
                 let at = self.walk_expr(&a.expr, Some(param_ty), fixes);
                 if !*param_io { self.repair_assignable(&a.expr, param_ty, &at, fixes); }
@@ -1152,18 +1152,18 @@ impl<'a> SemanticRepairWalker<'a> {
             Ty::FloatUnknown if target_sc.is_float() => {}
             Ty::IntUnknown => {
                 let rep = format_int_lit_as_float(expr, *target_sc).unwrap_or_else(|| format!("{}({})", cast_fn_for_scalar(*target_sc), self.slice(expr.span)));
-                fixes.push(FixSuggestion::new("VEX3101", format!("coerce integer to '{}'", target_sc.as_str()), expr.span.start as usize, expr.span.end as usize, rep));
+                fixes.push(FixSuggestion::new("VURO3101", format!("coerce integer to '{}'", target_sc.as_str()), expr.span.start as usize, expr.span.end as usize, rep));
             }
             Ty::FloatUnknown => {
                 let rep = match &expr.kind {
                     ExprKind::FloatLit { value, suffix: None } if value.fract() == 0.0 && *value >= 0.0 => format!("{}{}", *value as u64, target_sc.as_str()),
                     _ => format!("{}({}f64)", cast_fn_for_scalar(*target_sc), self.slice(expr.span)),
                 };
-                fixes.push(FixSuggestion::new("VEX3101", format!("convert float literal to '{}'", target_sc.as_str()), expr.span.start as usize, expr.span.end as usize, rep));
+                fixes.push(FixSuggestion::new("VURO3101", format!("convert float literal to '{}'", target_sc.as_str()), expr.span.start as usize, expr.span.end as usize, rep));
             }
             Ty::Scalar(from_sc) => {
                 fixes.push(FixSuggestion::new(
-                    "VEX3101",
+                    "VURO3101",
                     format!("insert `{}(...)` ('{}' -> '{}')", cast_fn_for_scalar(*target_sc), from_sc.as_str(), target_sc.as_str()),
                     expr.span.start as usize, expr.span.end as usize,
                     format!("{}({})", cast_fn_for_scalar(*target_sc), self.slice(expr.span)),

@@ -1,5 +1,5 @@
 {
-  "schema_version": "vex-w8-cross-receipt/v1",
+  "schema_version": "vuro-w8-cross-receipt/v1",
   "host": "sansha-B850-EAGLE-WIFI7-ICE",
   "host_triple": "x86_64-unknown-linux-gnu",
   "cpu_threads": 32,

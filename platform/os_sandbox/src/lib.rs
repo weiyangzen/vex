@@ -1,4 +1,4 @@
-//! VEX OS-Level Process & Wasm Linear-Memory Sandbox Substrate (`vex-os-sandbox`).
+//! VURO OS-Level Process & Wasm Linear-Memory Sandbox Substrate (`vuro-os-sandbox`).
 //!
 //! SPDX-License-Identifier: Apache-2.0
 //!
@@ -13,10 +13,10 @@
 //! - [`windows_appcontainer`]: Deterministic SHA-256 UTF-16LE AppContainer SID derivation
 //!   (`S-1-15-2-...`), capability SID mapping, Job Object quota emitter, and XML manifest validator.
 //! - [`wasm_guard`]: Hardware MMU `PROT_NONE` leading/trailing guard-page Wasm linear-memory cage
-//!   (`mmap` / `mprotect` + `vex-hardening` atomic `SandboxQuota`).
+//!   (`mmap` / `mprotect` + `vuro-hardening` atomic `SandboxQuota`).
 //! - [`runner`]: Cross-OS process supervisor with `/usr/bin/sandbox-exec`, Linux `pre_exec` kernel
 //!   lockdown, POSIX `setrlimit`, bounded stdio capture, and parent `SIGKILL` wall-clock watchdog.
-//! - [`c_abi`]: Strict C11 ABI entry points (`include/vex_os_sandbox.h`).
+//! - [`c_abi`]: Strict C11 ABI entry points (`include/vuro_os_sandbox.h`).
 
 pub mod c_abi;
 pub mod linux_seccomp;

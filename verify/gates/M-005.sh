@@ -18,8 +18,8 @@ python3 "$B3_EXEC/render_stack_gantt.py" "$REPO_ROOT/blueprint_stack.json" --rep
 # 2. Emit persistent Lean 4 kernel certificate formal/StackCert.lean (27 nodes, 58 edges) and audit axioms
 B3ELEAN_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/b3ehive/b3elean"
 B3ELEAN_EXE="$B3ELEAN_CACHE/.lake/build/bin/b3elean"
-TMP_IR="$(mktemp /tmp/vex_wave3_ir_XXXXXX.json)"
-TMP_CERT_AUDIT="$(mktemp /tmp/vex_wave3_cert_audit_XXXXXX.txt)"
+TMP_IR="$(mktemp /tmp/vuro_wave3_ir_XXXXXX.json)"
+TMP_CERT_AUDIT="$(mktemp /tmp/vuro_wave3_cert_audit_XXXXXX.txt)"
 trap 'rm -f "$TMP_IR" "$TMP_CERT_AUDIT"' EXIT
 
 python3 "$B3_EXEC/validate_blueprint_stack.py" export-ir "$REPO_ROOT/blueprint_stack.json" --repo-root "$REPO_ROOT" -o "$TMP_IR"
@@ -36,7 +36,7 @@ echo "[OK] Persistent Lean 4 StackCert.lean emitted & kernel-verified for 27/27 
 "$REPO_ROOT/verify/gates/PLT-008.sh"
 
 # 4. Audit 27/27 [x] closure, frozen oracle_contract_sha256, Wave 2 baseline preservation,
-#    all Wave 3 receipts (PLT-010, CIO-005, MIG-004), vexlang/ reflections, and emit wave3_receipt.json
+#    all Wave 3 receipts (PLT-010, CIO-005, MIG-004), vurolang/ reflections, and emit wave3_receipt.json
 python3 - "$REPO_ROOT" "$TMP_IR" "$OUT_RECEIPT" "$CERT_OUT" <<'PY'
 import hashlib, json, pathlib, sys
 from datetime import datetime, timezone
@@ -77,7 +77,7 @@ r_napi = json.loads(paths["napi"].read_text(encoding="utf-8"))
 r_web = json.loads(paths["web"].read_text(encoding="utf-8"))
 
 # Verify PLT-008 + PLT-010 100% Lean 4 coverage & sanitizers
-assert r_ob["oracle_theorem"] == "VexModel.model_soundness"
+assert r_ob["oracle_theorem"] == "VuroModel.model_soundness"
 assert r_ob["reachable_cells"] == 89 and r_ob["unreachable_cells"] == 27 and r_ob["total_cells"] == 116
 assert r_mbt["reachable_cells_hit"] == 89 and r_mbt["reachable_cells_total"] == 89
 assert r_mbt["reachable_coverage_pct"] == 100.0
@@ -100,36 +100,36 @@ assert r_web["bundle"]["wasm_bytes"] > 0 and r_web["bundle"]["name_section_bytes
 assert r_web["workloads"]["reactive_scene_tick"]["vs_js_object_vdom"]["speedup_geomean"] >= 5.0
 assert r_web["workloads"]["step_bodies_soa"]["vs_js_aos_objects"]["speedup_geomean"] >= 1.3
 
-# Verify all vexlang/ per-item language optimization reflection reports exist
-vexlang_files = [
-    "vexlang/README.md",
-    "vexlang/00_after_M-004_v8_1to1_learn.md",
-    "vexlang/01_after_PLT-008_lean4_models.md",
-    "vexlang/02_after_PLT-009_runtime_hardening.md",
-    "vexlang/03_after_PLT-010_formal_mbt.md",
-    "vexlang/04_after_CIO-005_napi_hotplug.md",
-    "vexlang/05_after_MIG-004_web_browser.md",
-    "vexlang/06_after_M-005_wave3_synthesis.md",
+# Verify all vurolang/ per-item language optimization reflection reports exist
+vurolang_files = [
+    "vurolang/README.md",
+    "vurolang/00_after_M-004_v8_1to1_learn.md",
+    "vurolang/01_after_PLT-008_lean4_models.md",
+    "vurolang/02_after_PLT-009_runtime_hardening.md",
+    "vurolang/03_after_PLT-010_formal_mbt.md",
+    "vurolang/04_after_CIO-005_napi_hotplug.md",
+    "vurolang/05_after_MIG-004_web_browser.md",
+    "vurolang/06_after_M-005_wave3_synthesis.md",
 ]
-for rel in vexlang_files:
+for rel in vurolang_files:
     p = root / rel
-    assert p.is_file() and p.stat().st_size > 200, f"Missing or too small vexlang report: {rel}"
+    assert p.is_file() and p.stat().st_size > 200, f"Missing or too small vurolang report: {rel}"
 
 # Check M-005 owned LOC budget (< 1500)
 m005_gate_loc = len((root / "verify/gates/M-005.sh").read_text(encoding="utf-8").splitlines())
 assert m005_gate_loc < 1500, f"M-005.sh LOC exceeded budget: {m005_gate_loc}"
 
 wave3 = {
-    "schema_version": "vex-wave-receipt/v1",
+    "schema_version": "vuro-wave-receipt/v1",
     "wave": "Wave3_M-005_HardenedFormalAndHotPlug",
     "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "stack_closure": {"accepted": 27, "submitted": 0, "open": 0, "edges": 58},
     "formal_certification": {
         "b3elean_stack_cert": "formal/StackCert.lean",
         "b3elean_stack_cert_sha256": hashlib.sha256(cert_path.read_bytes()).hexdigest(),
-        "vex_formal_oracles": [
-            "lean:VexFormal.core_soundness",
-            "lean:VexModel.model_soundness",
+        "vuro_formal_oracles": [
+            "lean:VuroFormal.core_soundness",
+            "lean:VuroModel.model_soundness",
         ],
         "axioms_allowlist": ["propext", "Classical.choice", "Quot.sound"],
     },
@@ -155,7 +155,7 @@ wave3 = {
         "tsan_sansha249": r_mbt["tsan_sansha249"],
         "miri": r_mbt["miri"],
     },
-    "vex_napi_hotplug_sansha249": {
+    "vuro_napi_hotplug_sansha249": {
         "node_version": r_napi["host"]["runtime_version"],
         "simd_isa": r_napi["host"]["addon_info"]["simdIsa"],
         "W4_napi_geomean": r_napi["workloads"]["W4_napi"]["speedup_geomean"],
@@ -168,7 +168,7 @@ wave3 = {
         "bun_W4_geomean": r_napi["bun_dual_host"]["workloads"]["W4_napi"]["speedup_geomean"],
         "bun_W5_geomean": r_napi["bun_dual_host"]["workloads"]["W5_napi"]["speedup_geomean"],
     },
-    "vex_web_browser_sansha249": {
+    "vuro_web_browser_sansha249": {
         "node_version": r_web["host"]["node_version"],
         "wasm_bytes": r_web["bundle"]["wasm_bytes"],
         "name_section_bytes": r_web["bundle"]["name_section_bytes"],
@@ -178,7 +178,7 @@ wave3 = {
         "step_bodies_vs_js_soa_geomean": r_web["workloads"]["step_bodies_soa"]["vs_js_typed_soa"]["speedup_geomean"],
         "parity_verified": r_web["parity_verified"],
     },
-    "vexlang_reflections": vexlang_files,
+    "vurolang_reflections": vurolang_files,
     "source_receipts": {
         k: {
             "path": str(p.relative_to(root)),
@@ -195,10 +195,10 @@ tmp.replace(out_path)
 print("==========================================================================")
 print("M-005 WAVE 3 CLOSURE PASSED — 27/27 [x] CERTIFIED (58 EDGES, CLEAN AXIOMS)")
 print(f"  Wave 2 Baseline Preserved : {r_w2['overall_8arm_geomean_vs_v8']:.2f}x 8-arm geomean vs Node V8")
-print(f"  Lean 4 Formal Models      : VexFormal.core_soundness + VexModel.model_soundness (47 theorems, 0 sorry)")
+print(f"  Lean 4 Formal Models      : VuroFormal.core_soundness + VuroModel.model_soundness (47 theorems, 0 sorry)")
 print(f"  Lean 4 Lock-Step MBT      : {r_mbt['reachable_cells_hit']}/{r_mbt['reachable_cells_total']} (100.0%) reachable | 0/{r_mbt['unreachable_cells_total']} unreachable | {r_mbt['total_transitions']} steps | 45/45 3-way diff | ASan/UBSan/TSan PASS")
-print(f"  vex-napi (Node22 + Bun1.3): W4={r_napi['workloads']['W4_napi']['speedup_geomean']:.2f}x | W5={r_napi['workloads']['W5_napi']['speedup_geomean']:.2f}x (Bun {r_napi['bun_dual_host']['workloads']['W5_napi']['speedup_geomean']:.2f}x) | W3={r_napi['workloads']['W3_json_napi']['secondary']['speedup_vs_v8_json_parse']:.2f}x vs V8 JSON.parse")
-print(f"  vex-web  (Wasm + Native)  : reactive 10k={r_web['workloads']['reactive_scene_tick']['vs_js_object_vdom']['speedup_geomean']:.2f}x vs JS Obj ({r_web['workloads']['reactive_scene_tick']['vs_js_typed_soa']['speedup_geomean']:.2f}x vs JS SoA) | Web==Native CRC32 parity | 3 WebIDL/WIT specs")
-print(f"  vexlang/ Reflections      : {len(vexlang_files)} docs verified")
+print(f"  vuro-napi (Node22 + Bun1.3): W4={r_napi['workloads']['W4_napi']['speedup_geomean']:.2f}x | W5={r_napi['workloads']['W5_napi']['speedup_geomean']:.2f}x (Bun {r_napi['bun_dual_host']['workloads']['W5_napi']['speedup_geomean']:.2f}x) | W3={r_napi['workloads']['W3_json_napi']['secondary']['speedup_vs_v8_json_parse']:.2f}x vs V8 JSON.parse")
+print(f"  vuro-web  (Wasm + Native)  : reactive 10k={r_web['workloads']['reactive_scene_tick']['vs_js_object_vdom']['speedup_geomean']:.2f}x vs JS Obj ({r_web['workloads']['reactive_scene_tick']['vs_js_typed_soa']['speedup_geomean']:.2f}x vs JS SoA) | Web==Native CRC32 parity | 3 WebIDL/WIT specs")
+print(f"  vurolang/ Reflections      : {len(vurolang_files)} docs verified")
 print("==========================================================================")
 PY

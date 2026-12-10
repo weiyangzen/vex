@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use vex_v12::{AssignOp, BinOp, HirV12Expr, HirV12Stmt, UnaryOp};
+use vuro_v12::{AssignOp, BinOp, HirV12Expr, HirV12Stmt, UnaryOp};
 
 use crate::shader_ir::{
     BlockPartialReduceSpec, FusedStencilVSearchSpec, KernelKind, ShaderKernelIr, ShaderModuleIr,
@@ -15,7 +15,7 @@ use crate::shader_ir::{
 
 pub const SPIRV_MAGIC: u32 = 0x0723_0203;
 pub const SPIRV_VERSION_1_3: u32 = 0x0001_0300;
-pub const VEX_SPIRV_GENERATOR: u32 = 0x0056_4558; // "VEX"
+pub const VURO_SPIRV_GENERATOR: u32 = 0x0056_4558; // "VURO"
 
 // SPIR-V 1.3 Opcodes
 const OP_NAME: u16 = 5;
@@ -634,7 +634,7 @@ impl SpirvBuilder {
         let mut words = Vec::with_capacity(256);
         words.push(SPIRV_MAGIC);
         words.push(SPIRV_VERSION_1_3);
-        words.push(VEX_SPIRV_GENERATOR);
+        words.push(VURO_SPIRV_GENERATOR);
         words.push(self.next_id); // bound
         words.push(0); // schema
         words.extend(header_sec);

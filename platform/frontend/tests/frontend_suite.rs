@@ -1,10 +1,10 @@
 use std::sync::Arc;
-use vex_frontend::{
+use vuro_frontend::{
     check_sources, compile_workspace, generate_synthetic_workspace, CompileConfig, Effect,
     InternPool, TypeId,
 };
 
-fn codes_of(diags: &[vex_frontend::Diagnostic]) -> Vec<&'static str> {
+fn codes_of(diags: &[vuro_frontend::Diagnostic]) -> Vec<&'static str> {
     diags.iter().map(|d| d.code).collect()
 }
 
@@ -42,7 +42,7 @@ fn step_bodies(bodies: inout Table<Body>, dt: f64) -> f64
     return ke;
 }
 "#;
-    let out = check_sources(vec![("examples/sim.vex".into(), src.into())]);
+    let out = check_sources(vec![("examples/sim.vuro".into(), src.into())]);
     assert!(
         !out.has_errors(),
         "expected zero diagnostics, got: {}",
@@ -102,7 +102,7 @@ fn touch_pool(pool: inout Pool<Node>, h: Handle<Node>, arena: inout Arena, s: Sl
     return acc;
 }
 "#;
-    let out = check_sources(vec![("mem/graph.vex".into(), src.into())]);
+    let out = check_sources(vec![("mem/graph.vuro".into(), src.into())]);
     assert!(
         !out.has_errors(),
         "expected zero diagnostics, got: {}",
@@ -125,29 +125,29 @@ fn missing_effect(x: i64) -> i64 {
     return x;
 }
 "#;
-    let out = check_sources(vec![("bad/syntax.vex".into(), src.into())]);
+    let out = check_sources(vec![("bad/syntax.vuro".into(), src.into())]);
     let codes = codes_of(&out.diagnostics);
-    assert!(codes.contains(&"VEX1003"), "expected VEX1003, got {:?}", codes);
-    assert!(codes.contains(&"VEX1002"), "expected VEX1002, got {:?}", codes);
+    assert!(codes.contains(&"VURO1003"), "expected VURO1003, got {:?}", codes);
+    assert!(codes.contains(&"VURO1002"), "expected VURO1002, got {:?}", codes);
 
     let bad_lex = "module bad::lex;\n/* unterminated /* nested */\n";
-    let out2 = check_sources(vec![("bad/lex.vex".into(), bad_lex.into())]);
-    assert!(codes_of(&out2.diagnostics).contains(&"VEX1004"));
+    let out2 = check_sources(vec![("bad/lex.vuro".into(), bad_lex.into())]);
+    assert!(codes_of(&out2.diagnostics).contains(&"VURO1004"));
 }
 
 #[test]
 fn acyclic_dag_detects_import_cycle_deterministically() {
     let inputs = vec![
         (
-            "a.vex".into(),
+            "a.vuro".into(),
             "module pkg::a;\nimport pkg::b;\nstruct A { x: i64 }\n".into(),
         ),
         (
-            "b.vex".into(),
+            "b.vuro".into(),
             "module pkg::b;\nimport pkg::c;\nstruct B { y: i64 }\n".into(),
         ),
         (
-            "c.vex".into(),
+            "c.vuro".into(),
             "module pkg::c;\nimport pkg::a;\nstruct C { z: i64 }\n".into(),
         ),
     ];
@@ -155,8 +155,8 @@ fn acyclic_dag_detects_import_cycle_deterministically() {
     let cycle_diag = out
         .diagnostics
         .iter()
-        .find(|d| d.code == "VEX2001")
-        .expect("expected VEX2001 cycle error");
+        .find(|d| d.code == "VURO2001")
+        .expect("expected VURO2001 cycle error");
     assert!(cycle_diag.counterexample.is_some());
     assert!(cycle_diag.message.contains("pkg::a"));
     assert!(cycle_diag.message.contains("pkg::b"));
@@ -193,23 +193,23 @@ fn ok_disjoint(p: inout Pair) -> void effect(pure) {
 }
 
 fn bad_overlap(p: inout Pair) -> void effect(pure) {
-    // 1. Overlapping (inout, inout) on identical path -> VEX4001
+    // 1. Overlapping (inout, inout) on identical path -> VURO4001
     swap(inout p.left, inout p.left);
-    // 2. Overlapping (inout ancestor, let descendant) -> VEX4001
+    // 2. Overlapping (inout ancestor, let descendant) -> VURO4001
     mix(inout p, p.left);
-    // 3. Missing call-site inout marker -> VEX4003
+    // 3. Missing call-site inout marker -> VURO4003
     swap(p.left, inout p.right);
-    // 4. Reassignment to immutable binding -> VEX4002
+    // 4. Reassignment to immutable binding -> VURO4002
     let imm: f64 = 1.0;
     imm = 2.0;
 }
 "#;
-    let out = check_sources(vec![("mvs/test.vex".into(), src.into())]);
+    let out = check_sources(vec![("mvs/test.vuro".into(), src.into())]);
     let codes = codes_of(&out.diagnostics);
-    let v4001 = codes.iter().filter(|&&c| c == "VEX4001").count();
-    assert_eq!(v4001, 2, "expected exactly 2 VEX4001 errors, got {:?}", codes);
-    assert!(codes.contains(&"VEX4002"), "expected VEX4002, got {:?}", codes);
-    assert!(codes.contains(&"VEX4003"), "expected VEX4003, got {:?}", codes);
+    let v4001 = codes.iter().filter(|&&c| c == "VURO4001").count();
+    assert_eq!(v4001, 2, "expected exactly 2 VURO4001 errors, got {:?}", codes);
+    assert!(codes.contains(&"VURO4002"), "expected VURO4002, got {:?}", codes);
+    assert!(codes.contains(&"VURO4003"), "expected VURO4003, got {:?}", codes);
     // Ensure ok_disjoint had zero diagnostics
     for d in &out.diagnostics {
         let sf = &out.program.sources[0];
@@ -245,12 +245,12 @@ fn bad_pipeline_impure(rows: inout Table<Row>) -> void effect(io) {
     });
 }
 "#;
-    let out = check_sources(vec![("eff/test.vex".into(), src.into())]);
+    let out = check_sources(vec![("eff/test.vuro".into(), src.into())]);
     let codes = codes_of(&out.diagnostics);
-    let v5001 = codes.iter().filter(|&&c| c == "VEX5001").count();
-    assert_eq!(v5001, 2, "expected 2 VEX5001 errors, got {:?}", codes);
-    assert!(codes.contains(&"VEX5002"), "expected VEX5002, got {:?}", codes);
-    assert!(codes.contains(&"VEX5003"), "expected VEX5003, got {:?}", codes);
+    let v5001 = codes.iter().filter(|&&c| c == "VURO5001").count();
+    assert_eq!(v5001, 2, "expected 2 VURO5001 errors, got {:?}", codes);
+    assert!(codes.contains(&"VURO5002"), "expected VURO5002, got {:?}", codes);
+    assert!(codes.contains(&"VURO5003"), "expected VURO5003, got {:?}", codes);
 }
 
 #[test]
@@ -290,11 +290,11 @@ fn bad_containers(
     let _f: bool = p_imm.free(hb);
 }
 "#;
-    let out = check_sources(vec![("checks/all.vex".into(), src.into())]);
+    let out = check_sources(vec![("checks/all.vuro".into(), src.into())]);
     let codes = codes_of(&out.diagnostics);
     for expected in [
-        "VEX3001", "VEX3002", "VEX3003", "VEX6001", "VEX6002", "VEX6003", "VEX7001", "VEX7002",
-        "VEX7003",
+        "VURO3001", "VURO3002", "VURO3003", "VURO6001", "VURO6002", "VURO6003", "VURO7001", "VURO7002",
+        "VURO7003",
     ] {
         assert!(
             codes.contains(&expected),
@@ -361,7 +361,7 @@ fn hundred_k_loc_parallel_throughput() {
         out.stats.total_lines
     );
     assert_eq!(out.stats.topo_waves, 3);
-    assert_eq!(out.program.types.get(TypeId::F64), vex_frontend::TypeKind::Prim(vex_frontend::PrimType::F64));
+    assert_eq!(out.program.types.get(TypeId::F64), vuro_frontend::TypeKind::Prim(vuro_frontend::PrimType::F64));
 
     println!(
         "[100k-LOC TEST] modules={} loc={} threads={} waves={} parse={:.2}ms dag={:.2}ms env={:.2}ms check={:.2}ms total={:.2}ms",
@@ -387,7 +387,7 @@ fn hundred_k_loc_parallel_throughput() {
 fn dag_unresolved_duplicate_recursive_struct_and_missing_return() {
     let inputs = vec![
         (
-            "m1.vex".into(),
+            "m1.vuro".into(),
             r#"module dup::mod1;
 import ghost::missing;
 
@@ -405,25 +405,25 @@ fn no_return(flag: bool) -> i64 effect(pure) {
             .into(),
         ),
         (
-            "m2.vex".into(),
+            "m2.vuro".into(),
             "module dup::mod1;\nstruct Extra { v: i32 }\n".into(),
         ),
     ];
     let out = check_sources(inputs);
     let codes = codes_of(&out.diagnostics);
-    assert!(codes.contains(&"VEX2002"), "expected VEX2002, got {:?}", codes);
-    assert!(codes.contains(&"VEX2003"), "expected VEX2003, got {:?}", codes);
-    assert!(codes.contains(&"VEX3004"), "expected VEX3004, got {:?}", codes);
-    assert!(codes.contains(&"VEX3005"), "expected VEX3005, got {:?}", codes);
+    assert!(codes.contains(&"VURO2002"), "expected VURO2002, got {:?}", codes);
+    assert!(codes.contains(&"VURO2003"), "expected VURO2003, got {:?}", codes);
+    assert!(codes.contains(&"VURO3004"), "expected VURO3004, got {:?}", codes);
+    assert!(codes.contains(&"VURO3005"), "expected VURO3005, got {:?}", codes);
 }
 
 #[test]
 fn diagnostics_deterministic_across_thread_counts() {
     let inputs = vec![
-        ("a.vex".into(), "module d::a;\nimport d::b;\nstruct A { x: i32 }\n".into()),
-        ("b.vex".into(), "module d::b;\nimport d::a;\nstruct B { y: i32 }\n".into()),
+        ("a.vuro".into(), "module d::a;\nimport d::b;\nstruct A { x: i32 }\n".into()),
+        ("b.vuro".into(), "module d::b;\nimport d::a;\nstruct B { y: i32 }\n".into()),
         (
-            "c.vex".into(),
+            "c.vuro".into(),
             "module d::c;\nfn f() -> void effect(io) {}\nfn g() -> void effect(pure) { f(); }\n"
                 .into(),
         ),

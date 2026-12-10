@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Convenience wrapper around `vex-edge-pack` for dead-stripped W1/W2/W4 edge builds.
+# Convenience wrapper around `vuro-edge-pack` for dead-stripped W1/W2/W4 edge builds.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +17,7 @@ if ! rustc --version >/dev/null 2>&1 || ! cargo --version >/dev/null 2>&1; then
 fi
 
 cargo build --manifest-path "$SCRIPT_DIR/Cargo.toml" --release --quiet
-PACKER="$SCRIPT_DIR/target/release/vex-edge-pack"
+PACKER="$SCRIPT_DIR/target/release/vuro-edge-pack"
 
 "$PACKER" pack --repo-root "$REPO_ROOT" --out-dir "$OUT_DIR" "$@"
 

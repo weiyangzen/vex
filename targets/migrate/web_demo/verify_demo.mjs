@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Verification & Paired ABBA/BAAB Benchmark Harness for MIG-005 (`vex-wasm32` + `scene_grid.vx`).
+// Verification & Paired ABBA/BAAB Benchmark Harness for MIG-005 (`vuro-wasm32` + `scene_grid.vuro`).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -260,20 +260,20 @@ class JsReactiveSceneGrid {
 }
 
 function runWasm30Frames(wasm, cells, pixels, lut, frames) {
-  wasm.vex_set_signal_dt_ms(16.0);
-  wasm.vex_set_signal_brush_x(50.0);
-  wasm.vex_set_signal_brush_y(50.0);
+  wasm.vuro_set_signal_dt_ms(16.0);
+  wasm.vuro_set_signal_brush_x(50.0);
+  wasm.vuro_set_signal_brush_y(50.0);
   let crc = 0;
   for (let f = 0; f < frames; f++) {
     if (f === 10) {
-      wasm.vex_set_signal_brush_x(72.5);
-      wasm.vex_set_signal_brush_y(28.25);
-      wasm.vex_set_signal_dt_ms(12.0);
+      wasm.vuro_set_signal_brush_x(72.5);
+      wasm.vuro_set_signal_brush_y(28.25);
+      wasm.vuro_set_signal_dt_ms(12.0);
     }
     if (f === 20) {
-      wasm.vex_set_signal_brush_x(24.75);
-      wasm.vex_set_signal_brush_y(76.5);
-      wasm.vex_set_signal_dt_ms(20.0);
+      wasm.vuro_set_signal_brush_x(24.75);
+      wasm.vuro_set_signal_brush_y(76.5);
+      wasm.vuro_set_signal_dt_ms(20.0);
     }
     crc = wasm.step_scene_grid(cells, pixels, lut, f);
   }
@@ -345,22 +345,22 @@ async function main() {
   const parsedName = parseNameCustomSection(nameSecs[0]);
   assert.equal(parsedName.moduleName, 'web_scene_grid');
   const fnNameSet = new Set(parsedName.funcNames.values());
-  for (const expected of ['init_scene_grid', 'step_scene_grid', 'checksum_scene_grid', 'vex_reactive_propagate', 'grow_memory', 'memory_pages']) {
+  for (const expected of ['init_scene_grid', 'step_scene_grid', 'checksum_scene_grid', 'vuro_reactive_propagate', 'grow_memory', 'memory_pages']) {
     assert(fnNameSet.has(expected), `name section missing '${expected}'`);
   }
   assert(parsedName.localNameCount >= 10, 'name section must include parameter names');
 
   // 2. Reactive CSR graph live verification
-  assert(Math.abs(wasm.vex_get_derived_dt_sec() - Math.fround(16.0 * 0.001)) < 1e-7);
-  wasm.vex_set_signal_dt_ms(20.0);
-  assert(Math.abs(wasm.vex_get_derived_dt_sec() - Math.fround(20.0 * 0.001)) < 1e-7);
-  assert(Math.abs(wasm.vex_get_derived_decay() - Math.fround(1.0 - Math.fround(20.0 * 0.001) * 0.5)) < 1e-7);
-  wasm.vex_set_signal_dt_ms(16.0);
+  assert(Math.abs(wasm.vuro_get_derived_dt_sec() - Math.fround(16.0 * 0.001)) < 1e-7);
+  wasm.vuro_set_signal_dt_ms(20.0);
+  assert(Math.abs(wasm.vuro_get_derived_dt_sec() - Math.fround(20.0 * 0.001)) < 1e-7);
+  assert(Math.abs(wasm.vuro_get_derived_decay() - Math.fround(1.0 - Math.fround(20.0 * 0.001) * 0.5)) < 1e-7);
+  wasm.vuro_set_signal_dt_ms(16.0);
 
   // 3. Bit-exact 10,000-node x 30-frame CRC32 parity (Wasm vs C11 Native vs JS Reference)
-  const cells = wasm.vex_table_new_GridCell(10000);
-  const pixels = wasm.vex_buf_new_u32(10000);
-  const lut = wasm.vex_buf_new_u32(256);
+  const cells = wasm.vuro_table_new_GridCell(10000);
+  const pixels = wasm.vuro_buf_new_u32(10000);
+  const lut = wasm.vuro_buf_new_u32(256);
   assert.equal(wasm.init_crc32_table(lut), 256);
   const count = wasm.init_scene_grid(cells, pixels, 100);
   assert.equal(count, 10000);
@@ -381,9 +381,9 @@ async function main() {
 
   // 4. Live `memory.grow` buffer-epoch guard verification (+4 pages mid-simulation!)
   const wasmGrow = await mod.instantiateSceneGrid();
-  const gCells = wasmGrow.vex_table_new_GridCell(10000);
-  const gPixels = wasmGrow.vex_buf_new_u32(10000);
-  const gLut = wasmGrow.vex_buf_new_u32(256);
+  const gCells = wasmGrow.vuro_table_new_GridCell(10000);
+  const gPixels = wasmGrow.vuro_buf_new_u32(10000);
+  const gLut = wasmGrow.vuro_buf_new_u32(256);
   assert.equal(wasmGrow.init_crc32_table(gLut), 256);
   assert.equal(wasmGrow.init_scene_grid(gCells, gPixels, 100), 10000);
   const tableBinding = wasmGrow.bindSoaTable('GridCell', gCells);
@@ -418,8 +418,8 @@ async function main() {
 
   // Continue remaining frames 5..30 after memory.grow(4) and verify identical CRC32!
   for (let f = 5; f < args.frames; f++) {
-    if (f === 10) { wasmGrow.vex_set_signal_brush_x(72.5); wasmGrow.vex_set_signal_brush_y(28.25); wasmGrow.vex_set_signal_dt_ms(12.0); }
-    if (f === 20) { wasmGrow.vex_set_signal_brush_x(24.75); wasmGrow.vex_set_signal_brush_y(76.5); wasmGrow.vex_set_signal_dt_ms(20.0); }
+    if (f === 10) { wasmGrow.vuro_set_signal_brush_x(72.5); wasmGrow.vuro_set_signal_brush_y(28.25); wasmGrow.vuro_set_signal_dt_ms(12.0); }
+    if (f === 20) { wasmGrow.vuro_set_signal_brush_x(24.75); wasmGrow.vuro_set_signal_brush_y(76.5); wasmGrow.vuro_set_signal_dt_ms(20.0); }
     growCrc = wasmGrow.step_scene_grid(gCells, gPixels, gLut, f);
   }
   const postGrowFinalCrc = wasmGrow.checksum_scene_grid(gCells, gPixels, gLut, growCrc);
@@ -464,9 +464,9 @@ async function main() {
   // 5. Paired ABBA/BAAB Benchmark (N=7, 1 warmup excluded)
   const benchWasm = async () => {
     const inst = await mod.instantiateSceneGrid();
-    const c = inst.vex_table_new_GridCell(10000);
-    const p = inst.vex_buf_new_u32(10000);
-    const l = inst.vex_buf_new_u32(256);
+    const c = inst.vuro_table_new_GridCell(10000);
+    const p = inst.vuro_buf_new_u32(10000);
+    const l = inst.vuro_buf_new_u32(256);
     inst.init_crc32_table(l);
     inst.init_scene_grid(c, p, 100);
     const t0 = performance.now();
@@ -475,11 +475,11 @@ async function main() {
   };
   // Pre-instantiated zero-copy steady-state Wasm trial (matches persistent Canvas runtime)
   const steadyInst = await mod.instantiateSceneGrid();
-  const steadyLut = steadyInst.vex_buf_new_u32(256);
+  const steadyLut = steadyInst.vuro_buf_new_u32(256);
   steadyInst.init_crc32_table(steadyLut);
   const runWasmTrial = () => {
-    const c = steadyInst.vex_table_new_GridCell(10000);
-    const p = steadyInst.vex_buf_new_u32(10000);
+    const c = steadyInst.vuro_table_new_GridCell(10000);
+    const p = steadyInst.vuro_buf_new_u32(10000);
     steadyInst.init_scene_grid(c, p, 100);
     const t0 = performance.now();
     const crc = runWasm30Frames(steadyInst, c, p, steadyLut, args.frames);
@@ -520,7 +520,7 @@ async function main() {
 
   const stats = computeStats(pairs);
   const receipt = {
-    schema_version: 'vex-mig005-receipt/v1',
+    schema_version: 'vuro-mig005-receipt/v1',
     timestamp_utc: new Date().toISOString(),
     host: {
       hostname: os.hostname(),

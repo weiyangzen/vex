@@ -6,16 +6,16 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use vex_runtime_mem::perceus::RC_STICKY_THRESHOLD;
-use vex_soa_store::wal::WAL_FRAME_MAGIC;
-use vex_soa_store::{
+use vuro_runtime_mem::perceus::RC_STICKY_THRESHOLD;
+use vuro_soa_store::wal::WAL_FRAME_MAGIC;
+use vuro_soa_store::{
     crc32c, dot_i8_scalar, dot_i8_simd, quantize_f32_to_i8, BlobRef, ColKind, ColumnSpec,
     HybridQuery, RoaringPostings, RowEncoder, SoaError, SoaSchema, SoaStore, StandardDoc32, Table,
     PERCEUS_STICKY_BASE, ROARING_ARRAY_MAX,
 };
 
 fn temp_test_dir(tag: &str) -> PathBuf {
-    let p = std::env::temp_dir().join(format!("vex_soa_test_{}_{}", tag, std::process::id()));
+    let p = std::env::temp_dir().join(format!("vuro_soa_test_{}_{}", tag, std::process::id()));
     let _ = fs::remove_dir_all(&p);
     p
 }
@@ -450,7 +450,7 @@ fn truncate_persistence_and_wal_replay_after_truncate() {
 
 #[test]
 fn maxscore_multiterm_bm25_matches_exhaustive_oracle() {
-    let mut fts = vex_soa_store::FtsIndex::new();
+    let mut fts = vuro_soa_store::FtsIndex::new();
     let n_docs = 5200usize; // > ROARING_ARRAY_MAX (4096) so `common_tok` uses Bitmap container
     let mut doc_texts = Vec::with_capacity(n_docs);
     for d in 0..n_docs {
@@ -523,7 +523,7 @@ fn active_mask_filtered_fts_vector_and_hybrid_rrf() {
     // Mask allowing ONLY odd rows (row 4 excluded, row 5 allowed!)
     let tbl = store.table_view().unwrap();
     let flags = tbl.col_slice::<u32>(3).unwrap();
-    let odd_mask = vex_runtime_mem::ActiveMask::from_predicate(flags, |&f| f == 1).unwrap();
+    let odd_mask = vuro_runtime_mem::ActiveMask::from_predicate(flags, |&f| f == 1).unwrap();
     drop(tbl);
 
     let fts_hits = store.search_fts("target_keyword", 5, false, Some(&odd_mask)).unwrap();

@@ -1,11 +1,11 @@
 /-!
-# VEX Finite-Width Model 4 — `SandboxLeaseModel` (Gaps G01, G03, G04, G05, G06, G13)
+# VURO Finite-Width Model 4 — `SandboxLeaseModel` (Gaps G01, G03, G04, G05, G06, G13)
 
-Combines VEX sandbox isolation, quotas, cooperative interrupts, and external buffers:
+Combines VURO sandbox isolation, quotas, cooperative interrupts, and external buffers:
 1. Out-of-band metadata & `PROT_NONE` guard-page disjointness (G01).
 2. Per-sandbox memory quota (`usedBytes <= hardLimit`, `softLimit`, bounded reclaim
    retries `<= 2`, atomic rollback on `errQuotaExceeded`) (G04).
-3. Lock-free `VexStackGuard` (`activeLimit ∈ {realLimit, kInterruptLimit}`),
+3. Lock-free `VuroStackGuard` (`activeLimit ∈ {realLimit, kInterruptLimit}`),
    `InterruptLevel` lattice (`terminateOnly <= noHeapWrites <= anyEffect`),
    non-swallowable `TryFrame` termination propagation while `callDepth > 0`,
    and 3-bit `DisallowReentryScope` (G03, G06).
@@ -60,7 +60,7 @@ inductive BufferState where
   | immutable   : BufferState
   deriving Repr, DecidableEq
 
-/-- Combined state of a single VEX sandbox + stack guard + external buffer lease. -/
+/-- Combined state of a single VURO sandbox + stack guard + external buffer lease. -/
 structure SandboxState where
   -- G01: Out-of-band metadata + guard page layout (`metaEnd <= guardStart <= guardEnd <= payloadStart`)
   metaEnd          : UInt64

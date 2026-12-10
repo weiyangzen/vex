@@ -6,10 +6,10 @@
 
 use std::time::Duration;
 
-use vex_io_runtime::dst::{DstConfig, DstRunner, FaultConfig, Ratio};
-use vex_io_runtime::ring::{BackendKind, IoReactor, PalBackend, ReactorConfig};
-use vex_io_runtime::tcp::{ProtocolMode, TcpClient, TcpLoopbackServer};
-use vex_io_runtime::IoError;
+use vuro_io_runtime::dst::{DstConfig, DstRunner, FaultConfig, Ratio};
+use vuro_io_runtime::ring::{BackendKind, IoReactor, PalBackend, ReactorConfig};
+use vuro_io_runtime::tcp::{ProtocolMode, TcpClient, TcpLoopbackServer};
+use vuro_io_runtime::IoError;
 
 #[test]
 fn real_loopback_tcp_keep_alive_http_and_line_echo_through_os_reactor() {
@@ -93,11 +93,11 @@ fn real_loopback_tcp_keep_alive_http_and_line_echo_through_os_reactor() {
     let echo_client = std::thread::spawn(move || {
         let mut client = TcpClient::connect(echo_addr, 8192).expect("connect echo");
         let lines: [&[u8]; 5] = [
-            b"vex-alpha\n",
-            b"vex-beta-zero-copy\n",
-            b"vex-gamma-completion-ring\n",
-            b"vex-delta-64b-aligned\n",
-            b"vex-omega\n",
+            b"vuro-alpha\n",
+            b"vuro-beta-zero-copy\n",
+            b"vuro-gamma-completion-ring\n",
+            b"vuro-delta-64b-aligned\n",
+            b"vuro-omega\n",
         ];
         let mut count = 0usize;
         for _ in 0..4 {

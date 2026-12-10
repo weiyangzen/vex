@@ -5,12 +5,12 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 IO_DIR="$REPO_ROOT/targets/cpu_io/io_runtime"
 PAL_DIR="$REPO_ROOT/platform/pal"
 MEM_DIR="$REPO_ROOT/platform/runtime_mem"
-HEADER="$IO_DIR/include/vex_io.h"
+HEADER="$IO_DIR/include/vuro_io.h"
 C_TEST="$IO_DIR/tests/c_abi_test.c"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 
-echo "=== [CIO-001] VEX Zero-Copy Completion Async Runtime & DST Oracle Gate ==="
+echo "=== [CIO-001] VURO Zero-Copy Completion Async Runtime & DST Oracle Gate ==="
 
 # 1. Verify required crate modules, tests, and C-ABI header exist
 for f in \
@@ -29,7 +29,7 @@ for f in \
     exit 1
   fi
 done
-echo "[OK] Required crate modules, tests, and include/vex_io.h present"
+echo "[OK] Required crate modules, tests, and include/vuro_io.h present"
 
 # 2. Boundary Law check inside targets/cpu_io/io_runtime/ (no sibling leaf references)
 for forbidden in "targets/parallel_gpu" "targets/migrate"; do
@@ -72,7 +72,7 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 cargo test --manifest-path "$IO_DIR/Cargo.toml" --release -- --nocapture
 cargo build --manifest-path "$IO_DIR/Cargo.toml" --release
 
-LOCAL_LIB="$IO_DIR/target/release/libvex_io_runtime.a"
+LOCAL_LIB="$IO_DIR/target/release/libvuro_io_runtime.a"
 if [[ ! -f "$LOCAL_LIB" ]]; then
   echo "FAIL: static archive missing: $LOCAL_LIB" >&2
   exit 1
@@ -80,17 +80,17 @@ fi
 
 NM_SYMS="$(nm -g "$LOCAL_LIB" 2>/dev/null || true)"
 for sym in \
-  vex_io_reactor_create \
-  vex_io_reactor_tick \
-  vex_io_reactor_destroy \
-  vex_io_reactor_acquire_buf \
-  vex_io_reactor_release_buf \
-  vex_io_reactor_submit_nop \
-  vex_io_reactor_submit_read \
-  vex_io_reactor_submit_write \
-  vex_io_reactor_backend_kind \
-  vex_io_reactor_in_flight \
-  vex_io_reactor_completed_total; do
+  vuro_io_reactor_create \
+  vuro_io_reactor_tick \
+  vuro_io_reactor_destroy \
+  vuro_io_reactor_acquire_buf \
+  vuro_io_reactor_release_buf \
+  vuro_io_reactor_submit_nop \
+  vuro_io_reactor_submit_read \
+  vuro_io_reactor_submit_write \
+  vuro_io_reactor_backend_kind \
+  vuro_io_reactor_in_flight \
+  vuro_io_reactor_completed_total; do
   if ! grep -Fq "$sym" <<< "$NM_SYMS"; then
     echo "FAIL: $LOCAL_LIB missing exported C-ABI symbol '$sym'" >&2
     exit 1
@@ -98,7 +98,7 @@ for sym in \
 done
 echo "[OK] Local staticlib ($LOCAL_LIB) exports all required C-ABI symbols"
 
-# 6. Local C11 link & execution test against include/vex_io.h + libvex_io_runtime.a
+# 6. Local C11 link & execution test against include/vuro_io.h + libvuro_io_runtime.a
 CC_BIN="${CC:-clang}"
 C_OUT="$IO_DIR/target/release/c_abi_test"
 EXTRA_LIBS=""
@@ -148,10 +148,10 @@ elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&
     echo \"[REMOTE] \$(uname -srm) | \$(rustc --version) | \$(\$CC_REM --version | head -n 1)\"
     cargo test --manifest-path \"\$IO_REM/Cargo.toml\" --release -- --nocapture
     cargo build --manifest-path \"\$IO_REM/Cargo.toml\" --release
-    LIB=\"\$IO_REM/target/release/libvex_io_runtime.a\"
+    LIB=\"\$IO_REM/target/release/libvuro_io_runtime.a\"
     test -f \"\$LIB\"
     SYMS=\"\$(nm -g \"\$LIB\" 2>/dev/null || true)\"
-    for sym in vex_io_reactor_create vex_io_reactor_tick vex_io_reactor_destroy pal_uring_init; do
+    for sym in vuro_io_reactor_create vuro_io_reactor_tick vuro_io_reactor_destroy pal_uring_init; do
       grep -Fq \"\$sym\" <<< \"\$SYMS\" || { echo \"FAIL: missing symbol \$sym in \$LIB\" >&2; exit 1; }
     done
     \"\$CC_REM\" -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \

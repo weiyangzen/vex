@@ -3,26 +3,26 @@
 version = 4
 
 [[package]]
-name = "vex-codecs"
+name = "vuro-codecs"
 version = "0.1.0"
 dependencies = [
- "vex-io-runtime",
- "vex-pal",
- "vex-runtime-mem",
+ "vuro-io-runtime",
+ "vuro-pal",
+ "vuro-runtime-mem",
 ]
 
 [[package]]
-name = "vex-io-runtime"
+name = "vuro-io-runtime"
 version = "0.1.0"
 dependencies = [
- "vex-pal",
- "vex-runtime-mem",
+ "vuro-pal",
+ "vuro-runtime-mem",
 ]
 
 [[package]]
-name = "vex-pal"
+name = "vuro-pal"
 version = "0.1.0"
 
 [[package]]
-name = "vex-runtime-mem"
+name = "vuro-runtime-mem"
 version = "0.1.0"

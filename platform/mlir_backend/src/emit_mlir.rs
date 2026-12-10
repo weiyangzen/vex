@@ -1,14 +1,14 @@
 //! Decoupled Typed Textual MLIR 20.1.2 Emitter (`C-MLIR`).
 //!
-//! Lowers `vex_hir::HirProgram` into verified textual MLIR 20.1.2 (`func`, `arith`, `scf`,
+//! Lowers `vuro_hir::HirProgram` into verified textual MLIR 20.1.2 (`func`, `arith`, `scf`,
 //! `memref`, `cf`, `llvm`), including `llvm.noalias` columnar kernels, branchless AVX-512
 //! predicated updates, register-interchanged temporal SoA loops, and parallel module sharding.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fmt::Write;
 
-use vex_frontend::Effect;
-use vex_hir::{
+use vuro_frontend::Effect;
+use vuro_hir::{
     BlockId, CountedLoop, FusedLoop, HirBinOp, HirFnId, HirFunction, HirOp, HirOpNode, HirProgram,
     HirType, LocalId, OpId, ReductionKind, StructLayout, SubExprRegion, Terminator,
 };
@@ -62,17 +62,17 @@ enum RuntimeDecl {
 impl RuntimeDecl {
     fn mlir_decl(self) -> &'static str {
         match self {
-            Self::SoaTableLen => "  func.func private @vex_soa_table_len(!llvm.ptr) -> i64\n",
-            Self::SoaTableColPtr => "  func.func private @vex_soa_table_col_ptr(!llvm.ptr, i64) -> !llvm.ptr\n",
-            Self::SoaTableResize => "  func.func private @vex_soa_table_resize(!llvm.ptr, i64) -> i1\n",
-            Self::PoolAlloc => "  func.func private @vex_pool_alloc(!llvm.ptr, !llvm.ptr) -> i64\n",
-            Self::PoolGet => "  func.func private @vex_pool_get(!llvm.ptr, i64) -> !llvm.ptr\n",
-            Self::PoolFree => "  func.func private @vex_pool_free(!llvm.ptr, i64) -> i1\n",
-            Self::PoolLen => "  func.func private @vex_pool_len(!llvm.ptr) -> i64\n",
-            Self::ArenaAlloc => "  func.func private @vex_arena_alloc(!llvm.ptr, i64, i64) -> !llvm.ptr\n",
-            Self::PerceusDup => "  func.func private @vex_perceus_dup(!llvm.ptr)\n",
-            Self::PerceusDrop => "  func.func private @vex_perceus_drop(!llvm.ptr) -> i1\n",
-            Self::PerceusDropReuse => "  func.func private @vex_perceus_drop_reuse(!llvm.ptr) -> !llvm.ptr\n",
+            Self::SoaTableLen => "  func.func private @vuro_soa_table_len(!llvm.ptr) -> i64\n",
+            Self::SoaTableColPtr => "  func.func private @vuro_soa_table_col_ptr(!llvm.ptr, i64) -> !llvm.ptr\n",
+            Self::SoaTableResize => "  func.func private @vuro_soa_table_resize(!llvm.ptr, i64) -> i1\n",
+            Self::PoolAlloc => "  func.func private @vuro_pool_alloc(!llvm.ptr, !llvm.ptr) -> i64\n",
+            Self::PoolGet => "  func.func private @vuro_pool_get(!llvm.ptr, i64) -> !llvm.ptr\n",
+            Self::PoolFree => "  func.func private @vuro_pool_free(!llvm.ptr, i64) -> i1\n",
+            Self::PoolLen => "  func.func private @vuro_pool_len(!llvm.ptr) -> i64\n",
+            Self::ArenaAlloc => "  func.func private @vuro_arena_alloc(!llvm.ptr, i64, i64) -> !llvm.ptr\n",
+            Self::PerceusDup => "  func.func private @vuro_perceus_dup(!llvm.ptr)\n",
+            Self::PerceusDrop => "  func.func private @vuro_perceus_drop(!llvm.ptr) -> i1\n",
+            Self::PerceusDropReuse => "  func.func private @vuro_perceus_drop_reuse(!llvm.ptr) -> !llvm.ptr\n",
         }
     }
 }
@@ -107,7 +107,7 @@ impl<'a> ModuleEmitCtx<'a> {
     }
     fn intern_str(&mut self, s: &str) -> String {
         if let Some(sym) = self.str_dedup.get(s) { return sym.clone(); }
-        let sym = format!("__vex_str_{}", self.str_globals.len());
+        let sym = format!("__vuro_str_{}", self.str_globals.len());
         self.str_globals.push((sym.clone(), s.to_string()));
         self.str_dedup.insert(s.to_string(), sym.clone());
         sym
@@ -121,7 +121,7 @@ impl<'a> ModuleEmitCtx<'a> {
     }
     fn finish(mut self) -> String {
         let mut out = String::with_capacity(self.functions_body.len() + self.outlined_kernels.len() + 1024);
-        writeln!(out, "// VEX Typed Textual MLIR 20.1.2 (dialects: func, arith, scf, memref, cf, llvm)").unwrap();
+        writeln!(out, "// VURO Typed Textual MLIR 20.1.2 (dialects: func, arith, scf, memref, cf, llvm)").unwrap();
         if let Some(tag) = &self.opts.module_tag { writeln!(out, "// shard: {tag}").unwrap(); }
         writeln!(out, "module {{").unwrap();
         for (sym, text) in &self.str_globals {
@@ -532,7 +532,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
 
         let tbl_ptr = self.emit_local_load(tw.fl.table_local, ind);
         let len_i64 = self.fresh("tlen");
-        writeln!(self.buf, "{ind}{len_i64} = func.call @vex_soa_table_len({tbl_ptr}) : (!llvm.ptr) -> i64").unwrap();
+        writeln!(self.buf, "{ind}{len_i64} = func.call @vuro_soa_table_len({tbl_ptr}) : (!llvm.ptr) -> i64").unwrap();
 
         let mut cols: Vec<(u32, HirType)> = tw.fl.col_accesses.iter().map(|a| (a.col_idx, a.elem_ty.clone())).collect();
         cols.sort_by_key(|(c, _)| *c);
@@ -545,7 +545,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
             let ci = self.fresh("col");
             let cp = self.fresh("cptr");
             writeln!(self.buf, "{ind}{ci} = arith.constant {c} : i64").unwrap();
-            writeln!(self.buf, "{ind}{cp} = func.call @vex_soa_table_col_ptr({tbl_ptr}, {ci}) : (!llvm.ptr, i64) -> !llvm.ptr").unwrap();
+            writeln!(self.buf, "{ind}{cp} = func.call @vuro_soa_table_col_ptr({tbl_ptr}, {ci}) : (!llvm.ptr, i64) -> !llvm.ptr").unwrap();
             call_args.push(cp);
             call_tys.push("!llvm.ptr".into());
         }
@@ -561,7 +561,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
             call_tys.push(self.mlir_ty(&self.func.ops[oid.index()].ty));
         }
 
-        let ksym = format!("__vex_fused_steps_{}_op{}", self.sym, tw.fl_oid.0);
+        let ksym = format!("__vuro_fused_steps_{}_op{}", self.sym, tw.fl_oid.0);
         let kir = emit_outlined_temporal_kernel(&ksym, tw.fl, &cols, &outer_ids, tw.const_steps, self.func, self.structs());
         self.mctx.outlined_kernels.push_str(&kir);
         writeln!(self.buf, "{ind}func.call @{ksym}({}) : ({}) -> ()", call_args.join(", "), call_tys.join(", ")).unwrap();
@@ -770,7 +770,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
                 let (pool, vv, vty) = (self.emit_local_load(*pool_local, ind), self.lookup_val(*val, rctx), self.mlir_ty(&ops[val.index()].ty));
                 let (c1, tmp, h) = (self.fresh("c1"), self.fresh("ptmp"), self.fresh("h"));
                 writeln!(self.buf, "{ind}{c1} = arith.constant 1 : i64\n{ind}{tmp} = llvm.alloca {c1} x {vty} : (i64) -> !llvm.ptr\n{ind}llvm.store {vv}, {tmp} : {vty}, !llvm.ptr").unwrap();
-                writeln!(self.buf, "{ind}{h} = func.call @vex_pool_alloc({pool}, {tmp}) : (!llvm.ptr, !llvm.ptr) -> i64").unwrap();
+                writeln!(self.buf, "{ind}{h} = func.call @vuro_pool_alloc({pool}, {tmp}) : (!llvm.ptr, !llvm.ptr) -> i64").unwrap();
                 Some(h)
             }
             HirOp::PoolGet { pool, handle } => {
@@ -779,7 +779,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
                 let (ptr, null, ok, res) = (self.fresh("pg"), self.fresh("null"), self.fresh("nn"), self.fresh("popt"));
                 let opt_ty = self.mlir_ty(&node.ty);
                 let inner_ty = match &node.ty { HirType::Option(i) => self.mlir_ty(i), _ => "i64".into() };
-                writeln!(self.buf, "{ind}{ptr} = func.call @vex_pool_get({pv}, {hv}) : (!llvm.ptr, i64) -> !llvm.ptr").unwrap();
+                writeln!(self.buf, "{ind}{ptr} = func.call @vuro_pool_get({pv}, {hv}) : (!llvm.ptr, i64) -> !llvm.ptr").unwrap();
                 writeln!(self.buf, "{ind}{null} = llvm.mlir.zero : !llvm.ptr\n{ind}{ok} = llvm.icmp \"ne\" {ptr}, {null} : !llvm.ptr").unwrap();
                 writeln!(self.buf, "{ind}{res} = scf.if {ok} -> ({opt_ty}) {{").unwrap();
                 let (lv, u1, tr, s1, s2) = (self.fresh("pv"), self.fresh("pu"), self.fresh("pt"), self.fresh("ps"), self.fresh("ps"));
@@ -791,26 +791,26 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
             HirOp::PoolFree { pool_local, handle } => {
                 self.mctx.require_rt(RuntimeDecl::PoolFree);
                 let (pool, hv, out) = (self.emit_local_load(*pool_local, ind), self.lookup_val(*handle, rctx), self.fresh("pf"));
-                writeln!(self.buf, "{ind}{out} = func.call @vex_pool_free({pool}, {hv}) : (!llvm.ptr, i64) -> i1").unwrap();
+                writeln!(self.buf, "{ind}{out} = func.call @vuro_pool_free({pool}, {hv}) : (!llvm.ptr, i64) -> i1").unwrap();
                 Some(out)
             }
             HirOp::PoolLen(p) => {
                 self.mctx.require_rt(RuntimeDecl::PoolLen);
                 let (pv, out) = (self.lookup_val(*p, rctx), self.fresh("plen"));
-                writeln!(self.buf, "{ind}{out} = func.call @vex_pool_len({pv}) : (!llvm.ptr) -> i64").unwrap();
+                writeln!(self.buf, "{ind}{out} = func.call @vuro_pool_len({pv}) : (!llvm.ptr) -> i64").unwrap();
                 Some(out)
             }
             HirOp::ArenaAlloc { arena_local, size, align, .. } => {
                 self.mctx.require_rt(RuntimeDecl::ArenaAlloc);
                 let (a, sz, al, out) = (self.emit_local_load(*arena_local, ind), self.fresh("asz"), self.fresh("aal"), self.fresh("ap"));
                 writeln!(self.buf, "{ind}{sz} = arith.constant {size} : i64\n{ind}{al} = arith.constant {align} : i64").unwrap();
-                writeln!(self.buf, "{ind}{out} = func.call @vex_arena_alloc({a}, {sz}, {al}) : (!llvm.ptr, i64, i64) -> !llvm.ptr").unwrap();
+                writeln!(self.buf, "{ind}{out} = func.call @vuro_arena_alloc({a}, {sz}, {al}) : (!llvm.ptr, i64, i64) -> !llvm.ptr").unwrap();
                 Some(out)
             }
             HirOp::TableLen(t) => {
                 self.mctx.require_rt(RuntimeDecl::SoaTableLen);
                 let (tv, out) = (self.lookup_val(*t, rctx), self.fresh("tlen"));
-                writeln!(self.buf, "{ind}{out} = func.call @vex_soa_table_len({tv}) : (!llvm.ptr) -> i64").unwrap();
+                writeln!(self.buf, "{ind}{out} = func.call @vuro_soa_table_len({tv}) : (!llvm.ptr) -> i64").unwrap();
                 Some(out)
             }
             HirOp::TableGet { table, row_idx } => {
@@ -836,7 +836,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
                 self.mctx.require_rt(RuntimeDecl::SoaTableColPtr);
                 let (tv, rv) = (self.emit_local_load(*table_local, ind), self.lookup_val(*row_val, rctx));
                 let (len, c1, nlen, ok) = (self.fresh("tl"), self.fresh("c1"), self.fresh("nl"), self.fresh("ok"));
-                writeln!(self.buf, "{ind}{len} = func.call @vex_soa_table_len({tv}) : (!llvm.ptr) -> i64\n{ind}{c1} = arith.constant 1 : i64\n{ind}{nlen} = arith.addi {len}, {c1} : i64\n{ind}{ok} = func.call @vex_soa_table_resize({tv}, {nlen}) : (!llvm.ptr, i64) -> i1").unwrap();
+                writeln!(self.buf, "{ind}{len} = func.call @vuro_soa_table_len({tv}) : (!llvm.ptr) -> i64\n{ind}{c1} = arith.constant 1 : i64\n{ind}{nlen} = arith.addi {len}, {c1} : i64\n{ind}{ok} = func.call @vuro_soa_table_resize({tv}, {nlen}) : (!llvm.ptr, i64) -> i1").unwrap();
                 if let HirType::Struct(sid) = ops[row_val.index()].ty {
                     let sty = mlir_struct_type(sid, self.structs());
                     for f in self.structs()[sid as usize].fields.clone() {
@@ -866,7 +866,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
             HirOp::ContractAssert { cond, label, .. } => {
                 if self.mctx.opts.emit_contract_asserts {
                     let cv = self.lookup_val(*cond, rctx);
-                    writeln!(self.buf, "{ind}cf.assert {cv}, \"VEX contract {}\"", label.replace('"', "'")).unwrap();
+                    writeln!(self.buf, "{ind}cf.assert {cv}, \"VURO contract {}\"", label.replace('"', "'")).unwrap();
                 }
                 None
             }
@@ -874,7 +874,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
                 if is_opaque_handle_type(&ops[value.index()].ty) {
                     self.mctx.require_rt(RuntimeDecl::PerceusDup);
                     let vv = self.lookup_val(*value, rctx);
-                    writeln!(self.buf, "{ind}func.call @vex_perceus_dup({vv}) : (!llvm.ptr) -> ()").unwrap();
+                    writeln!(self.buf, "{ind}func.call @vuro_perceus_dup({vv}) : (!llvm.ptr) -> ()").unwrap();
                 }
                 None
             }
@@ -882,7 +882,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
                 if is_opaque_handle_type(&ops[value.index()].ty) {
                     self.mctx.require_rt(RuntimeDecl::PerceusDrop);
                     let (vv, d) = (self.lookup_val(*value, rctx), self.fresh("dr"));
-                    writeln!(self.buf, "{ind}{d} = func.call @vex_perceus_drop({vv}) : (!llvm.ptr) -> i1").unwrap();
+                    writeln!(self.buf, "{ind}{d} = func.call @vuro_perceus_drop({vv}) : (!llvm.ptr) -> i1").unwrap();
                 }
                 None
             }
@@ -894,7 +894,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
                     writeln!(self.buf, "{ind}{tok} = llvm.mlir.zero : !llvm.ptr").unwrap();
                 } else if is_opaque_handle_type(vty) {
                     self.mctx.require_rt(RuntimeDecl::PerceusDropReuse);
-                    writeln!(self.buf, "{ind}{tok} = func.call @vex_perceus_drop_reuse({vv}) : (!llvm.ptr) -> !llvm.ptr").unwrap();
+                    writeln!(self.buf, "{ind}{tok} = func.call @vuro_perceus_drop_reuse({vv}) : (!llvm.ptr) -> !llvm.ptr").unwrap();
                 } else {
                     writeln!(self.buf, "{ind}{tok} = llvm.mlir.zero : !llvm.ptr").unwrap();
                 }
@@ -967,7 +967,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
 
     fn emit_raw_col_load(&mut self, tbl: &str, col: u32, ty: &HirType, row: &str, ind: &str) -> String {
         let (ci, cp, ep, raw, rty) = (self.fresh("ci"), self.fresh("cp"), self.fresh("cep"), self.fresh("cl"), mlir_col_memref_elem_type(ty));
-        writeln!(self.buf, "{ind}{ci} = arith.constant {col} : i64\n{ind}{cp} = func.call @vex_soa_table_col_ptr({tbl}, {ci}) : (!llvm.ptr, i64) -> !llvm.ptr\n{ind}{ep} = llvm.getelementptr {cp}[{row}] : (!llvm.ptr, i64) -> !llvm.ptr, {rty}\n{ind}{raw} = llvm.load {ep} : !llvm.ptr -> {rty}").unwrap();
+        writeln!(self.buf, "{ind}{ci} = arith.constant {col} : i64\n{ind}{cp} = func.call @vuro_soa_table_col_ptr({tbl}, {ci}) : (!llvm.ptr, i64) -> !llvm.ptr\n{ind}{ep} = llvm.getelementptr {cp}[{row}] : (!llvm.ptr, i64) -> !llvm.ptr, {rty}\n{ind}{raw} = llvm.load {ep} : !llvm.ptr -> {rty}").unwrap();
         if *ty == HirType::Bool {
             let (z, b) = (self.fresh("cz"), self.fresh("cb"));
             writeln!(self.buf, "{ind}{z} = arith.constant 0 : i8\n{ind}{b} = arith.cmpi ne, {raw}, {z} : i8").unwrap();
@@ -977,7 +977,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
 
     fn emit_raw_col_store(&mut self, tbl: &str, col: u32, ty: &HirType, row: &str, val: &str, ind: &str) {
         let (ci, cp, ep, rty) = (self.fresh("ci"), self.fresh("cp"), self.fresh("cep"), mlir_col_memref_elem_type(ty));
-        writeln!(self.buf, "{ind}{ci} = arith.constant {col} : i64\n{ind}{cp} = func.call @vex_soa_table_col_ptr({tbl}, {ci}) : (!llvm.ptr, i64) -> !llvm.ptr\n{ind}{ep} = llvm.getelementptr {cp}[{row}] : (!llvm.ptr, i64) -> !llvm.ptr, {rty}").unwrap();
+        writeln!(self.buf, "{ind}{ci} = arith.constant {col} : i64\n{ind}{cp} = func.call @vuro_soa_table_col_ptr({tbl}, {ci}) : (!llvm.ptr, i64) -> !llvm.ptr\n{ind}{ep} = llvm.getelementptr {cp}[{row}] : (!llvm.ptr, i64) -> !llvm.ptr, {rty}").unwrap();
         if *ty == HirType::Bool {
             let b8 = self.fresh("b8");
             writeln!(self.buf, "{ind}{b8} = arith.extui {val} : i1 to i8\n{ind}llvm.store {b8}, {ep} : i8, !llvm.ptr").unwrap();
@@ -986,7 +986,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
         }
     }
 
-    fn emit_call(&mut self, callee: HirFnId, args: &[vex_hir::CallOperand], ret_ty: &HirType, rctx: Option<&RegionEnv<'_>>, ind: &str) -> Option<String> {
+    fn emit_call(&mut self, callee: HirFnId, args: &[vuro_hir::CallOperand], ret_ty: &HirType, rctx: Option<&RegionEnv<'_>>, ind: &str) -> Option<String> {
         self.mctx.require_callee(callee);
         let tf = &self.mctx.hir.functions[callee.index()];
         let csym = mangle_fn_name(tf);
@@ -1041,7 +1041,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
 
     fn emit_fused_column_loop(&mut self, op_id: OpId, fl: &'a FusedLoop, ret_ty: &HirType, ind: &str) -> Option<String> {
         self.mctx.require_rt(RuntimeDecl::SoaTableColPtr);
-        let ksym = format!("__vex_fused_{}_op{}", self.sym, op_id.0);
+        let ksym = format!("__vuro_fused_{}_op{}", self.sym, op_id.0);
         let (tbl_ptr, len_i64) = (self.emit_local_load(fl.table_local, ind), self.get_op_val(fl.bound_len));
         let mut cols: Vec<(u32, HirType)> = fl.col_accesses.iter().map(|a| (a.col_idx, a.elem_ty.clone())).collect();
         cols.sort_by_key(|(c, _)| *c);
@@ -1051,7 +1051,7 @@ impl<'m, 'a> FnEmitter<'m, 'a> {
         let (mut cargs, mut ctys) = (vec![len_i64], vec!["i64".to_string()]);
         for &(c, _) in &cols {
             let (ci, cp) = (self.fresh("col"), self.fresh("cptr"));
-            writeln!(self.buf, "{ind}{ci} = arith.constant {c} : i64\n{ind}{cp} = func.call @vex_soa_table_col_ptr({tbl_ptr}, {ci}) : (!llvm.ptr, i64) -> !llvm.ptr").unwrap();
+            writeln!(self.buf, "{ind}{ci} = arith.constant {c} : i64\n{ind}{cp} = func.call @vuro_soa_table_col_ptr({tbl_ptr}, {ci}) : (!llvm.ptr, i64) -> !llvm.ptr").unwrap();
             cargs.push(cp);
             ctys.push("!llvm.ptr".into());
         }

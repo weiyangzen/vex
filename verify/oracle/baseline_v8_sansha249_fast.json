@@ -1,5 +1,5 @@
 {
-  "schema_version": "vex-oracle-receipt/v1",
+  "schema_version": "vuro-oracle-receipt/v1",
   "b3_stats": "on",
   "timestamp_utc": "2026-12-07T17:12:00.682629+00:00",
   "run_kind": "baseline_only",

@@ -1,4 +1,4 @@
-//! `vex-edge-serve` — Dogfood Phase 1 `.vx` -> N-API v8 builder & Multi-Tenant Edge Sandbox Runner.
+//! `vuro-edge-serve` — Dogfood Phase 1 `.vuro` -> N-API v8 builder & Multi-Tenant Edge Sandbox Runner.
 
 pub mod bridge_c;
 pub mod build_napi;

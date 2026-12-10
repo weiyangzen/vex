@@ -5,10 +5,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WEB_DIR="$REPO_ROOT/targets/migrate/web_plug"
 GATE_PATH="$REPO_ROOT/verify/gates/MIG-004.sh"
 RECEIPT_LOCAL="$WEB_DIR/web_plug_receipt_sansha249.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 
-echo "=== [MIG-004] vex-web Browser & Future-Browser Layer Gate ==="
+echo "=== [MIG-004] vuro-web Browser & Future-Browser Layer Gate ==="
 
 # 1. Boundary Law audit inside targets/migrate/web_plug/
 for forbidden in "targets/cpu_io" "targets/parallel_gpu"; do
@@ -27,7 +27,7 @@ fi
 python3 - "$WEB_DIR/Cargo.toml" <<'PY'
 import pathlib, sys
 txt = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-assert 'name = "vex-web"' in txt, 'Cargo.toml must declare name = "vex-web"'
+assert 'name = "vuro-web"' in txt, 'Cargo.toml must declare name = "vuro-web"'
 assert "[dependencies]" in txt, "Cargo.toml must contain [dependencies]"
 deps = txt.split("[dependencies]", 1)[1].split("[", 1)[0]
 non_empty = [l.strip() for l in deps.splitlines() if l.strip() and not l.strip().startswith("#")]
@@ -39,7 +39,7 @@ PY
 WEB_LOC="$(
   find "$WEB_DIR" -path "$WEB_DIR/target" -prune -o -type f \
     \( -name '*.rs' -o -name '*.toml' -o -name '*.webidl' -o -name '*.wit' \
-       -o -name '*.mjs' -o -name '*.ts' -o -name '*.h' -o -name '*.vx' -o -name '*.wgsl' \) \
+       -o -name '*.mjs' -o -name '*.ts' -o -name '*.h' -o -name '*.vuro' -o -name '*.wgsl' \) \
     -print0 | xargs -0 wc -l | tail -n 1 | awk '{print $1}'
 )"
 GATE_LOC="$(wc -l < "$GATE_PATH" | tr -d ' ')"
@@ -63,7 +63,7 @@ if ! rustc --version >/dev/null 2>&1 || ! cargo --version >/dev/null 2>&1; then
   fi
 fi
 
-NODE_LOCAL="${VEX_LOCAL_NODE:-$(command -v node || true)}"
+NODE_LOCAL="${VURO_LOCAL_NODE:-$(command -v node || true)}"
 if [[ -z "$NODE_LOCAL" ]]; then
   echo "FAIL: local node binary not found" >&2
   exit 1
@@ -72,10 +72,10 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version) | node=$($
 
 # 5. Local release tests + binary build
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$WEB_DIR/Cargo.toml" --release -- --nocapture
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$WEB_DIR/Cargo.toml" --release --bin vex-web
-LOCAL_BIN="$WEB_DIR/target/release/vex-web"
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$WEB_DIR/Cargo.toml" --release --bin vuro-web
+LOCAL_BIN="$WEB_DIR/target/release/vuro-web"
 
-TMP_LOCAL="$(mktemp -d /tmp/vex_mig004_local_XXXXXX)"
+TMP_LOCAL="$(mktemp -d /tmp/vuro_mig004_local_XXXXXX)"
 trap 'rm -rf "$TMP_LOCAL"' EXIT
 
 # 6. Local bundle + WebIDL/WIT bindgen + WGSL validation
@@ -86,7 +86,7 @@ trap 'rm -rf "$TMP_LOCAL"' EXIT
 
 # 7. Verify all 3 specs produced all 5 artifact files + C11 strict compile + Lean 4 zero-gap check
 for stem in dom_scene fetch_streams webgpu_compute; do
-  for ext in .vx .mjs .d.ts _native_host.h; do
+  for ext in .vuro .mjs .d.ts _native_host.h; do
     [[ -s "$TMP_LOCAL/bindgen/${stem}${ext}" ]] || { echo "FAIL: missing ${stem}${ext}" >&2; exit 1; }
   done
   cc -std=c11 -Wall -Wextra -Werror -x c -fsyntax-only "$TMP_LOCAL/bindgen/${stem}_native_host.h"
@@ -96,7 +96,7 @@ cat > "$TMP_LOCAL/all_hosts.c" <<'C_EOF'
 #include "dom_scene_native_host.h"
 #include "fetch_streams_native_host.h"
 #include "webgpu_compute_native_host.h"
-int vex_native_host_composition_check(void) { return 0; }
+int vuro_native_host_composition_check(void) { return 0; }
 C_EOF
 cc -std=c11 -Wall -Wextra -Werror -I"$TMP_LOCAL/bindgen" -fsyntax-only "$TMP_LOCAL/all_hosts.c"
 echo "[OK] Local C11 -Wall -Wextra -Werror header check passed (individual + composed)"
@@ -118,22 +118,22 @@ echo "[OK] Generated Lean 4 contracts verified (zero sorry/axiom/native_decide; 
   --verify \
   --dist "$TMP_LOCAL/dist" \
   --bindgen-dir "$TMP_LOCAL/bindgen" \
-  --vex-web-bin "$LOCAL_BIN"
+  --vuro-web-bin "$LOCAL_BIN"
 echo "[OK] Local Node v22 live V8 WebAssembly + native parity + epoch guard passed"
 
 # 9. Remote sansha-249 Linux x86_64 verification + paired ABBA/BAAB (N=7) benchmark under flock
 read -r -d '' LINUX_WEB_SCRIPT <<'REMOTE_EOF' || true
 set -euo pipefail
 WEB_ROOT="$1"
-NODE22="${VEX_REMOTE_NODE:-$HOME/opt/node22/bin/node}"
+NODE22="${VURO_REMOTE_NODE:-$HOME/opt/node22/bin/node}"
 export PATH="$HOME/.cargo/bin:$PATH"
 
 echo "[LINUX] $(uname -srm) | nproc=$(nproc) | $(rustc --version) | node=$($NODE22 --version)"
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$WEB_ROOT/Cargo.toml" --release -- --nocapture
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$WEB_ROOT/Cargo.toml" --release --bin vex-web
-BIN="$WEB_ROOT/target/release/vex-web"
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$WEB_ROOT/Cargo.toml" --release --bin vuro-web
+BIN="$WEB_ROOT/target/release/vuro-web"
 
-OUT_DIR="/tmp/vex_mig004_remote_$$"
+OUT_DIR="/tmp/vuro_mig004_remote_$$"
 trap 'rm -rf "$OUT_DIR"' EXIT
 
 "$BIN" bundle --out-dir "$OUT_DIR/dist"
@@ -148,11 +148,11 @@ echo "[LINUX] C11 -Wall -Wextra -Werror native host header checks passed"
   --verify \
   --dist "$OUT_DIR/dist" \
   --bindgen-dir "$OUT_DIR/bindgen" \
-  --vex-web-bin "$BIN"
+  --vuro-web-bin "$BIN"
 echo "[LINUX] Live V8 WebAssembly + native C-ABI parity + memory.grow guard passed"
 
-echo "=== [MIG-004] Running paired ABBA/BAAB (N=7) benchmark under flock /tmp/vex_bench.lock ==="
-flock /tmp/vex_bench.lock "$NODE22" "$WEB_ROOT/tests/web_plug_test.mjs" \
+echo "=== [MIG-004] Running paired ABBA/BAAB (N=7) benchmark under flock /tmp/vuro_bench.lock ==="
+flock /tmp/vuro_bench.lock "$NODE22" "$WEB_ROOT/tests/web_plug_test.mjs" \
   --bench \
   --dist "$OUT_DIR/dist" \
   --trials 7 \
@@ -178,7 +178,7 @@ fi
 python3 - "$RECEIPT_LOCAL" <<'PY'
 import json, pathlib, sys
 r = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-assert r["schema_version"] == "vex-web-plug-receipt/v1", r["schema_version"]
+assert r["schema_version"] == "vuro-web-plug-receipt/v1", r["schema_version"]
 assert r["protocol"] == "paired_ABBA_BAAB", r["protocol"]
 assert r["trials_n"] == 7, r["trials_n"]
 assert r["parity_verified"] is True

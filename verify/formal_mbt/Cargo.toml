@@ -1,8 +1,8 @@
 [package]
-name = "vex-formal-mbt"
+name = "vuro-formal-mbt"
 version = "0.1.0"
 edition = "2021"
-description = "Lean 4-guided lock-step model-based testing (MBT), 3-way semantic differential oracle, and delta-shrinking reducer for VEX (PLT-010)"
+description = "Lean 4-guided lock-step model-based testing (MBT), 3-way semantic differential oracle, and delta-shrinking reducer for VURO (PLT-010)"
 license = "Apache-2.0"
 
 [[bin]]
@@ -10,10 +10,10 @@ name = "formal_mbt"
 path = "src/main.rs"
 
 [dependencies]
-vex-hardening = { path = "../../platform/hardening" }
-vex-runtime-mem = { path = "../../platform/runtime_mem" }
-vex-pal = { path = "../../platform/pal" }
-vex-io-runtime = { path = "../../targets/cpu_io/io_runtime" }
+vuro-hardening = { path = "../../platform/hardening" }
+vuro-runtime-mem = { path = "../../platform/runtime_mem" }
+vuro-pal = { path = "../../platform/pal" }
+vuro-io-runtime = { path = "../../targets/cpu_io/io_runtime" }
 
 [profile.release]
 opt-level = 2

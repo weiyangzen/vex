@@ -4,10 +4,10 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HIR_DIR="$REPO_ROOT/platform/hir"
 GATE_PATH="$REPO_ROOT/verify/gates/PLT-006.sh"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_DIR="${VEX_REMOTE_HIR_DIR:-vex-work/platform/hir}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_DIR="${VURO_REMOTE_HIR_DIR:-vuro-work/platform/hir}"
 
-echo "=== [PLT-006] VexHIR Semantic Mid-End Optimizer Gate ==="
+echo "=== [PLT-006] VuroHIR Semantic Mid-End Optimizer Gate ==="
 
 # 1. Boundary Law audit inside platform/hir/
 for forbidden in "targets/cpu_io" "targets/parallel_gpu" "targets/migrate"; do
@@ -22,7 +22,7 @@ echo "[OK] Boundary Law clean in platform/hir/"
 python3 - "$HIR_DIR/Cargo.toml" <<'PY'
 import pathlib, re, sys
 txt = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-assert 'name = "vex-hir"' in txt, "Cargo.toml must declare name = \"vex-hir\""
+assert 'name = "vuro-hir"' in txt, "Cargo.toml must declare name = \"vuro-hir\""
 deps = txt.split("[dependencies]", 1)[1].split("[", 1)[0]
 for raw in deps.splitlines():
     line = raw.strip()
@@ -79,14 +79,14 @@ if [[ "$(uname -s)" == "Linux" ]]; then
   echo "[OK] Already running natively on Linux ($(nproc) threads)"
 elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&1; then
   echo "=== [PLT-006] Syncing platform/hir to $REMOTE_HOST:~/$REMOTE_DIR for 32-thread 9950X3D2 tests ==="
-  ssh "$REMOTE_HOST" "mkdir -p ~/$REMOTE_DIR ~/vex-work/platform/frontend ~/vex-work/platform/runtime_mem"
+  ssh "$REMOTE_HOST" "mkdir -p ~/$REMOTE_DIR ~/vuro-work/platform/frontend ~/vuro-work/platform/runtime_mem"
   if command -v rsync >/dev/null 2>&1; then
     rsync -az --delete --exclude 'target/' --exclude 'Cargo.lock' \
       "$HIR_DIR/" "$REMOTE_HOST:~/$REMOTE_DIR/"
     rsync -az --exclude 'target/' --exclude 'Cargo.lock' \
-      "$REPO_ROOT/platform/frontend/" "$REMOTE_HOST:~/vex-work/platform/frontend/"
+      "$REPO_ROOT/platform/frontend/" "$REMOTE_HOST:~/vuro-work/platform/frontend/"
     rsync -az --exclude 'target/' --exclude 'Cargo.lock' \
-      "$REPO_ROOT/platform/runtime_mem/" "$REMOTE_HOST:~/vex-work/platform/runtime_mem/"
+      "$REPO_ROOT/platform/runtime_mem/" "$REMOTE_HOST:~/vuro-work/platform/runtime_mem/"
   else
     tar -C "$HIR_DIR" --exclude='target' --exclude='Cargo.lock' -cf - . \
       | ssh "$REMOTE_HOST" "rm -rf ~/$REMOTE_DIR/* && tar -C ~/$REMOTE_DIR -xf -"

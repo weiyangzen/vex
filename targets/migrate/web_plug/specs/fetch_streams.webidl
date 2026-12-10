@@ -1,4 +1,4 @@
-// VEX WebIDL Specification: Fetch & Zero-Copy Byte Streams
+// VURO WebIDL Specification: Fetch & Zero-Copy Byte Streams
 // Maps Promise<T> -> effect(async), stream mutations -> effect(io), queries -> effect(pure).
 
 enum StreamState {

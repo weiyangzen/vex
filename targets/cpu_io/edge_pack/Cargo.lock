@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "vex-edge-pack"
+name = "vuro-edge-pack"
 version = "0.1.0"

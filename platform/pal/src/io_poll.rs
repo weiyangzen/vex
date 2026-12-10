@@ -573,11 +573,11 @@ mod tests {
         use std::fs::OpenOptions;
         use std::os::unix::io::AsRawFd;
 
-        let path = std::env::temp_dir().join(format!("vex_pal_io_{}_{}.bin", std::process::id(), crate::clock::now_ns()));
+        let path = std::env::temp_dir().join(format!("vuro_pal_io_{}_{}.bin", std::process::id(), crate::clock::now_ns()));
         let file = OpenOptions::new().create(true).truncate(true).read(true).write(true).open(&path).expect("open");
         let fd = file.as_raw_fd() as RawFdHandle;
         let mut ring = CompletionRing::new(32).expect("ring");
-        let payload = b"VEX-PAL-NATIVE-IO-ROUNDTRIP-PAYLOAD-2026!";
+        let payload = b"VURO-PAL-NATIVE-IO-ROUNDTRIP-PAYLOAD-2026!";
         let offset = 128u64;
 
         unsafe {

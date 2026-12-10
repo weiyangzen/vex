@@ -1,0 +1,239 @@
+module web::scene_grid;
+
+extern webidl "canvas2d.webidl" as canvas2d;
+extern host fn vuro_table_new_GridCell(cap: u64) -> Table<GridCell> effect(io);
+extern host fn vuro_buf_new_u32(cap: u64) -> Buffer<u32> effect(io);
+extern host fn vuro_print_u32(v: u32) -> void effect(io);
+
+signal dt_ms: f32 = 16.0f32;
+signal brush_x: f32 = 50.0f32;
+signal brush_y: f32 = 50.0f32;
+
+derived dt_sec: f32 = dt_ms * 0.001f32;
+derived decay: f32 = 1.0f32 - dt_sec * 0.5f32;
+derived brush_power: f32 = 0.25f32 + dt_sec * 15.0f32;
+
+struct GridCell {
+    x: f32,
+    y: f32,
+    vx: f32,
+    vy: f32,
+    heat: f32,
+    mask: u8,
+}
+
+// Unreferenced legacy helper to prove export-root dead-function elimination in vuro-wasm.
+fn dead_legacy_color_lut(seed: u32) -> u32 effect(pure) {
+    let mixed: u32 = (seed ^ 0x5A5A5A5Au32) * 1664525u32 + 1013904223u32;
+    return mixed ^ (mixed >> 16u32);
+}
+
+@export(web)
+fn init_crc32_table(lut: inout Slice<u32>) -> u32 effect(pure) {
+    let z0: u32 = 0u32;
+    let z256: u32 = 256u32;
+    let z8: u32 = 8u32;
+    for i in z0..z256 {
+        let mut c: u32 = i;
+        for _bit in z0..z8 {
+            let m: u32 = 0u32 - (c & 1u32);
+            c = (c >> 1u32) ^ (0xEDB88320u32 & m);
+        }
+        lut[i] = c;
+    }
+    return 256u32;
+}
+
+@export(web)
+fn init_scene_grid(cells: inout Table<GridCell>, pixels: inout Slice<u32>, grid_dim: u32) -> u32
+    effect(pure)
+    pre(grid_dim > 0u32)
+{
+    let r0: u32 = 0u32;
+    for row in r0..grid_dim {
+        let c0: u32 = 0u32;
+        for col in c0..grid_dim {
+            let idx: u32 = row * grid_dim + col;
+            let h: u32 = (idx * 2654435761u32) ^ 0x9E3779B9u32;
+            let gx: f32 = to_f32(col) + 0.5f32;
+            let gy: f32 = to_f32(row) + 0.5f32;
+            let gvx: f32 = (to_f32(h & 255u32) - 128.0f32) * 0.0625f32;
+            let gvy: f32 = (to_f32((h >> 8u32) & 255u32) - 128.0f32) * 0.0625f32;
+            let dx: f32 = gx - 50.0f32;
+            let dy: f32 = gy - 50.0f32;
+            let dist: f32 = sqrt_pure(dx * dx + dy * dy + 1.0f32);
+            let gheat: f32 = max_pure(0.0f32, 1.0f32 - dist * 0.015625f32);
+            let mut gmask: u8 = 0u8;
+            if row > 0u32 && row + 1u32 < grid_dim && col > 0u32 && col + 1u32 < grid_dim {
+                gmask = 1u8;
+            }
+            cells.push(GridCell { x: gx, y: gy, vx: gvx, vy: gvy, heat: gheat, mask: gmask });
+            pixels[idx] = 0xFF181420u32;
+        }
+    }
+    return to_u32(cells.len());
+}
+
+@export(web)
+fn checksum_scene_grid(cells: Table<GridCell>, pixels: Slice<u32>, lut: Slice<u32>, salt: u32) -> u32
+    effect(pure)
+{
+    let n: u32 = to_u32(cells.len());
+    let mut crc: u32 = 0xFFFFFFFFu32;
+    crc = lut[(crc ^ (salt & 255u32)) & 255u32] ^ (crc >> 8u32);
+    crc = lut[(crc ^ ((salt >> 8u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+    crc = lut[(crc ^ ((salt >> 16u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+    crc = lut[(crc ^ ((salt >> 24u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+
+    let i0: u32 = 0u32;
+    for i in i0..n {
+        let qx: u32 = to_u32_wrap(cells[i].x * 256.0f32);
+        let qy: u32 = to_u32_wrap(cells[i].y * 256.0f32);
+        let qv: u32 = to_u32_wrap((cells[i].vx + cells[i].vy) * 1024.0f32);
+        let qh: u32 = to_u32_wrap(cells[i].heat * 65536.0f32);
+        let px: u32 = pixels[i];
+        let mix: u32 = (qx ^ (qy << 11u32)) ^ (qv ^ (qh << 5u32)) ^ px;
+        crc = lut[(crc ^ (mix & 255u32)) & 255u32] ^ (crc >> 8u32);
+        crc = lut[(crc ^ ((mix >> 8u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+        crc = lut[(crc ^ ((mix >> 16u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+        crc = lut[(crc ^ ((mix >> 24u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+    }
+    return crc ^ 0xFFFFFFFFu32;
+}
+
+@export(web)
+fn step_scene_grid(cells: inout Table<GridCell>, pixels: inout Slice<u32>, lut: Slice<u32>, frame: u32) -> u32
+    effect(pure)
+{
+    let dt: f32 = dt_sec;
+    let dcy: f32 = decay;
+    let bp: f32 = brush_power;
+    let bx: f32 = brush_x;
+    let by: f32 = brush_y;
+
+    cells.where(c -> c.mask > 0u8).update(c -> {
+        let dx: f32 = c.x - bx;
+        let dy: f32 = c.y - by;
+        let dist2: f32 = dx * dx + dy * dy + 4.0f32;
+        let inv_d: f32 = 1.0f32 / sqrt_pure(dist2);
+        let pull: f32 = bp * inv_d;
+        c.vx = (c.vx - dx * pull * dt) * dcy;
+        c.vy = (c.vy - dy * pull * dt) * dcy;
+        c.x = c.x + c.vx * dt;
+        c.y = c.y + c.vy * dt;
+        if c.x < 1.0f32 {
+            c.x = 1.0f32;
+            c.vx = -c.vx * 0.5f32;
+        }
+        if c.x > 99.0f32 {
+            c.x = 99.0f32;
+            c.vx = -c.vx * 0.5f32;
+        }
+        if c.y < 1.0f32 {
+            c.y = 1.0f32;
+            c.vy = -c.vy * 0.5f32;
+        }
+        if c.y > 99.0f32 {
+            c.y = 99.0f32;
+            c.vy = -c.vy * 0.5f32;
+        }
+        let h_add: f32 = bp * 2.5f32 / (1.0f32 + dist2 * 0.03125f32);
+        let h_next: f32 = c.heat * dcy + h_add;
+        c.heat = min_pure(1.0f32, max_pure(0.0f32, h_next));
+    });
+
+    let n: u32 = to_u32(cells.len());
+    let mut crc: u32 = 0xFFFFFFFFu32;
+    crc = lut[(crc ^ (frame & 255u32)) & 255u32] ^ (crc >> 8u32);
+    crc = lut[(crc ^ ((frame >> 8u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+    crc = lut[(crc ^ ((frame >> 16u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+    crc = lut[(crc ^ ((frame >> 24u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+
+    let i0: u32 = 0u32;
+    for i in i0..n {
+        let cx: f32 = cells[i].x;
+        let cy: f32 = cells[i].y;
+        let cvx: f32 = cells[i].vx;
+        let cvy: f32 = cells[i].vy;
+        let ch: f32 = cells[i].heat;
+        let cm: u8 = cells[i].mask;
+
+        let r: u8_clamped = to_u8_clamp(ch * 255.0f32);
+        let g: u8_clamped = to_u8_clamp(ch * ch * 210.0f32 + cx * 0.45f32);
+        let b: u8_clamped = to_u8_clamp((1.0f32 - ch) * 180.0f32 + cy * 0.65f32);
+        let mut a: u8 = 220u8;
+        if cm > 0u8 {
+            a = 255u8;
+        }
+        let rgba: u32 = to_u32(r) | (to_u32(g) << 8u32) | (to_u32(b) << 16u32) | (to_u32(a) << 24u32);
+        pixels[i] = rgba;
+
+        let qx: u32 = to_u32_wrap(cx * 256.0f32);
+        let qy: u32 = to_u32_wrap(cy * 256.0f32);
+        let qv: u32 = to_u32_wrap((cvx + cvy) * 1024.0f32);
+        let qh: u32 = to_u32_wrap(ch * 65536.0f32);
+        let mix: u32 = (qx ^ (qy << 11u32)) ^ (qv ^ (qh << 5u32)) ^ rgba;
+        crc = lut[(crc ^ (mix & 255u32)) & 255u32] ^ (crc >> 8u32);
+        crc = lut[(crc ^ ((mix >> 8u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+        crc = lut[(crc ^ ((mix >> 16u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+        crc = lut[(crc ^ ((mix >> 24u32) & 255u32)) & 255u32] ^ (crc >> 8u32);
+    }
+    return crc ^ 0xFFFFFFFFu32;
+}
+
+@export(web)
+fn flush_canvas_frame(width: u32, height: u32, frame_crc: u32) -> void
+    effect(io)
+{
+    canvas2d.present(width, height, frame_crc);
+}
+
+@shader(workgroup = 256)
+fn diffuse_heat_gpu(cells: inout Table<GridCell>, decay_factor: f32, boost: f32) -> void
+    effect(pure)
+    pre(decay_factor > 0.0f32)
+{
+    cells.where(c -> c.mask > 0u8).update(c -> {
+        let next_h: f32 = c.heat * decay_factor + boost;
+        c.heat = min_pure(1.0f32, max_pure(0.0f32, next_h));
+    });
+}
+
+fn main() -> i32 effect(io) {
+    let mut cells: Table<GridCell> = vuro_table_new_GridCell(10000u64);
+    let mut pixels_buf: Buffer<u32> = vuro_buf_new_u32(10000u64);
+    let mut lut_buf: Buffer<u32> = vuro_buf_new_u32(256u64);
+    let mut final_crc: u32 = 0u32;
+    let mut ok_count: u32 = 0u32;
+    lease(lut_buf) |crc_lut| {
+        let _lut_n: u32 = init_crc32_table(inout crc_lut);
+        lease(pixels_buf) |pixels| {
+            ok_count = init_scene_grid(inout cells, inout pixels, 100u32);
+            let mut crc: u32 = 0u32;
+            let f0: u32 = 0u32;
+            let f30: u32 = 30u32;
+            for frame in f0..f30 {
+                let at_10: bool = frame == 10u32;
+                if at_10 {
+                    brush_x = 72.5f32;
+                    brush_y = 28.25f32;
+                    dt_ms = 12.0f32;
+                }
+                let at_20: bool = frame == 20u32;
+                if at_20 {
+                    brush_x = 24.75f32;
+                    brush_y = 76.5f32;
+                    dt_ms = 20.0f32;
+                }
+                crc = step_scene_grid(inout cells, inout pixels, crc_lut, frame);
+            }
+            final_crc = checksum_scene_grid(cells, pixels, crc_lut, crc);
+        }
+    }
+    if ok_count != 10000u32 {
+        return 1i32;
+    }
+    flush_canvas_frame(100u32, 100u32, final_crc);
+    vuro_print_u32(final_crc);
+    return 0i32;
+}

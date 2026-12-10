@@ -1,0 +1,265 @@
+module vuro::v13_bytes::byte_scanner;
+
+extern host fn vuro_table_new_HeaderSpanRow(cap: u64) -> Table<HeaderSpanRow> effect(io);
+extern host fn vuro_buf_new_u8(cap: u64) -> Buffer<u8> effect(io);
+extern host fn vuro_print_u64(val: u64) -> void effect(io);
+
+signal cfg_max_headers: u32 = 256u32;
+signal cfg_max_line_len: u32 = 998u32;
+derived cfg_header_byte_cap: u64 = to_u64(cfg_max_headers) * to_u64(cfg_max_line_len);
+
+struct HeaderSpanRow {
+    offset: u64,
+    name_len: u32,
+    value_len: u32,
+    fold_count: u32,
+    flags: u32,
+    checksum: u64,
+}
+
+struct ByteScanSummary {
+    total_bytes: u64,
+    crlf_count: u64,
+    bare_lf_count: u64,
+    header_end_offset: u64,
+    dash_boundary_markers: u64,
+    header_fnv1a: u64,
+}
+
+@export(napi, batch)
+@max_depth(64)
+fn fold_header_spans(spans: inout Table<HeaderSpanRow>, line_cap: u32, fold_weight: u64) -> Result<u64, i32>
+    effect(pure)
+{
+    let verified_weight: u64 = div_checked(fold_weight, 1u64)?;
+
+    spans.where(r -> r.name_len > 0u32).update(r -> {
+        if r.value_len > line_cap {
+            r.flags = r.flags | 1u32;
+        }
+        r.checksum = (r.checksum ^ (to_u64(r.name_len) * 0x0100_0000_01b3u64)) + to_u64(r.value_len);
+    });
+
+    let total_digest: u64 = spans
+        .where(r -> r.name_len > 0u32)
+        .map(r -> r.checksum + to_u64(r.fold_count) * verified_weight)
+        .sum(v -> v);
+
+    return ok(total_digest);
+}
+
+fn ascii_lower_u8(b: u8) -> u8
+    effect(pure, noalloc)
+{
+    if b >= 0x41u8 && b <= 0x5Au8 {
+        return b | 0x20u8;
+    }
+    return b;
+}
+
+fn count_crlf_slice(view: Slice<u8>) -> u64
+    effect(pure, noalloc)
+{
+    let n: u64 = view.len();
+    let mut i: u64 = 0u64;
+    let mut crlf: u64 = 0u64;
+    let mut prev_cr: bool = false;
+
+    while i + 8u64 <= n {
+        let b0: u8 = view[i];
+        let b1: u8 = view[i + 1u64];
+        let b2: u8 = view[i + 2u64];
+        let b3: u8 = view[i + 3u64];
+        let b4: u8 = view[i + 4u64];
+        let b5: u8 = view[i + 5u64];
+        let b6: u8 = view[i + 6u64];
+        let b7: u8 = view[i + 7u64];
+
+        crlf += to_u64(prev_cr && b0 == 0x0Au8)
+            + to_u64(b0 == 0x0Du8 && b1 == 0x0Au8)
+            + to_u64(b1 == 0x0Du8 && b2 == 0x0Au8)
+            + to_u64(b2 == 0x0Du8 && b3 == 0x0Au8)
+            + to_u64(b3 == 0x0Du8 && b4 == 0x0Au8)
+            + to_u64(b4 == 0x0Du8 && b5 == 0x0Au8)
+            + to_u64(b5 == 0x0Du8 && b6 == 0x0Au8)
+            + to_u64(b6 == 0x0Du8 && b7 == 0x0Au8);
+        prev_cr = b7 == 0x0Du8;
+        i += 8u64;
+    }
+
+    while i < n {
+        let b: u8 = view[i];
+        if prev_cr && b == 0x0Au8 {
+            crlf += 1u64;
+        }
+        prev_cr = b == 0x0Du8;
+        i += 1u64;
+    }
+
+    return crlf;
+}
+
+fn find_header_end_slice(view: Slice<u8>) -> u64
+    effect(pure, noalloc)
+{
+    let n: u64 = view.len();
+    if n >= 2u64 {
+        if view[0u64] == 0x0Du8 && view[1u64] == 0x0Au8 {
+            return 2u64;
+        }
+    }
+    let mut i: u64 = 0u64;
+    while i + 4u64 <= n {
+        if view[i] == 0x0Du8 && view[i + 1u64] == 0x0Au8 && view[i + 2u64] == 0x0Du8 && view[i + 3u64] == 0x0Au8 {
+            return i + 4u64;
+        }
+        i += 1u64;
+    }
+    return n;
+}
+
+fn header_fnv1a_ci_slice(view: Slice<u8>, end_off: u64) -> u64
+    effect(pure, noalloc)
+{
+    let n: u64 = view.len();
+    let mut limit: u64 = end_off;
+    if limit > n {
+        limit = n;
+    }
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325u64;
+    let mut i: u64 = 0u64;
+    while i < limit {
+        let folded: u8 = ascii_lower_u8(view[i]);
+        h = (h ^ to_u64(folded)) * 0x0100_0000_01b3u64;
+        i += 1u64;
+    }
+    return h;
+}
+
+fn scan_stream_summary(buf: Buffer<u8>, max_headers: u64) -> Result<ByteScanSummary, i32>
+    effect(pure, noalloc)
+{
+    let mut total_len: u64 = 0u64;
+    let mut crlf_total: u64 = 0u64;
+    let mut bare_lf_total: u64 = 0u64;
+    let mut hdr_end: u64 = 0u64;
+    let mut dash_markers: u64 = 0u64;
+    let mut hdr_hash: u64 = 0u64;
+    let mut exceeded: bool = false;
+
+    lease(buf) |view| {
+        let n: u64 = view.len();
+        total_len = n;
+        crlf_total = count_crlf_slice(view);
+        hdr_end = find_header_end_slice(view);
+        hdr_hash = header_fnv1a_ci_slice(view, hdr_end);
+
+        if n >= 2u64 {
+            if view[0u64] == 0x2Du8 && view[1u64] == 0x2Du8 {
+                dash_markers += 1u64;
+            }
+        }
+
+        let mut i: u64 = 0u64;
+        let mut hdr_lines: u64 = 0u64;
+        let mut prev_cr: bool = false;
+        while i < n {
+            let b: u8 = view[i];
+            let is_lf: bool = b == 0x0Au8;
+            if is_lf {
+                if !prev_cr {
+                    bare_lf_total += 1u64;
+                } else if i < hdr_end {
+                    hdr_lines += 1u64;
+                }
+            }
+            if prev_cr && is_lf && i + 2u64 < n {
+                if view[i + 1u64] == 0x2Du8 && view[i + 2u64] == 0x2Du8 {
+                    dash_markers += 1u64;
+                }
+            }
+            prev_cr = b == 0x0Du8;
+            i += 1u64;
+        }
+
+        if hdr_lines > max_headers + 1u64 {
+            exceeded = true;
+        }
+    }
+
+    if exceeded {
+        return err(-28i32);
+    }
+
+    return ok(ByteScanSummary {
+        total_bytes: total_len,
+        crlf_count: crlf_total,
+        bare_lf_count: bare_lf_total,
+        header_end_offset: hdr_end,
+        dash_boundary_markers: dash_markers,
+        header_fnv1a: hdr_hash,
+    });
+}
+
+@export(faas)
+fn scan_leased_stream(buf: Buffer<u8>, max_headers: u64) -> Result<u64, i32>
+    effect(pure, noalloc)
+{
+    let cap_guard: u64 = cfg_header_byte_cap;
+    let summary: ByteScanSummary = scan_stream_summary(buf, max_headers)?;
+    if summary.header_end_offset > cap_guard && max_headers > 0u64 {
+        return err(-27i32);
+    }
+    let composite: u64 = (summary.header_fnv1a ^ (summary.crlf_count * 257u64))
+        + (summary.dash_boundary_markers * 65537u64)
+        + summary.header_end_offset;
+    return ok(composite);
+}
+
+fn main() -> i32
+    effect(io)
+{
+    /* "H: V\r\nI: 7\r\n\r\n--b\r\n--b--\r\n" -> 26 bytes, 5 CRLFs, hdr_end=14, 2 dash markers */
+    let mut buf: Buffer<u8> = vuro_buf_new_u8(26u64);
+    buf[0u64] = 0x48u8;  buf[1u64] = 0x3Au8;  buf[2u64] = 0x20u8;  buf[3u64] = 0x56u8;
+    buf[4u64] = 0x0Du8;  buf[5u64] = 0x0Au8;
+    buf[6u64] = 0x49u8;  buf[7u64] = 0x3Au8;  buf[8u64] = 0x20u8;  buf[9u64] = 0x37u8;
+    buf[10u64] = 0x0Du8; buf[11u64] = 0x0Au8;
+    buf[12u64] = 0x0Du8; buf[13u64] = 0x0Au8;
+    buf[14u64] = 0x2Du8; buf[15u64] = 0x2Du8; buf[16u64] = 0x62u8;
+    buf[17u64] = 0x0Du8; buf[18u64] = 0x0Au8;
+    buf[19u64] = 0x2Du8; buf[20u64] = 0x2Du8; buf[21u64] = 0x62u8; buf[22u64] = 0x2Du8; buf[23u64] = 0x2Du8;
+    buf[24u64] = 0x0Du8; buf[25u64] = 0x0Au8;
+
+    cfg_max_headers.set(64u32);
+
+    let sum_res: Result<ByteScanSummary, i32> = scan_stream_summary(buf, 16u64);
+    match sum_res {
+        ok(s) -> {
+            if s.crlf_count != 5u64 || s.bare_lf_count != 0u64 || s.header_end_offset != 14u64 || s.dash_boundary_markers != 2u64 {
+                return 2i32;
+            }
+        },
+        err(code) -> {
+            return code;
+        },
+    }
+
+    let mut tbl: Table<HeaderSpanRow> = vuro_table_new_HeaderSpanRow(4u64);
+    tbl.push(HeaderSpanRow { offset: 0u64, name_len: 1u32, value_len: 1u32, fold_count: 0u32, flags: 0u32, checksum: 11u64 });
+    tbl.push(HeaderSpanRow { offset: 6u64, name_len: 1u32, value_len: 1u32, fold_count: 1u32, flags: 0u32, checksum: 23u64 });
+
+    let fold_res: Result<u64, i32> = fold_header_spans(inout tbl, 998u32, 17u64);
+    match fold_res {
+        ok(digest) -> {
+            vuro_print_u64(digest);
+            if digest > 0u64 {
+                return 0i32;
+            }
+            return 3i32;
+        },
+        err(code) -> {
+            return code;
+        },
+    }
+}

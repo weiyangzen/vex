@@ -17,7 +17,7 @@ if [[ "${B3_FORMAL_VERIFIER:-auto}" != "off" ]] && command -v lake >/dev/null 2>
   python3 "$B3_EXEC_SCRIPTS/verify_lean.py" stack "$REPO_ROOT/blueprint_stack.json" --repo-root "$REPO_ROOT"
   B3ELEAN_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/b3ehive/b3elean"
   B3ELEAN_EXE="$B3ELEAN_CACHE/.lake/build/bin/b3elean"
-  TMP_DIR="$(mktemp -d /tmp/vex_b3e_cert_XXXXXX)"
+  TMP_DIR="$(mktemp -d /tmp/vuro_b3e_cert_XXXXXX)"
   trap 'rm -rf "$TMP_DIR"' EXIT
   python3 "$B3_EXEC_SCRIPTS/validate_blueprint_stack.py" export-ir "$REPO_ROOT/blueprint_stack.json" --repo-root "$REPO_ROOT" -o "$TMP_DIR/ir.json"
   "$B3ELEAN_EXE" cert "$TMP_DIR/ir.json" -o "$TMP_DIR/StackCert.lean"

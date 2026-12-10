@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use vex_mlir_backend::verify_no_unrealized_casts;
+use vuro_mlir_backend::verify_no_unrealized_casts;
 
 use crate::tiling::ArchProfile;
 
@@ -24,14 +24,14 @@ pub struct SimdToolchain {
 
 impl SimdToolchain {
     pub fn discover() -> Result<Self, String> {
-        let mlir_opt = find_tool("VEX_MLIR_OPT", &["/usr/lib/llvm-20/bin/mlir-opt", "mlir-opt-20", "mlir-opt", "/opt/homebrew/opt/llvm/bin/mlir-opt"])
-            .ok_or("could not locate `mlir-opt-20` (set VEX_MLIR_OPT)")?;
-        let mlir_translate = find_tool("VEX_MLIR_TRANSLATE", &["/usr/lib/llvm-20/bin/mlir-translate", "mlir-translate-20", "mlir-translate", "/opt/homebrew/opt/llvm/bin/mlir-translate"])
-            .ok_or("could not locate `mlir-translate-20` (set VEX_MLIR_TRANSLATE)")?;
-        let clang = find_tool("VEX_CLANG", &["/usr/lib/llvm-20/bin/clang", "clang-20", "/opt/homebrew/opt/llvm/bin/clang", "clang"])
-            .ok_or("could not locate `clang-20` (set VEX_CLANG)")?;
-        let llvm_objdump = find_tool("VEX_LLVM_OBJDUMP", &["/usr/lib/llvm-20/bin/llvm-objdump", "llvm-objdump-20", "llvm-objdump", "objdump"]);
-        let llvm_mca = find_tool("VEX_LLVM_MCA", &["/usr/lib/llvm-20/bin/llvm-mca", "llvm-mca-20", "llvm-mca"]);
+        let mlir_opt = find_tool("VURO_MLIR_OPT", &["/usr/lib/llvm-20/bin/mlir-opt", "mlir-opt-20", "mlir-opt", "/opt/homebrew/opt/llvm/bin/mlir-opt"])
+            .ok_or("could not locate `mlir-opt-20` (set VURO_MLIR_OPT)")?;
+        let mlir_translate = find_tool("VURO_MLIR_TRANSLATE", &["/usr/lib/llvm-20/bin/mlir-translate", "mlir-translate-20", "mlir-translate", "/opt/homebrew/opt/llvm/bin/mlir-translate"])
+            .ok_or("could not locate `mlir-translate-20` (set VURO_MLIR_TRANSLATE)")?;
+        let clang = find_tool("VURO_CLANG", &["/usr/lib/llvm-20/bin/clang", "clang-20", "/opt/homebrew/opt/llvm/bin/clang", "clang"])
+            .ok_or("could not locate `clang-20` (set VURO_CLANG)")?;
+        let llvm_objdump = find_tool("VURO_LLVM_OBJDUMP", &["/usr/lib/llvm-20/bin/llvm-objdump", "llvm-objdump-20", "llvm-objdump", "objdump"]);
+        let llvm_mca = find_tool("VURO_LLVM_MCA", &["/usr/lib/llvm-20/bin/llvm-mca", "llvm-mca-20", "llvm-mca"]);
         Ok(Self { mlir_opt, mlir_translate, clang, llvm_objdump, llvm_mca })
     }
 }
@@ -327,7 +327,7 @@ pub fn build_and_run_c_harness(tc: &SimdToolchain, obj_paths: &[&Path], harness_
 pub fn make_temp_dir(tag: &str) -> Result<PathBuf, String> {
     static SEQ: AtomicUsize = AtomicUsize::new(0);
     let base = if Path::new("/dev/shm").is_dir() { PathBuf::from("/dev/shm") } else { env::temp_dir() };
-    let dir = base.join(format!("vex_simd_{tag}_{}_{}", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
+    let dir = base.join(format!("vuro_simd_{tag}_{}_{}", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
     fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
     Ok(dir)
 }

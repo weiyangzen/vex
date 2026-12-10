@@ -1,4 +1,4 @@
-//! Strict ISO C11 ABI entry points exported in `libvex_async_net_tls.a` (`include/vex_async_net_tls.h`).
+//! Strict ISO C11 ABI entry points exported in `libvuro_async_net_tls.a` (`include/vuro_async_net_tls.h`).
 //! SPDX-License-Identifier: Apache-2.0
 
 use std::ffi::CStr;
@@ -13,41 +13,41 @@ use crate::ssrf_dialer::{EgressPolicy, SsrfDialer, validate_socket_addr_egress};
 use crate::tls13_stream::{MAX_TLS13_CIPHERTEXT_LEN, MAX_TLS13_PLAINTEXT_LEN, Tls13ContentType, Tls13TrafficKeys};
 use crate::NetTlsError;
 
-pub struct VexNetReactor { inner: NetReactor }
+pub struct VuroNetReactor { inner: NetReactor }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_net_reactor_create(max_sockets: u32) -> *mut VexNetReactor {
+pub unsafe extern "C" fn vuro_net_reactor_create(max_sockets: u32) -> *mut VuroNetReactor {
     let cap = if max_sockets == 0 { 1024 } else { max_sockets as usize };
     match NetReactor::with_config(ReactorConfig { max_sockets: cap, ..ReactorConfig::default() }) {
-        Ok(inner) => Box::into_raw(Box::new(VexNetReactor { inner })),
+        Ok(inner) => Box::into_raw(Box::new(VuroNetReactor { inner })),
         Err(_) => std::ptr::null_mut(),
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_net_reactor_destroy(reactor: *mut VexNetReactor) {
+pub unsafe extern "C" fn vuro_net_reactor_destroy(reactor: *mut VuroNetReactor) {
     if !reactor.is_null() { drop(Box::from_raw(reactor)); }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_net_reactor_backend_kind(reactor: *const VexNetReactor) -> u8 {
+pub unsafe extern "C" fn vuro_net_reactor_backend_kind(reactor: *const VuroNetReactor) -> u8 {
     if reactor.is_null() { 0 } else { (*reactor).inner.backend() as u8 }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_net_reactor_submit_nop(reactor: *mut VexNetReactor, user_data: u64) -> i32 {
+pub unsafe extern "C" fn vuro_net_reactor_submit_nop(reactor: *mut VuroNetReactor, user_data: u64) -> i32 {
     if reactor.is_null() { return -22; }
     if (*reactor).inner.submit_nop(user_data).is_ok() { 0 } else { -5 }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_net_reactor_arm_timer_ms(reactor: *mut VexNetReactor, timer_id: u64, duration_ms: u64, user_data: u64) -> i32 {
+pub unsafe extern "C" fn vuro_net_reactor_arm_timer_ms(reactor: *mut VuroNetReactor, timer_id: u64, duration_ms: u64, user_data: u64) -> i32 {
     if reactor.is_null() || timer_id == 0 { return -22; }
     if (*reactor).inner.arm_timer(timer_id, duration_ms.saturating_mul(1_000_000).max(1_000), false, user_data).is_ok() { 0 } else { -5 }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_net_reactor_poll(reactor: *mut VexNetReactor, timeout_ms: i64, out_cq: *mut ReactorCompletion, max_cq: usize) -> i32 {
+pub unsafe extern "C" fn vuro_net_reactor_poll(reactor: *mut VuroNetReactor, timeout_ms: i64, out_cq: *mut ReactorCompletion, max_cq: usize) -> i32 {
     if reactor.is_null() || (out_cq.is_null() && max_cq > 0) { return -22; }
     if max_cq == 0 { return 0; }
     let timeout = if timeout_ms < 0 { None } else { Some(timeout_ms as u64) };
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn vex_net_reactor_poll(reactor: *mut VexNetReactor, timeo
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_ssrf_check_addr_str(addr_port_utf8: *const c_char) -> i32 {
+pub unsafe extern "C" fn vuro_ssrf_check_addr_str(addr_port_utf8: *const c_char) -> i32 {
     if addr_port_utf8.is_null() { return -22; }
     let Ok(s) = CStr::from_ptr(addr_port_utf8).to_str() else { return -22; };
     let policy = EgressPolicy::default();
@@ -79,7 +79,7 @@ pub unsafe extern "C" fn vex_ssrf_check_addr_str(addr_port_utf8: *const c_char) 
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_tls13_derive_traffic_keys(secret_ptr: *const u8, out_key: *mut u8, out_iv: *mut u8) -> i32 {
+pub unsafe extern "C" fn vuro_tls13_derive_traffic_keys(secret_ptr: *const u8, out_key: *mut u8, out_iv: *mut u8) -> i32 {
     if secret_ptr.is_null() || out_key.is_null() || out_iv.is_null() { return -22; }
     let mut sec = [0u8; SHA256_LEN];
     sec.copy_from_slice(slice::from_raw_parts(secret_ptr, SHA256_LEN));
@@ -94,7 +94,7 @@ pub unsafe extern "C" fn vex_tls13_derive_traffic_keys(secret_ptr: *const u8, ou
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_tls13_seal_record(
+pub unsafe extern "C" fn vuro_tls13_seal_record(
     key: *const u8, iv: *const u8, seq: u64, inner_ct: u8, pt_ptr: *const u8, pt_len: usize, out_wire: *mut u8, out_cap: usize,
 ) -> i32 {
     if key.is_null() || iv.is_null() || out_wire.is_null() || (pt_ptr.is_null() && pt_len > 0) { return -22; }
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn vex_tls13_seal_record(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_tls13_open_record(
+pub unsafe extern "C" fn vuro_tls13_open_record(
     key: *const u8, iv: *const u8, seq: u64, wire_ptr: *const u8, wire_len: usize, out_ct: *mut u8, out_pt: *mut u8, out_cap: usize,
 ) -> i32 {
     if key.is_null() || iv.is_null() || wire_ptr.is_null() || out_ct.is_null() { return -22; }
@@ -138,7 +138,7 @@ pub unsafe extern "C" fn vex_tls13_open_record(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vex_dst_run_oracle(seed: u64, peer_count: u32, messages_per_peer: u32, out_trace_sha256: *mut u8) -> i32 {
+pub unsafe extern "C" fn vuro_dst_run_oracle(seed: u64, peer_count: u32, messages_per_peer: u32, out_trace_sha256: *mut u8) -> i32 {
     if out_trace_sha256.is_null() { return -22; }
     let Ok(oracle) = DstNetworkOracle::new(DstSeed(seed), peer_count as usize, DstFaultProfile::default()) else { return -22; };
     match oracle.run_to_completion(messages_per_peer) {

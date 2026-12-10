@@ -1,7 +1,7 @@
 //! SIMD quantized `i8` dot-product Top-K vector search (`aarch64` NEON + `x86_64` SSE2 +
 //! 16-way unrolled scalar) and Reciprocal Rank Fusion (`RRF`) hybrid query executor.
 
-use vex_runtime_mem::ActiveMask;
+use vuro_runtime_mem::ActiveMask;
 
 use crate::fts::FtsHit;
 

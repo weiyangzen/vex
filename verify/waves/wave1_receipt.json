@@ -1,5 +1,5 @@
 {
-  "schema_version": "vex-wave-receipt/v1",
+  "schema_version": "vuro-wave-receipt/v1",
   "wave": "Wave1_M-002",
   "generated_at_utc": "2026-12-07T19:12:06Z",
   "oracle_contract_sha256": "88a7e854e087623a219ffddb4e1ca0496955de3d297a83291deb7b2925d2a0b5",
@@ -11,7 +11,7 @@
   "workloads": {
     "W1": {
       "v8_mean": 2288.362843,
-      "vex_mean": 62.549357,
+      "vuro_mean": 62.549357,
       "geomean_speedup": 36.589556,
       "ci95": [
         36.011363,
@@ -23,7 +23,7 @@
     },
     "W2": {
       "v8_mean": 1011419.142857,
-      "vex_mean": 6356.571429,
+      "vuro_mean": 6356.571429,
       "geomean_speedup": 159.114134,
       "ci95": [
         158.882424,
@@ -35,7 +35,7 @@
     },
     "W4": {
       "v8_mean": 157.5018,
-      "vex_mean": 3.418286,
+      "vuro_mean": 3.418286,
       "geomean_speedup": 46.179658,
       "ci95": [
         42.915741,

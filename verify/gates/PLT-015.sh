@@ -3,11 +3,11 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CRATE_DIR="$REPO_ROOT/platform/host_abi_v2"
-HEADER="$CRATE_DIR/include/vex_host_abi_v2.h"
+HEADER="$CRATE_DIR/include/vuro_host_abi_v2.h"
 C_TEST="$CRATE_DIR/tests/c11_host_abi_v2_test.c"
 GATE_PATH="$REPO_ROOT/verify/gates/PLT-015.sh"
 
-echo "=== [PLT-015] VexHostABI v2 Shared-Memory Ring IPC & ExternalBufferLeaseV2 Gate ==="
+echo "=== [PLT-015] VuroHostABI v2 Shared-Memory Ring IPC & ExternalBufferLeaseV2 Gate ==="
 
 # 1. Verify required deliverables exist and are non-empty
 for req in \
@@ -63,7 +63,7 @@ for p in all_owned:
 
 # Zero external crates.io dependencies in Cargo.toml
 cargo_txt = (crate_dir / "Cargo.toml").read_text(encoding="utf-8")
-assert 'name = "vex-host-abi-v2"' in cargo_txt, "Cargo.toml must set name = 'vex-host-abi-v2'"
+assert 'name = "vuro-host-abi-v2"' in cargo_txt, "Cargo.toml must set name = 'vuro-host-abi-v2'"
 assert 'license = "Apache-2.0"' in cargo_txt, "Cargo.toml must set license = 'Apache-2.0'"
 for forbidden_sec in ("[dev-dependencies]", "[build-dependencies]"):
     assert forbidden_sec not in cargo_txt, f"Cargo.toml must not declare {forbidden_sec}"
@@ -97,39 +97,39 @@ echo "[INFO] Host: $(uname -s) $(uname -m) | $(rustc --version)"
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$CRATE_DIR/Cargo.toml" --release -- --nocapture
 RUSTFLAGS="-D warnings" cargo build --manifest-path "$CRATE_DIR/Cargo.toml" --release
 
-STATIC_LIB="$CRATE_DIR/target/release/libvex_host_abi_v2.a"
-BENCH_BIN="$CRATE_DIR/target/release/vex-shm-bench"
+STATIC_LIB="$CRATE_DIR/target/release/libvuro_host_abi_v2.a"
+BENCH_BIN="$CRATE_DIR/target/release/vuro-shm-bench"
 if [[ ! -f "$STATIC_LIB" || ! -x "$BENCH_BIN" ]]; then
   echo "FAIL: missing release artifacts ($STATIC_LIB or $BENCH_BIN)" >&2
   exit 1
 fi
 
-# 5. Verify exported C-ABI symbols in libvex_host_abi_v2.a
+# 5. Verify exported C-ABI symbols in libvuro_host_abi_v2.a
 NM_SYMS="$(nm -g "$STATIC_LIB" 2>/dev/null || true)"
 for sym in \
-  vex_abi_v2_sizeof_ring_hdr \
-  vex_abi_v2_sizeof_frame_desc \
-  vex_abi_v2_sizeof_lease_v2 \
-  vex_abi_v2_crc32_ieee \
-  vex_shm_create_anon \
-  vex_shm_open_file \
-  vex_ring_init_in_shm \
-  vex_ring_try_send \
-  vex_ring_try_recv \
-  vex_lease_v2_init_in_shm \
-  vex_lease_v2_acquire_read \
-  vex_lease_v2_acquire_write \
-  vex_lease_v2_release \
-  vex_lease_v2_resize \
-  vex_lease_v2_wasm_grow \
-  vex_lease_v2_detach \
-  vex_lease_v2_sab_atomic_add_u32; do
+  vuro_abi_v2_sizeof_ring_hdr \
+  vuro_abi_v2_sizeof_frame_desc \
+  vuro_abi_v2_sizeof_lease_v2 \
+  vuro_abi_v2_crc32_ieee \
+  vuro_shm_create_anon \
+  vuro_shm_open_file \
+  vuro_ring_init_in_shm \
+  vuro_ring_try_send \
+  vuro_ring_try_recv \
+  vuro_lease_v2_init_in_shm \
+  vuro_lease_v2_acquire_read \
+  vuro_lease_v2_acquire_write \
+  vuro_lease_v2_release \
+  vuro_lease_v2_resize \
+  vuro_lease_v2_wasm_grow \
+  vuro_lease_v2_detach \
+  vuro_lease_v2_sab_atomic_add_u32; do
   if ! grep -Fq "$sym" <<< "$NM_SYMS"; then
     echo "FAIL: $STATIC_LIB missing exported C11 ABI symbol '$sym'" >&2
     exit 1
   fi
 done
-echo "[OK] Staticlib exports all required VexHostABI v2 C11 symbols"
+echo "[OK] Staticlib exports all required VuroHostABI v2 C11 symbols"
 
 # 6. Strict ISO C11 header + consumer + WIT->C11 generated header compilation & execution
 TMP_DIR="$(mktemp -d)"
@@ -148,7 +148,7 @@ CC_BIN="${CC:-cc}"
 cat > "$TMP_DIR/idl_smoke.c" <<'EOF'
 #include "generated_wit_abi.h"
 int main(void) {
-    return (VEX_OP_TELEMETRY_STREAM_PUSH_BATCH != 0u) ? 0 : 1;
+    return (VURO_OP_TELEMETRY_STREAM_PUSH_BATCH != 0u) ? 0 : 1;
 }
 EOF
 "$CC_BIN" -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
@@ -162,17 +162,17 @@ echo "[OK] Strict cc -std=c11 -Wall -Wextra -Wpedantic -Werror passed for ABI he
 # 7. Live 100,000-frame fork() IPC benchmark (SPSC, 4-process MPSC+CRC32, file-backed mmap) & adversarial CLI check
 OUT_SPSC="$("$BENCH_BIN" --frames 100000)"
 echo "$OUT_SPSC"
-grep -Fq "vex-shm-bench PASS: mode=SPSC producers=1 backing=MAP_SHARED|MAP_ANON frames=100000" <<< "$OUT_SPSC"
+grep -Fq "vuro-shm-bench PASS: mode=SPSC producers=1 backing=MAP_SHARED|MAP_ANON frames=100000" <<< "$OUT_SPSC"
 grep -Fq "millions of msgs/sec" <<< "$OUT_SPSC"
 
 OUT_MPSC="$("$BENCH_BIN" --mode mpsc --producers 4 --frames 100000 --crc32)"
 echo "$OUT_MPSC"
-grep -Fq "vex-shm-bench PASS: mode=MPSC producers=4 backing=MAP_SHARED|MAP_ANON frames=100000" <<< "$OUT_MPSC"
+grep -Fq "vuro-shm-bench PASS: mode=MPSC producers=4 backing=MAP_SHARED|MAP_ANON frames=100000" <<< "$OUT_MPSC"
 
-SHM_FILE="$TMP_DIR/vex_file_ipc.shm"
+SHM_FILE="$TMP_DIR/vuro_file_ipc.shm"
 OUT_FILE="$("$BENCH_BIN" --frames 20000 --crc32 --file "$SHM_FILE")"
 echo "$OUT_FILE"
-grep -Fq "vex-shm-bench PASS: mode=SPSC producers=1 backing=MAP_SHARED(file) frames=20000" <<< "$OUT_FILE"
+grep -Fq "vuro-shm-bench PASS: mode=SPSC producers=1 backing=MAP_SHARED(file) frames=20000" <<< "$OUT_FILE"
 if [[ -e "$SHM_FILE" ]]; then
   echo "FAIL: file-backed shared memory file was not unlinked on close: $SHM_FILE" >&2
   exit 1

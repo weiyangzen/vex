@@ -1,17 +1,17 @@
-//! Unified target-neutral VEX GPU Kernel IR extracted from `vex_hir::HirProgram`.
+//! Unified target-neutral VURO GPU Kernel IR extracted from `vuro_hir::HirProgram`.
 //!
-//! Only `effect(pure)` loops certified `GpuOffloadEligible` by `VexHIR` Pass 4 are
+//! Only `effect(pure)` loops certified `GpuOffloadEligible` by `VuroHIR` Pass 4 are
 //! lowered into `GpuKernelIr`; impure or cross-row-dependent loops are explicitly
 //! recorded as rejected diagnostics (`EffectSoundness`).
 
 use std::collections::{BTreeSet, HashMap};
 
-use vex_frontend::Effect;
-use vex_hir::{
+use vuro_frontend::Effect;
+use vuro_hir::{
     FusedLoop, HirBinOp, HirFunction, HirOp, HirProgram, HirType, HirUnaryOp, LocalId, OpId,
     ParallelRejectReason, ReductionKind, SubExprRegion,
 };
-use vex_mlir_backend::mangle_fn_name;
+use vuro_mlir_backend::mangle_fn_name;
 
 /// Scalar element types supported across CUDA NVVM/PTX, Vulkan SPIR-V, Metal MSL, and DX12 HLSL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -129,7 +129,7 @@ pub struct GpuBlock {
     pub yield_expr: Option<usize>,
 }
 
-/// A single target-neutral VEX GPU compute kernel ready for multi-backend emission.
+/// A single target-neutral VURO GPU compute kernel ready for multi-backend emission.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GpuKernelIr {
     pub symbol: String,
@@ -185,7 +185,7 @@ pub struct GpuModuleIr {
 /// Extracts all `GpuOffloadEligible` `effect(pure)` kernels from `hir`.
 pub fn extract_gpu_module(hir: &HirProgram) -> GpuModuleIr {
     let mut module = GpuModuleIr {
-        module_name: "vex_gpu_kernels".to_string(),
+        module_name: "vuro_gpu_kernels".to_string(),
         kernels: Vec::new(),
         rejected: Vec::new(),
     };
@@ -306,7 +306,7 @@ fn lower_fused_loop(
         .map(|r| lowerer.lower_region(&r.expr, true));
 
     Some(GpuKernelIr {
-        symbol: format!("__vex_gpu_{fn_sym}_op{}", op_id.0),
+        symbol: format!("__vuro_gpu_{fn_sym}_op{}", op_id.0),
         source_fn: func.qualified_name.clone(),
         block_size,
         buffers,

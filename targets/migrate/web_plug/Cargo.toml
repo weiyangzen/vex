@@ -1,16 +1,16 @@
 [package]
-name = "vex-web"
+name = "vuro-web"
 version = "0.1.0"
 edition = "2021"
-description = "VEX browser & future-browser web layer: WebIDL/WIT bindgen, reactive SoA scene tree, Wasm32+name & WGSL hot-plug bundler"
+description = "VURO browser & future-browser web layer: WebIDL/WIT bindgen, reactive SoA scene tree, Wasm32+name & WGSL hot-plug bundler"
 
 [lib]
-name = "vex_web"
+name = "vuro_web"
 path = "src/lib.rs"
 crate-type = ["rlib", "staticlib"]
 
 [[bin]]
-name = "vex-web"
+name = "vuro-web"
 path = "src/main.rs"
 
 [dependencies]

@@ -1,11 +1,11 @@
-//! Persistent M:N lock-free work-stealing thread pool (`VexPool`).
+//! Persistent M:N lock-free work-stealing thread pool (`VuroPool`).
 //!
 //! - Zero heap allocations and zero mutexes on the `parallel_for` / `parallel_reduce_f64` hot path.
 //! - Each worker owns a 64-byte cache-line-padded Chase-Lev [`WorkerDeque`] with lock-free
 //!   stealing from peers and unclaimed initial partitions.
-//! - Linux hardware core pinning via `vex_pal::sync::pin_current_thread`.
-//! - Adaptive spin-before-park using `vex_pal::sync::spin_hint` and OS futex parking
-//!   via `vex_pal::sync::futex_wait` / `futex_wake_all`.
+//! - Linux hardware core pinning via `vuro_pal::sync::pin_current_thread`.
+//! - Adaptive spin-before-park using `vuro_pal::sync::spin_hint` and OS futex parking
+//!   via `vuro_pal::sync::futex_wait` / `futex_wake_all`.
 //! - Adaptive inline threshold (`DEFAULT_ADAPTIVE_THRESHOLD = 4096`): small loops execute
 //!   inline on the caller thread with zero synchronization overhead.
 
@@ -22,19 +22,19 @@ use crate::pure_lower::DEFAULT_ADAPTIVE_THRESHOLD;
 const DEFAULT_SPIN_LIMIT: u32 = 40_000;
 
 thread_local! {
-    /// Tracks whether the current OS thread is executing inside a `VexPool` dispatch
+    /// Tracks whether the current OS thread is executing inside a `VuroPool` dispatch
     /// so nested `parallel_for` calls transparently execute inline without deadlocking.
     static IN_POOL_DISPATCH: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Configuration for constructing a [`VexPool`].
+/// Configuration for constructing a [`VuroPool`].
 #[derive(Debug, Clone, Copy)]
 pub struct PoolConfig {
     /// Total worker count including the calling thread (`0` = auto-detect hardware threads).
     pub num_threads: usize,
     /// Minimum element count before parallelizing (`< threshold` runs inline on caller).
     pub adaptive_threshold: usize,
-    /// Pin spawned worker threads to OS logical CPUs on Linux via `vex_pal::sync::pin_current_thread`.
+    /// Pin spawned worker threads to OS logical CPUs on Linux via `vuro_pal::sync::pin_current_thread`.
     pub pin_workers: bool,
     /// Also pin the calling thread (worker 0) to the first available CPU during pool init.
     pub pin_caller: bool,
@@ -106,7 +106,7 @@ unsafe impl Send for PoolShared {}
 unsafe impl Sync for PoolShared {}
 
 /// Persistent M:N Lock-Free Work-Stealing Thread Pool.
-pub struct VexPool {
+pub struct VuroPool {
     shared: Arc<PoolShared>,
     /// Worker 0's local Chase-Lev deque (owned exclusively by caller under `dispatch_busy`).
     caller_deque: UnsafeCell<WorkerDeque<RangeTask>>,
@@ -117,8 +117,8 @@ pub struct VexPool {
 }
 
 // SAFETY: External access to `caller_deque` is strictly serialized by `shared.dispatch_busy`.
-unsafe impl Sync for VexPool {}
-unsafe impl Send for VexPool {}
+unsafe impl Sync for VuroPool {}
+unsafe impl Send for VuroPool {}
 
 struct DispatchGuard<'a> {
     busy: &'a AtomicBool,
@@ -132,7 +132,7 @@ impl<'a> DispatchGuard<'a> {
             .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
             .is_err()
         {
-            vex_pal::sync::spin_hint();
+            vuro_pal::sync::spin_hint();
         }
         let prev_in_dispatch = IN_POOL_DISPATCH.with(|flag| {
             let prev = flag.get();
@@ -228,7 +228,7 @@ fn run_epoch_worker(
                     break;
                 }
                 Steal::Retry => {
-                    vex_pal::sync::spin_hint();
+                    vuro_pal::sync::spin_hint();
                     made_progress = true;
                     break;
                 }
@@ -257,7 +257,7 @@ fn run_epoch_worker(
             if shared.remaining_chunks.load(Ordering::Acquire) == 0 {
                 break;
             }
-            vex_pal::sync::spin_hint();
+            vuro_pal::sync::spin_hint();
         }
     }
 }
@@ -269,7 +269,7 @@ fn background_worker_main(
     cpu_id: Option<usize>,
 ) {
     if let Some(cpu) = cpu_id {
-        let _ = vex_pal::sync::pin_current_thread(cpu);
+        let _ = vuro_pal::sync::pin_current_thread(cpu);
     }
     IN_POOL_DISPATCH.with(|flag| flag.set(true));
     shared.ready_workers.fetch_add(1, Ordering::Release);
@@ -288,14 +288,14 @@ fn background_worker_main(
                 return;
             }
             if spins < spin_limit {
-                vex_pal::sync::spin_hint();
+                vuro_pal::sync::spin_hint();
                 spins += 1;
             } else {
                 // Dekker protocol with SeqCst prevents lost futex wakeups.
                 shared.sleepers.fetch_add(1, Ordering::SeqCst);
                 let cur2 = shared.epoch.load(Ordering::SeqCst);
                 if cur2 == seen_epoch && !shared.shutdown.load(Ordering::Acquire) {
-                    let _ = vex_pal::sync::futex_wait(&shared.epoch, seen_epoch, None);
+                    let _ = vuro_pal::sync::futex_wait(&shared.epoch, seen_epoch, None);
                 }
                 shared.sleepers.fetch_sub(1, Ordering::Relaxed);
                 spins = 0;
@@ -346,7 +346,7 @@ fn discover_allowed_cpus() -> Vec<usize> {
             }
         }
     }
-    (0..vex_pal::sync::cpu_count().max(1)).collect()
+    (0..vuro_pal::sync::cpu_count().max(1)).collect()
 }
 
 /// Parses Linux sysfs cache size strings such as `"98304K"` or `"96M"` into bytes.
@@ -396,7 +396,7 @@ pub fn primary_l3_domain_info() -> (usize, usize) {
     (cpus.len().max(1), 0)
 }
 
-impl VexPool {
+impl VuroPool {
     /// Creates a persistent pool with `num_threads` workers (`0` = auto-detect hardware threads).
     pub fn new(num_threads: usize) -> Self {
         Self::with_config(PoolConfig { num_threads, ..PoolConfig::default() })
@@ -452,9 +452,9 @@ impl VexPool {
             };
             let shared_clone = Arc::clone(&shared);
             let handle = thread::Builder::new()
-                .name(format!("vex-w{worker_id}"))
+                .name(format!("vuro-w{worker_id}"))
                 .spawn(move || background_worker_main(shared_clone, worker_id, deque, cpu_id))
-                .expect("failed to spawn VEX worker thread");
+                .expect("failed to spawn VURO worker thread");
             handles.push(handle);
         }
 
@@ -462,12 +462,12 @@ impl VexPool {
         // BEFORE pinning the caller thread (so child threads inherit the full affinity mask).
         let expected_bg = num_workers.saturating_sub(1);
         while shared.ready_workers.load(Ordering::Acquire) < expected_bg {
-            vex_pal::sync::spin_hint();
+            vuro_pal::sync::spin_hint();
         }
 
         if cfg.pin_caller {
             if let Some(&cpu0) = allowed_cpus.first() {
-                let _ = vex_pal::sync::pin_current_thread(cpu0);
+                let _ = vuro_pal::sync::pin_current_thread(cpu0);
             }
         }
 
@@ -549,7 +549,7 @@ impl VexPool {
         // Publish epoch with SeqCst so Dekker sleeper check cannot miss any parking worker.
         self.shared.epoch.store(next_epoch, Ordering::SeqCst);
         if self.shared.sleepers.load(Ordering::SeqCst) > 0 {
-            let _ = vex_pal::sync::futex_wake_all(&self.shared.epoch);
+            let _ = vuro_pal::sync::futex_wake_all(&self.shared.epoch);
         }
 
         // Caller participates as Worker 0.
@@ -559,7 +559,7 @@ impl VexPool {
         // Wait for every background worker `1..num_workers` to exit `next_epoch`.
         for w in 1..num_workers {
             while self.shared.done_epoch[w].load(Ordering::Acquire) != next_epoch {
-                vex_pal::sync::spin_hint();
+                vuro_pal::sync::spin_hint();
             }
         }
         self.dispatches.fetch_add(1, Ordering::Relaxed);
@@ -713,7 +713,7 @@ impl VexPool {
         self.shared.remaining_chunks.store(total_chunks, Ordering::Relaxed);
         self.shared.epoch.store(next_epoch, Ordering::SeqCst);
         if self.shared.sleepers.load(Ordering::SeqCst) > 0 {
-            let _ = vex_pal::sync::futex_wake_all(&self.shared.epoch);
+            let _ = vuro_pal::sync::futex_wake_all(&self.shared.epoch);
         }
 
         let caller_deque = unsafe { &mut *self.caller_deque.get() };
@@ -721,7 +721,7 @@ impl VexPool {
 
         for w in 1..num_workers {
             while self.shared.done_epoch[w].load(Ordering::Acquire) != next_epoch {
-                vex_pal::sync::spin_hint();
+                vuro_pal::sync::spin_hint();
             }
         }
         self.dispatches.fetch_add(1, Ordering::Relaxed);
@@ -736,11 +736,11 @@ impl VexPool {
     }
 }
 
-impl Drop for VexPool {
+impl Drop for VuroPool {
     fn drop(&mut self) {
         self.shared.shutdown.store(true, Ordering::SeqCst);
         self.shared.epoch.fetch_add(1, Ordering::SeqCst);
-        let _ = vex_pal::sync::futex_wake_all(&self.shared.epoch);
+        let _ = vuro_pal::sync::futex_wake_all(&self.shared.epoch);
         for handle in self.handles.drain(..) {
             let _ = handle.join();
         }
@@ -755,7 +755,7 @@ mod tests {
 
     #[test]
     fn adaptive_threshold_runs_small_inline_and_large_parallel() {
-        let pool = VexPool::new(4);
+        let pool = VuroPool::new(4);
         let mut small = vec![0u64; 1024];
         let small_ptr = small.as_mut_ptr() as usize;
         pool.parallel_for(small.len(), 0, |s, e| {
@@ -782,7 +782,7 @@ mod tests {
 
     #[test]
     fn parallel_reduce_f64_exact_and_deterministic() {
-        let pool = VexPool::new(8);
+        let pool = VuroPool::new(8);
         let n = 100_000usize;
         let sum = pool.parallel_reduce_f64(
             n,
@@ -803,7 +803,7 @@ mod tests {
 
     #[test]
     fn futex_park_and_wake_across_idle_gap() {
-        let pool = VexPool::with_config(PoolConfig {
+        let pool = VuroPool::with_config(PoolConfig {
             num_threads: 4,
             adaptive_threshold: 64,
             pin_workers: false,
@@ -826,13 +826,13 @@ mod tests {
 
     #[test]
     fn work_stealing_balances_skewed_workloads_and_nested_calls_dont_deadlock() {
-        let pool = VexPool::new(4);
+        let pool = VuroPool::new(4);
         let hits = (0..16_384).map(|_| AtomicU32::new(0)).collect::<Vec<_>>();
         pool.parallel_for_indexed(hits.len(), 256, |_wid, s, e| {
             // Skew early chunks so other workers must steal trailing chunks.
             if s < 2048 {
                 for _ in 0..2000 {
-                    vex_pal::sync::spin_hint();
+                    vuro_pal::sync::spin_hint();
                 }
             }
             // Nested parallel_for must execute inline safely without deadlock.

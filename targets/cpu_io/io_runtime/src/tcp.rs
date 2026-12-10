@@ -8,10 +8,10 @@ use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::time::Duration;
 
-use vex_pal::io_poll::RawFdHandle;
+use vuro_pal::io_poll::RawFdHandle;
 
 use crate::ring::{BufferLease, CompletedEvent, CompletionBackend, IoReactor, HARVEST_BATCH};
-use crate::{vex_inv, IoError, IoResult};
+use crate::{vuro_inv, IoError, IoResult};
 
 /// Maximum concurrent connections tracked in a [`TcpLoopbackServer`] static pool.
 pub const MAX_CONNS: usize = 64;
@@ -432,13 +432,13 @@ impl TcpLoopbackServer {
             }
             if close_now { self.close_conn(idx, reactor)?; }
         }
-        vex_inv!(self.active_conns == self.conns.iter().filter(|c| c.is_some()).count(), "active_conns mismatch");
+        vuro_inv!(self.active_conns == self.conns.iter().filter(|c| c.is_some()).count(), "active_conns mismatch");
         Ok(reqs)
     }
 
     pub fn shutdown<B: CompletionBackend>(&mut self, reactor: &mut IoReactor<B>) -> IoResult<()> {
         for idx in 0..MAX_CONNS { if self.conns[idx].is_some() { self.close_conn(idx, reactor)?; } }
-        vex_inv!(self.active_conns == 0, "all connections must be closed");
+        vuro_inv!(self.active_conns == 0, "all connections must be closed");
         Ok(())
     }
 }
@@ -531,10 +531,10 @@ mod tests {
     #[test]
     fn http1_zero_copy_parse_and_encode_roundtrip() {
         let mut req_buf = [0u8; 512];
-        let n1 = write_http1_request(&mut req_buf, b"POST", b"/api/v1/echo", b"hello-vex", true).unwrap();
+        let n1 = write_http1_request(&mut req_buf, b"POST", b"/api/v1/echo", b"hello-vuro", true).unwrap();
         let n2 = write_http1_request(&mut req_buf[n1..], b"GET", b"/health", b"", false).unwrap();
         let ParseStatus::Complete(r1) = parse_http1_request(&req_buf[..n1 + n2]) else { panic!("req 1"); };
-        assert_eq!((r1.method, r1.path, r1.body, r1.keep_alive, r1.consumed), (b"POST".as_slice(), b"/api/v1/echo".as_slice(), b"hello-vex".as_slice(), true, n1));
+        assert_eq!((r1.method, r1.path, r1.body, r1.keep_alive, r1.consumed), (b"POST".as_slice(), b"/api/v1/echo".as_slice(), b"hello-vuro".as_slice(), true, n1));
         let ParseStatus::Complete(r2) = parse_http1_request(&req_buf[r1.consumed..n1 + n2]) else { panic!("req 2"); };
         assert_eq!((r2.method, r2.path, r2.body, r2.keep_alive, r2.consumed), (b"GET".as_slice(), b"/health".as_slice(), b"".as_slice(), false, n2));
         assert_eq!(parse_http1_request(&req_buf[..n1 - 2]), ParseStatus::Incomplete);
@@ -542,7 +542,7 @@ mod tests {
         let mut resp_buf = [0u8; 512];
         let rn = write_http1_response(&mut resp_buf, 200, b"OK", r1.body, true).unwrap();
         let ParseStatus::Complete(resp) = parse_http1_response(&resp_buf[..rn]) else { panic!("resp"); };
-        assert_eq!((resp.status_code, resp.body, resp.keep_alive), (200, b"hello-vex".as_slice(), true));
+        assert_eq!((resp.status_code, resp.body, resp.keep_alive), (200, b"hello-vuro".as_slice(), true));
     }
 
     #[test]

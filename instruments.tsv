@@ -7,7 +7,7 @@ clang-lld	sansha-249	present	Ubuntu clang 20.1.2 + lld-20 (ld.lld, lld-link, ld6
 mlir-tools	sansha-249	present	Ubuntu LLVM MLIR 20.1.2 (mlir-opt-20, mlir-translate-20)	ssh sansha-249 "mlir-opt-20 --version && mlir-translate-20 --version"	MLIR dialect lowering (linalg/vector/scf/gpu -> llvm/spirv/nvvm)	docs/oracle_contract.md#mlir
 node-v8	sansha-249	present	Node.js v22.14.0 ($HOME/opt/node22/bin/node)	ssh sansha-249 "$HOME/opt/node22/bin/node --version"	Primary V8 baseline runtime on 9950X3D2	docs/oracle_contract.md#baseline
 bun-jsc	sansha-249	present	Bun 1.3.14 ($HOME/.bun/bin/bun)	ssh sansha-249 "$HOME/.bun/bin/bun --version"	Secondary JavaScriptCore baseline runtime on 9950X3D2	docs/oracle_contract.md#baseline
-rustc-cargo	sansha-249	present	rustc 1.100.1 / cargo 1.100.1 ($HOME/.cargo/bin/rustc)	ssh sansha-249 "$HOME/.cargo/bin/rustc --version"	32-thread VexCore Rust frontend & parallel workspace compilation	docs/oracle_contract.md#build
+rustc-cargo	sansha-249	present	rustc 1.100.1 / cargo 1.100.1 ($HOME/.cargo/bin/rustc)	ssh sansha-249 "$HOME/.cargo/bin/rustc --version"	32-thread VuroCore Rust frontend & parallel workspace compilation	docs/oracle_contract.md#build
 hyperfine	sansha-249	present	hyperfine 1.18.0	ssh sansha-249 "hyperfine --version"	Cold-start W1 paired timing	docs/oracle_contract.md#w1
 liburing	sansha-249	present	liburing-dev on Linux 7.0.0-44-generic	ssh sansha-249 "pkg-config --modversion liburing"	Zero-copy io_uring completion async I/O (CIO-001/W3)	docs/oracle_contract.md#w3
 lean-lake	local-mac	present	elan lean + lake ($HOME/.elan/bin/lake)	lake --version && lean --version	b3elean stack certification and Lean 4 formal oracle proofs	formal/Specs/README.md

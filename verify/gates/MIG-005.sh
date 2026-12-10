@@ -6,12 +6,12 @@ WASM_DIR="$REPO_ROOT/targets/migrate/wasm_backend"
 DEMO_DIR="$REPO_ROOT/targets/migrate/web_demo"
 GATE_PATH="$REPO_ROOT/verify/gates/MIG-005.sh"
 C11_DIR="$REPO_ROOT/platform/c11_backend"
-TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vex_hir_tv"
+TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vuro_hir_tv"
 RECEIPT_LOCAL="$DEMO_DIR/mig005_receipt_sansha249.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 
-echo "=== [MIG-005] Zero-LLVM VexHIR v1.2 -> Wasm32 Compiler & 10,000-Node Web Demo Gate ==="
+echo "=== [MIG-005] Zero-LLVM VuroHIR v1.2 -> Wasm32 Compiler & 10,000-Node Web Demo Gate ==="
 
 # 1. Boundary Law audit (zero forbidden cross-target substrings in owned dirs)
 for forbidden in "targets/cpu_io" "targets/parallel_gpu"; do
@@ -32,18 +32,18 @@ done
 python3 - "$WASM_DIR/Cargo.toml" <<'PY'
 import pathlib, re, sys
 txt = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-assert 'name = "vex-wasm32"' in txt, 'Cargo.toml must declare name = "vex-wasm32"'
+assert 'name = "vuro-wasm32"' in txt, 'Cargo.toml must declare name = "vuro-wasm32"'
 deps = txt.split("[dependencies]", 1)[1].split("[", 1)[0]
 allowed = {
-    'vex-v12 = { path = "../../../platform/vex_v12" }',
-    'vex-c11 = { path = "../../../platform/c11_backend" }',
-    'vex-frontend = { path = "../../../platform/frontend" }',
+    'vuro-v12 = { path = "../../../platform/vuro_v12" }',
+    'vuro-c11 = { path = "../../../platform/c11_backend" }',
+    'vuro-frontend = { path = "../../../platform/frontend" }',
 }
 for raw in deps.splitlines():
     line = raw.strip()
     if not line or line.startswith("#"):
         continue
-    assert re.search(r'path\s*=\s*"\.\./\.\./\.\./platform/(vex_v12|c11_backend|frontend)"', line), f"forbidden dep: {line}"
+    assert re.search(r'path\s*=\s*"\.\./\.\./\.\./platform/(vuro_v12|c11_backend|frontend)"', line), f"forbidden dep: {line}"
 print("[OK] Zero external crates.io / npm / LLVM deps verified")
 PY
 
@@ -78,28 +78,28 @@ if ! rustc --version >/dev/null 2>&1 || ! cargo --version >/dev/null 2>&1; then
     exit 1
   fi
 fi
-NODE_LOCAL="${VEX_LOCAL_NODE:-$(command -v node || true)}"
+NODE_LOCAL="${VURO_LOCAL_NODE:-$(command -v node || true)}"
 [[ -n "$NODE_LOCAL" ]] || { echo "FAIL: local node not found" >&2; exit 1; }
 [[ -x "$TV_BIN" ]] || { echo "FAIL: Lean 4 TV binary missing at $TV_BIN" >&2; exit 1; }
 echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version) | node=$($NODE_LOCAL --version)"
 
 # 5. Local release tests & builds (zero warnings enforced)
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$WASM_DIR/Cargo.toml" --release -- --nocapture
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$WASM_DIR/Cargo.toml" --release --bin vex-wasm
-if [[ ! -x "$C11_DIR/target/release/vex" ]]; then
-  RUSTFLAGS="-D warnings" cargo build --manifest-path "$C11_DIR/Cargo.toml" --release --bin vex
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$WASM_DIR/Cargo.toml" --release --bin vuro-wasm
+if [[ ! -x "$C11_DIR/target/release/vuro" ]]; then
+  RUSTFLAGS="-D warnings" cargo build --manifest-path "$C11_DIR/Cargo.toml" --release --bin vuro
 fi
-VEX_WASM_LOCAL="$WASM_DIR/target/release/vex-wasm"
-VEX_C11_LOCAL="$C11_DIR/target/release/vex"
+VURO_WASM_LOCAL="$WASM_DIR/target/release/vuro-wasm"
+VURO_C11_LOCAL="$C11_DIR/target/release/vuro"
 
-# 6. Compile scene_grid.vx -> Wasm32 (with 100% Lean 4 vex_hir_tv TV_PASS!) + Native C11 binary
+# 6. Compile scene_grid.vuro -> Wasm32 (with 100% Lean 4 vuro_hir_tv TV_PASS!) + Native C11 binary
 rm -rf "$DEMO_DIR/dist"
-"$VEX_WASM_LOCAL" build "$DEMO_DIR/scene_grid.vx" --out-dir "$DEMO_DIR/dist" --tv-bin "$TV_BIN"
-"$VEX_WASM_LOCAL" inspect "$DEMO_DIR/dist/scene_grid.wasm"
+"$VURO_WASM_LOCAL" build "$DEMO_DIR/scene_grid.vuro" --out-dir "$DEMO_DIR/dist" --tv-bin "$TV_BIN"
+"$VURO_WASM_LOCAL" inspect "$DEMO_DIR/dist/scene_grid.wasm"
 
-TMP_LOCAL="$(mktemp -d /tmp/vex_mig005_local_XXXXXX)"
+TMP_LOCAL="$(mktemp -d /tmp/vuro_mig005_local_XXXXXX)"
 trap 'rm -rf "$TMP_LOCAL"' EXIT
-"$VEX_C11_LOCAL" build "$DEMO_DIR/scene_grid.vx" -o "$TMP_LOCAL/scene_grid_native" --backend c11 --target native
+"$VURO_C11_LOCAL" build "$DEMO_DIR/scene_grid.vuro" -o "$TMP_LOCAL/scene_grid_native" --backend c11 --target native
 
 # 7. Verify local V8 Wasm == C11 Native == JS Reference bit-exact CRC32 + memory.grow guard + index.html
 LOCAL_VERIFY="$("$NODE_LOCAL" "$DEMO_DIR/verify_demo.mjs" --dist "$DEMO_DIR/dist" --native-bin "$TMP_LOCAL/scene_grid_native")"
@@ -119,18 +119,18 @@ html = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 assert "./dist/scene_grid.mjs" in html, "index.html must load ./dist/scene_grid.mjs"
 assert 'id="gridCanvas" width="100" height="100"' in html, "index.html missing 100x100 canvas"
 assert "http://" not in html and "https://" not in html, "index.html must have zero external CDN links"
-assert "vex_set_signal_brush_x" in html and "vex_set_signal_brush_y" in html, "index.html missing reactive brush signals"
+assert "vuro_set_signal_brush_x" in html and "vuro_set_signal_brush_y" in html, "index.html missing reactive brush signals"
 assert "btnWasm" in html and "btnJs" in html and "growMemory" in html, "index.html missing Wasm/JS toggle & grow control"
 print("[OK] index.html integrity check passed (zero CDN, 100x100 canvas, reactive signals, Wasm/JS toggle)")
 PY
 echo "[OK] Local macOS arm64 parity verified: CRC32=$LOCAL_CRC | Lean 4 TV 3/3 TV_PASS"
 
-# 8. Sync to sansha-249, build both vex-wasm and vex (C11), verify Linux x86_64 parity & run flock ABBA/BAAB (N=7)
+# 8. Sync to sansha-249, build both vuro-wasm and vuro (C11), verify Linux x86_64 parity & run flock ABBA/BAAB (N=7)
 read -r -d '' REMOTE_SCRIPT <<'REMOTE_EOF' || true
 set -euo pipefail
 ROOT="$1"
 WITNESS_JSON="$2"
-NODE22="${VEX_REMOTE_NODE:-$HOME/opt/node22/bin/node}"
+NODE22="${VURO_REMOTE_NODE:-$HOME/opt/node22/bin/node}"
 export PATH="$HOME/.cargo/bin:$PATH"
 
 WASM_DIR="$ROOT/targets/migrate/wasm_backend"
@@ -139,20 +139,20 @@ C11_DIR="$ROOT/platform/c11_backend"
 
 echo "[LINUX] $(uname -srm) | nproc=$(nproc) | $(rustc --version) | node=$($NODE22 --version)"
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$WASM_DIR/Cargo.toml" --release -- --nocapture
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$WASM_DIR/Cargo.toml" --release --bin vex-wasm
-if [[ ! -x "$C11_DIR/target/release/vex" ]]; then
-  RUSTFLAGS="-D warnings" cargo build --manifest-path "$C11_DIR/Cargo.toml" --release --bin vex
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$WASM_DIR/Cargo.toml" --release --bin vuro-wasm
+if [[ ! -x "$C11_DIR/target/release/vuro" ]]; then
+  RUSTFLAGS="-D warnings" cargo build --manifest-path "$C11_DIR/Cargo.toml" --release --bin vuro
 fi
 
-TMP_OUT="/tmp/vex_mig005_remote_$$"
+TMP_OUT="/tmp/vuro_mig005_remote_$$"
 trap 'rm -rf "$TMP_OUT"' EXIT
 mkdir -p "$TMP_OUT/dist"
 
-"$WASM_DIR/target/release/vex-wasm" build "$DEMO_DIR/scene_grid.vx" --out-dir "$TMP_OUT/dist"
-VEX_CC="${VEX_CC:-clang}" "$C11_DIR/target/release/vex" build "$DEMO_DIR/scene_grid.vx" -o "$TMP_OUT/scene_grid_native" --backend c11 --target native
+"$WASM_DIR/target/release/vuro-wasm" build "$DEMO_DIR/scene_grid.vuro" --out-dir "$TMP_OUT/dist"
+VURO_CC="${VURO_CC:-clang}" "$C11_DIR/target/release/vuro" build "$DEMO_DIR/scene_grid.vuro" -o "$TMP_OUT/scene_grid_native" --backend c11 --target native
 
-echo "=== [MIG-005] Running Linux x86_64 parity + paired ABBA/BAAB (N=7) under flock /tmp/vex_bench.lock ==="
-flock /tmp/vex_bench.lock "$NODE22" "$DEMO_DIR/verify_demo.mjs" \
+echo "=== [MIG-005] Running Linux x86_64 parity + paired ABBA/BAAB (N=7) under flock /tmp/vuro_bench.lock ==="
+flock /tmp/vuro_bench.lock "$NODE22" "$DEMO_DIR/verify_demo.mjs" \
   --dist "$TMP_OUT/dist" \
   --native-bin "$TMP_OUT/scene_grid_native" \
   --bench \
@@ -166,8 +166,8 @@ if [[ "$(uname -s)" == "Linux" ]]; then
   bash -s -- "$REPO_ROOT" "$WITNESS_HASHES_JSON" <<<"$REMOTE_SCRIPT"
 elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&1; then
   echo "=== [MIG-005] Syncing to $REMOTE_HOST:~/$REMOTE_ROOT ==="
-  ssh "$REMOTE_HOST" "mkdir -p ~/$REMOTE_ROOT/platform/{frontend,hir,hardening,runtime_mem,vex_v12,c11_backend} ~/$REMOTE_ROOT/targets/migrate/{wasm_backend,web_demo}"
-  for sub in frontend hir hardening runtime_mem vex_v12 c11_backend; do
+  ssh "$REMOTE_HOST" "mkdir -p ~/$REMOTE_ROOT/platform/{frontend,hir,hardening,runtime_mem,vuro_v12,c11_backend} ~/$REMOTE_ROOT/targets/migrate/{wasm_backend,web_demo}"
+  for sub in frontend hir hardening runtime_mem vuro_v12 c11_backend; do
     rsync -az --exclude 'target/' --exclude 'Cargo.lock' "$REPO_ROOT/platform/$sub/" "$REMOTE_HOST:~/$REMOTE_ROOT/platform/$sub/"
   done
   rsync -az --delete --exclude 'target/' --exclude 'Cargo.lock' "$WASM_DIR/" "$REMOTE_HOST:~/$REMOTE_ROOT/targets/migrate/wasm_backend/"
@@ -185,7 +185,7 @@ python3 - "$RECEIPT_LOCAL" "$LOCAL_CRC" <<'PY'
 import json, pathlib, sys
 r = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 local_crc = sys.argv[2]
-assert r["schema_version"] == "vex-mig005-receipt/v1", r["schema_version"]
+assert r["schema_version"] == "vuro-mig005-receipt/v1", r["schema_version"]
 assert r["retired_hand_assembled_wasm"] is True, r
 assert r["lean_tv_passed"] is True, r
 assert r["bit_exact_crc32_parity"] is True, r

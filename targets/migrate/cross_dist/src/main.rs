@@ -1,27 +1,27 @@
-//! `vex-dist` CLI — Single-Host 8-Target Cross-OS Matrix, Manifest Verifier, and `W8` Receipt Runner.
+//! `vuro-dist` CLI — Single-Host 8-Target Cross-OS Matrix, Manifest Verifier, and `W8` Receipt Runner.
 
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use vex_frontend::load_sources_from_paths;
-use vex_mlir_backend::TargetConfig;
+use vuro_frontend::load_sources_from_paths;
+use vuro_mlir_backend::TargetConfig;
 
-use vex_cross_dist::default_targets_toml_path;
-use vex_cross_dist::matrix::{build_cross_matrix, MatrixOptions, TargetMatrix};
-use vex_cross_dist::package::{verify_manifest_file, DistManifest};
-use vex_cross_dist::w8_bench::{run_w8_benchmark, W8BenchConfig};
+use vuro_cross_dist::default_targets_toml_path;
+use vuro_cross_dist::matrix::{build_cross_matrix, MatrixOptions, TargetMatrix};
+use vuro_cross_dist::package::{verify_manifest_file, DistManifest};
+use vuro_cross_dist::w8_bench::{run_w8_benchmark, W8BenchConfig};
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() || matches!(args[0].as_str(), "-h" | "--help" | "help") {
         println!(
-            "VEX Single-Host Cross-OS Release Matrix CLI (`vex-dist`)\n\
+            "VURO Single-Host Cross-OS Release Matrix CLI (`vuro-dist`)\n\
              USAGE:\n\
-               vex-dist inspect-matrix [--targets-toml <path>]\n\
-               vex-dist matrix [--targets-toml <path>] [--source <file.vx> ...] [--out-dir <dir>] [--manifest <file.json>] [--execute-native] [--execute-wasm]\n\
-               vex-dist verify-manifest <dist_manifest.json>\n\
-               vex-dist bench-w8 [--trials 7] [--modules 100] [--loc 100000] [--threads N] [--vex-bin <path>] [--out <receipt.json>]"
+               vuro-dist inspect-matrix [--targets-toml <path>]\n\
+               vuro-dist matrix [--targets-toml <path>] [--source <file.vuro> ...] [--out-dir <dir>] [--manifest <file.json>] [--execute-native] [--execute-wasm]\n\
+               vuro-dist verify-manifest <dist_manifest.json>\n\
+               vuro-dist bench-w8 [--trials 7] [--modules 100] [--loc 100000] [--threads N] [--vuro-bin <path>] [--out <receipt.json>]"
         );
         return ExitCode::SUCCESS;
     }
@@ -34,7 +34,7 @@ fn main() -> ExitCode {
     };
     match res {
         Ok(()) => ExitCode::SUCCESS,
-        Err(msg) => { eprintln!("vex-dist error: {msg}"); ExitCode::FAILURE }
+        Err(msg) => { eprintln!("vuro-dist error: {msg}"); ExitCode::FAILURE }
     }
 }
 
@@ -53,7 +53,7 @@ fn cmd_inspect_matrix(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     let m = TargetMatrix::load(&toml_path)?;
-    println!("[vex-dist inspect-matrix OK] host={} llvm={} targets={} jit_required=false", m.toolchain.host, m.toolchain.llvm_major, m.targets.len());
+    println!("[vuro-dist inspect-matrix OK] host={} llvm={} targets={} jit_required=false", m.toolchain.host, m.toolchain.llvm_major, m.targets.len());
     for t in &m.targets {
         println!("  - {:26} fmt={:5} llvm={:26} linker={:9} pal=({},{},{},{})", t.triple, t.object_format, t.clang_target, t.linker_driver, t.pal_vmem, t.pal_sync, t.pal_io, t.pal_clock);
     }
@@ -63,7 +63,7 @@ fn cmd_inspect_matrix(args: &[String]) -> Result<(), String> {
 fn cmd_matrix(args: &[String]) -> Result<(), String> {
     let mut toml_path = default_targets_toml_path();
     let mut sources: Vec<PathBuf> = Vec::new();
-    let mut out_dir = env::temp_dir().join(format!("vex_cross_dist_{}", std::process::id()));
+    let mut out_dir = env::temp_dir().join(format!("vuro_cross_dist_{}", std::process::id()));
     let (mut manifest_path, mut exec_native, mut exec_wasm, mut i) = (None, false, false, 0);
     while i < args.len() {
         match args[i].as_str() {
@@ -77,8 +77,8 @@ fn cmd_matrix(args: &[String]) -> Result<(), String> {
         }
         i += 1;
     }
-    if sources.is_empty() { sources.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/release_probe.vx")); }
-    let stem = sources[0].file_stem().and_then(|s| s.to_str()).unwrap_or("vex_release").to_string();
+    if sources.is_empty() { sources.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/release_probe.vuro")); }
+    let stem = sources[0].file_stem().and_then(|s| s.to_str()).unwrap_or("vuro_release").to_string();
     let opts = MatrixOptions {
         targets_toml: toml_path, sources: load_sources_from_paths(&sources)?, out_dir: out_dir.clone(),
         stem, execute_native: exec_native, execute_wasm: exec_wasm, emit_contract_asserts: true,
@@ -88,7 +88,7 @@ fn cmd_matrix(args: &[String]) -> Result<(), String> {
     let mp = manifest_path.unwrap_or_else(|| out_dir.join("dist_manifest.json"));
     manifest.write_json(&mp)?;
     println!(
-        "[vex-dist matrix OK] targets={} lld_flavors=[{}] jit_required=false fe_ms={:.2} hir_ms={:.2} mlir_ms={:.2} total_ms={:.2} manifest={}",
+        "[vuro-dist matrix OK] targets={} lld_flavors=[{}] jit_required=false fe_ms={:.2} hir_ms={:.2} mlir_ms={:.2} total_ms={:.2} manifest={}",
         report.results.len(), report.lld_flavors_present.join(","), report.frontend_ms, report.hir_ms, report.mlir_lower_ms, report.total_ms, mp.display()
     );
     for r in &report.results {
@@ -109,7 +109,7 @@ fn cmd_matrix(args: &[String]) -> Result<(), String> {
 fn cmd_verify_manifest(args: &[String]) -> Result<(), String> {
     let p = args.first().map(PathBuf::from).ok_or("`verify-manifest` requires a manifest JSON path")?;
     let s = verify_manifest_file(&p)?;
-    println!("[vex-dist verify-manifest OK] targets={} objects={} linked={} jit_required={}", s.targets_verified, s.objects_verified, s.linked_verified, s.jit_required);
+    println!("[vuro-dist verify-manifest OK] targets={} objects={} linked={} jit_required={}", s.targets_verified, s.objects_verified, s.linked_verified, s.jit_required);
     Ok(())
 }
 
@@ -121,14 +121,14 @@ fn cmd_bench_w8(args: &[String]) -> Result<(), String> {
             "--modules" => cfg.modules = next_arg(args, &mut i, "--modules")?.parse().map_err(|_| "invalid `--modules`")?,
             "--loc" => cfg.target_loc = next_arg(args, &mut i, "--loc")?.parse().map_err(|_| "invalid `--loc`")?,
             "--threads" => cfg.threads = Some(next_arg(args, &mut i, "--threads")?.parse().map_err(|_| "invalid `--threads`")?),
-            "--vex-bin" => cfg.vex_bin = Some(PathBuf::from(next_arg(args, &mut i, "--vex-bin")?)),
+            "--vuro-bin" => cfg.vuro_bin = Some(PathBuf::from(next_arg(args, &mut i, "--vuro-bin")?)),
             "--out" => cfg.out_path = PathBuf::from(next_arg(args, &mut i, "--out")?),
             a => return Err(format!("unknown flag `{a}`")),
         }
         i += 1;
     }
     let r = run_w8_benchmark(&cfg)?;
-    println!("[vex-dist bench-w8 OK] host={} threads={} modules={} loc={} fns={} trials={}", r.host, r.cpu_threads, r.modules, r.loc, r.fns, r.trials_n);
+    println!("[vuro-dist bench-w8 OK] host={} threads={} modules={} loc={} fns={} trials={}", r.host, r.cpu_threads, r.modules, r.loc, r.fns, r.trials_n);
     println!("  Dev (-O0):             mean={:.4}s sd={:.4}s 95%CI=[{:.4}s, {:.4}s] (±{:.4}s) budget<{:.2}s [PASS]", r.dev_stats.mean_s, r.dev_stats.sd_s, r.dev_stats.ci95_lower_s, r.dev_stats.ci95_upper_s, r.dev_stats.ci95_half_width_s, r.dev_stats.budget_s);
     println!("  Release (-O3 ThinLTO): mean={:.4}s sd={:.4}s 95%CI=[{:.4}s, {:.4}s] (±{:.4}s) budget<{:.2}s [PASS]", r.release_stats.mean_s, r.release_stats.sd_s, r.release_stats.ci95_lower_s, r.release_stats.ci95_upper_s, r.release_stats.ci95_half_width_s, r.release_stats.budget_s);
     println!("  Receipt saved: {}", cfg.out_path.display());

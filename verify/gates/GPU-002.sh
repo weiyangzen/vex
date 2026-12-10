@@ -4,8 +4,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SIMD_DIR="$REPO_ROOT/targets/parallel_gpu/simd_tiling"
 GATE_PATH="$REPO_ROOT/verify/gates/GPU-002.sh"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 
 echo "=== [GPU-002] MLIR linalg/vector Auto-Tiling & AVX-512/NEON/SVE2 Micro-Kernel Gate ==="
 
@@ -22,7 +22,7 @@ for f in \
     exit 1
   fi
 done
-echo "[OK] All required vex-simd-tiling modules and tests present"
+echo "[OK] All required vuro-simd-tiling modules and tests present"
 
 # 2. Boundary Law audit inside targets/parallel_gpu/simd_tiling/
 for forbidden in "targets/cpu_io" "targets/migrate"; do
@@ -37,7 +37,7 @@ echo "[OK] Boundary Law clean in targets/parallel_gpu/simd_tiling/"
 python3 - "$SIMD_DIR/Cargo.toml" <<'PY'
 import pathlib, re, sys
 txt = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-assert 'name = "vex-simd-tiling"' in txt, 'Cargo.toml must declare name = "vex-simd-tiling"'
+assert 'name = "vuro-simd-tiling"' in txt, 'Cargo.toml must declare name = "vuro-simd-tiling"'
 deps = txt.split("[dependencies]", 1)[1].split("[", 1)[0]
 allowed = {
     "../../../platform/frontend",
@@ -99,7 +99,7 @@ echo "[LINUX] $(uname -srm) | nproc=$(nproc) | $(rustc --version)"
 echo "[LINUX] mlir-opt: $(/usr/lib/llvm-20/bin/mlir-opt --version | head -n 1)"
 echo "[LINUX] llvm-mca: $(/usr/lib/llvm-20/bin/llvm-mca --version | head -n 1)"
 
-LOG_FILE="/tmp/vex_gpu002_test_$$.log"
+LOG_FILE="/tmp/vuro_gpu002_test_$$.log"
 trap 'rm -f "$LOG_FILE"' EXIT
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$SIMD_REM/Cargo.toml" --release -- --nocapture --test-threads=1 | tee "$LOG_FILE"
 

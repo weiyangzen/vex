@@ -1,5 +1,5 @@
 /-!
-# VEX Finite-Width Model 1 — `PoolU32Model` (Gap G02)
+# VURO Finite-Width Model 1 — `PoolU32Model` (Gap G02)
 
 Finite `UInt32` generational handle table with 4 slot states (`free`, `live`,
 `zapped`, `retired`), sentinel `RETIRED_GEN = 0xFFFFFFFF`, runtime `TagRange`

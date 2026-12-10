@@ -6,7 +6,7 @@ RUNNER="$REPO_ROOT/verify/oracle/runner.py"
 BASELINE_JSON="$REPO_ROOT/verify/oracle/baseline_v8_sansha249.json"
 BENCH_DIR="$REPO_ROOT/benchmarks/v8"
 
-echo "=== PLT-001 Gate: VEX Full-Spectrum Frozen Oracle Harness (W1-W8) ==="
+echo "=== PLT-001 Gate: VURO Full-Spectrum Frozen Oracle Harness (W1-W8) ==="
 
 # 1. Verify required owned files exist and stay within budget (loc < 3500).
 echo "[1/5] Checking owned files & LOC budget (< 3500)..."
@@ -55,13 +55,13 @@ from pathlib import Path
 repo_root = Path(sys.argv[1])
 receipt_path = Path(sys.argv[2])
 
-spec = importlib.util.spec_from_file_location("vex_runner", repo_root / "verify/oracle/runner.py")
+spec = importlib.util.spec_from_file_location("vuro_runner", repo_root / "verify/oracle/runner.py")
 runner = importlib.util.module_from_spec(spec)
-sys.modules["vex_runner"] = runner
+sys.modules["vuro_runner"] = runner
 spec.loader.exec_module(runner)
 
 data = json.loads(receipt_path.read_text(encoding="utf-8"))
-assert data.get("schema_version") == "vex-oracle-receipt/v1", "bad schema_version"
+assert data.get("schema_version") == "vuro-oracle-receipt/v1", "bad schema_version"
 assert data.get("b3_stats") == "on", "b3_stats must be on"
 assert data.get("run_kind") == "baseline_only", "expected baseline_only receipt"
 assert data.get("pairs", 0) >= 3, f"too few pairs: {data.get('pairs')}"
@@ -159,16 +159,16 @@ print(f"  OK {name:<24} elapsed_ms={obj['elapsed_ms']:<10} rss_kb={obj['rss_kb']
 PY
 done
 
-# 5. Verify runner.py --compare CLI path end-to-end with a temporary mock VEX binary.
+# 5. Verify runner.py --compare CLI path end-to-end with a temporary mock VURO binary.
 echo "[5/5] Verifying runner.py --compare CLI path..."
-TMP_VEX_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_VEX_DIR"' EXIT
-cat > "$TMP_VEX_DIR/W1" <<EOF
+TMP_VURO_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_VURO_DIR"' EXIT
+cat > "$TMP_VURO_DIR/W1" <<EOF
 #!/usr/bin/env bash
 exec "$NODE_BIN" "$BENCH_DIR/W1_cold_start.mjs" "\$@"
 EOF
-chmod +x "$TMP_VEX_DIR/W1"
-python3 "$RUNNER" --compare "$TMP_VEX_DIR" --workloads W1 --mode fast --pairs 2 --warmups 0 --w1-runs 3 --pin-cores none --node-bin "$NODE_BIN" >/dev/null
+chmod +x "$TMP_VURO_DIR/W1"
+python3 "$RUNNER" --compare "$TMP_VURO_DIR" --workloads W1 --mode fast --pairs 2 --warmups 0 --w1-runs 3 --pin-cores none --node-bin "$NODE_BIN" >/dev/null
 echo "  OK runner.py --compare W1 smoke passed"
 
 echo "=== PLT-001 GATE PASSED ==="

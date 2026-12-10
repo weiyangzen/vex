@@ -1,16 +1,16 @@
 [package]
-name = "vex-frontend"
+name = "vuro-frontend"
 version = "0.1.0"
 edition = "2021"
-description = "VEX v1 32-thread parallel Rust frontend: zero-copy lexer, zero-sugar parser, acyclic DAG, MVS/type/effect/contract checker, and JSON diagnostics"
+description = "VURO v1 32-thread parallel Rust frontend: zero-copy lexer, zero-sugar parser, acyclic DAG, MVS/type/effect/contract checker, and JSON diagnostics"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_frontend"
+name = "vuro_frontend"
 path = "src/lib.rs"
 
 [[bin]]
-name = "vex-fe"
+name = "vuro-fe"
 path = "src/main.rs"
 
 [dependencies]

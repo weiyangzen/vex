@@ -1,23 +1,23 @@
-//! Unified zero-friction `vex` CLI (`check`, `emit-c11`, `build`, `run`, `detect-backend`).
+//! Unified zero-friction `vuro` CLI (`check`, `emit-c11`, `build`, `run`, `detect-backend`).
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use vex_c11::{
+use vuro_c11::{
     build_vx_source, compile_and_run_c11, compile_vx_to_c11, detect_best_backend, find_mlir_opt,
     BackendChoice, C11EmitOptions, TargetKind,
 };
-use vex_v12::compile_source;
+use vuro_v12::compile_source;
 
 fn usage() {
     eprintln!(
-        "vex v0.1.2 — Zero-friction VEX v1.0-v1.2 CLI\n\
+        "vuro v0.1.2 — Zero-friction VURO v1.0-v1.2 CLI\n\
          Usage:\n\
-         \x20 vex check <file.vx> [--json]\n\
-         \x20 vex emit-c11 <file.vx> [--target native|c11|napi|faas] [--entry <fn>] [-o <out.c>]\n\
-         \x20 vex build <file.vx> -o <out> [--backend auto|c11|mlir] [--target native|c11|napi|faas] [--emit-witness <dir>]\n\
-         \x20 vex run <file.vx> [--backend auto|c11|mlir] [--entry <fn>] [--verbose]\n\
-         \x20 vex detect-backend"
+         \x20 vuro check <file.vuro> [--json]\n\
+         \x20 vuro emit-c11 <file.vuro> [--target native|c11|napi|faas] [--entry <fn>] [-o <out.c>]\n\
+         \x20 vuro build <file.vuro> -o <out> [--backend auto|c11|mlir] [--target native|c11|napi|faas] [--emit-witness <dir>]\n\
+         \x20 vuro run <file.vuro> [--backend auto|c11|mlir] [--entry <fn>] [--verbose]\n\
+         \x20 vuro detect-backend"
     );
 }
 
@@ -28,7 +28,7 @@ fn read_vx(path: &str) -> Result<String, String> {
 fn cmd_check(args: &[String]) -> Result<(), String> {
     let json = args.iter().any(|a| a == "--json");
     let files: Vec<&str> = args.iter().filter(|a| *a != "--json").map(String::as_str).collect();
-    if files.is_empty() { return Err("vex check requires <file.vx>".into()); }
+    if files.is_empty() { return Err("vuro check requires <file.vuro>".into()); }
     for path in files {
         let out = compile_source(path, &read_vx(path)?);
         if !out.is_ok() { eprintln!("{}", out.diagnostics_json()); return Err(format!("check failed for {path}")); }
@@ -55,7 +55,7 @@ fn cmd_emit_c11(args: &[String]) -> Result<(), String> {
         }
         i += 1;
     }
-    let path = file.ok_or("vex emit-c11 requires <file.vx>")?;
+    let path = file.ok_or("vuro emit-c11 requires <file.vuro>")?;
     let opts = C11EmitOptions { target, entry_fn, emit_main_harness: target == TargetKind::Native };
     let (_hir, c_src) = compile_vx_to_c11(&path, &read_vx(&path)?, &opts)?;
     if let Some(op) = out_path { std::fs::write(&op, &c_src).map_err(|e| format!("failed to write '{op}': {e}"))?; }
@@ -76,10 +76,10 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
         }
         i += 1;
     }
-    let path = file.ok_or("vex build requires <file.vx>")?;
-    let out = out_path.ok_or("vex build requires -o <out>")?;
+    let path = file.ok_or("vuro build requires <file.vuro>")?;
+    let out = out_path.ok_or("vuro build requires -o <out>")?;
     let res = build_vx_source(&path, &read_vx(&path)?, &out, backend, target, witness_dir.as_deref())?;
-    eprintln!("[vex] built {} (target={}, requested={}, detected={}, active={}, cc={}, compile_ms={:.1}, witnesses={})",
+    eprintln!("[vuro] built {} (target={}, requested={}, detected={}, active={}, cc={}, compile_ms={:.1}, witnesses={})",
         res.output_path.display(), target.as_str(), backend.as_str(), res.detected_backend.as_str(),
         res.active_backend.as_str(), res.compiler, res.compile_ms, res.witness_files.len());
     Ok(())
@@ -96,10 +96,10 @@ fn cmd_run(args: &[String]) -> Result<i32, String> {
         }
         i += 1;
     }
-    let path = file.ok_or("vex run requires <file.vx>")?;
+    let path = file.ok_or("vuro run requires <file.vuro>")?;
     let res = compile_and_run_c11(&path, &read_vx(&path)?, backend, entry_fn)?;
     if verbose {
-        eprintln!("[vex] run {path} (requested={}, detected={}, cc={}, cache={}, compile_ms={:.1}, run_ms={:.2})",
+        eprintln!("[vuro] run {path} (requested={}, detected={}, cc={}, cache={}, compile_ms={:.1}, run_ms={:.2})",
             backend.as_str(), res.detected_backend.as_str(), res.compiler,
             if res.cache_hit { "hit" } else { "miss" }, res.compile_ms, res.run_ms);
     }

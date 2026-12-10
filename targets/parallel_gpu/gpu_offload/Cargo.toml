@@ -1,22 +1,22 @@
 [package]
-name = "vex-gpu-offload"
+name = "vuro-gpu-offload"
 version = "0.1.0"
 edition = "2021"
-description = "VEX Unified Heterogeneous GPU Offload Backend (MLIR 20 NVVM/PTX + SPIR-V + Metal MSL + DX12 HLSL + RTX 3090 CUDA)"
+description = "VURO Unified Heterogeneous GPU Offload Backend (MLIR 20 NVVM/PTX + SPIR-V + Metal MSL + DX12 HLSL + RTX 3090 CUDA)"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_gpu_offload"
+name = "vuro_gpu_offload"
 path = "src/lib.rs"
 
 [[bin]]
-name = "vex-gpu-driver"
-path = "src/bin/vex_gpu_driver.rs"
+name = "vuro-gpu-driver"
+path = "src/bin/vuro_gpu_driver.rs"
 
 [dependencies]
-vex-frontend = { path = "../../../platform/frontend" }
-vex-hir = { path = "../../../platform/hir" }
-vex-mlir-backend = { path = "../../../platform/mlir_backend" }
+vuro-frontend = { path = "../../../platform/frontend" }
+vuro-hir = { path = "../../../platform/hir" }
+vuro-mlir-backend = { path = "../../../platform/mlir_backend" }
 
 [profile.release]
 opt-level = 3

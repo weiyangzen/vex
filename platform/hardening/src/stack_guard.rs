@@ -36,13 +36,13 @@ pub enum PollAction { Continue = 0, StackOverflow = 1, Terminate = 2, WatchdogTi
 pub enum GuardError { ReentryDisallowed(u8), TerminationActiveInFrame }
 
 /// Lock-free cooperative stack redzone & interrupt guard modeled after V8's `StackGuard`.
-pub struct VexStackGuard {
+pub struct VuroStackGuard {
     active_limit: AtomicUsize,
     real_limit: AtomicUsize,
     flags: AtomicU32,
 }
 
-impl VexStackGuard {
+impl VuroStackGuard {
     pub const fn new(real_limit: usize) -> Self {
         Self { active_limit: AtomicUsize::new(real_limit), real_limit: AtomicUsize::new(real_limit), flags: AtomicU32::new(0) }
     }
@@ -186,7 +186,7 @@ mod tests {
     #[test]
     fn stack_guard_effect_lattice_and_redzone() {
         assert!(InterruptLevel::TerminateOnly < InterruptLevel::NoHeapWrites && InterruptLevel::NoHeapWrites < InterruptLevel::AnyEffect);
-        let guard = VexStackGuard::new(0x1000);
+        let guard = VuroStackGuard::new(0x1000);
         assert_eq!(guard.poll_watchdog(InterruptLevel::AnyEffect, 0x2000), PollAction::Continue);
         assert_eq!(guard.poll_watchdog(InterruptLevel::TerminateOnly, 0x1000), PollAction::StackOverflow);
 
@@ -210,11 +210,11 @@ mod tests {
 
     #[test]
     fn stack_guard_multithreaded_watchdog_interrupt_stops_tight_loop() {
-        let guard = Arc::new(VexStackGuard::new(1));
+        let guard = Arc::new(VuroStackGuard::new(1));
         let iters = Arc::new(AtomicU64::new(0));
         let (g, c) = (Arc::clone(&guard), Arc::clone(&iters));
         let worker = thread::spawn(move || {
-            let sp = VexStackGuard::current_stack_ptr();
+            let sp = VuroStackGuard::current_stack_ptr();
             loop {
                 c.fetch_add(1, Ordering::Relaxed);
                 match g.poll_watchdog(InterruptLevel::NoHeapWrites, sp) {
@@ -227,7 +227,7 @@ mod tests {
         guard.request_interrupt(INTERRUPT_WATCHDOG);
         assert_eq!(worker.join().unwrap(), PollAction::WatchdogTimeout);
 
-        let g2 = Arc::new(VexStackGuard::new(0x100));
+        let g2 = Arc::new(VuroStackGuard::new(0x100));
         let (a, b) = (Arc::clone(&g2), Arc::clone(&g2));
         let t1 = thread::spawn(move || for _ in 0..5_000 { a.request_interrupt(INTERRUPT_TERMINATE); a.clear_interrupt(INTERRUPT_TERMINATE); });
         let t2 = thread::spawn(move || for _ in 0..5_000 { b.request_interrupt(INTERRUPT_API); b.clear_interrupt(INTERRUPT_API); });

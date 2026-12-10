@@ -1,12 +1,12 @@
 [package]
-name = "vex-multicore"
+name = "vuro-multicore"
 version = "0.1.0"
 edition = "2021"
-description = "VEX M:N Lock-Free Work-Stealing Multi-Core Scheduler & effect(pure) Auto-Parallel Lowering Runtime"
+description = "VURO M:N Lock-Free Work-Stealing Multi-Core Scheduler & effect(pure) Auto-Parallel Lowering Runtime"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_multicore"
+name = "vuro_multicore"
 path = "src/lib.rs"
 crate-type = ["rlib", "staticlib"]
 
@@ -15,8 +15,8 @@ name = "W6_multicore_graph"
 path = "src/bin/W6_multicore_graph.rs"
 
 [dependencies]
-vex-pal = { path = "../../../platform/pal" }
-vex-runtime-mem = { path = "../../../platform/runtime_mem" }
+vuro-pal = { path = "../../../platform/pal" }
+vuro-runtime-mem = { path = "../../../platform/runtime_mem" }
 
 [profile.release]
 opt-level = 3

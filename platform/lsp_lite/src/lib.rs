@@ -1,12 +1,12 @@
-//! Lightweight zero-dependency JSON-RPC 2.0 LSP server (`vex-lsp-lite`) for VEX v1.0–v1.2.
+//! Lightweight zero-dependency JSON-RPC 2.0 LSP server (`vuro-lsp-lite`) for VURO v1.0–v1.2.
 
 pub mod json;
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
 
-use vex_frontend::{Confidence, Diagnostic, Severity, SourceFile};
-use vex_v12::{compile_source, CheckedModule, Lexer, Token, TokenKind};
+use vuro_frontend::{Confidence, Diagnostic, Severity, SourceFile};
+use vuro_v12::{compile_source, CheckedModule, Lexer, Token, TokenKind};
 
 use crate::json::{parse_json, JsonValue};
 
@@ -42,7 +42,7 @@ impl LspServer {
                         ("full", JsonValue::Bool(true)),
                     ])),
                 ]);
-                let res = JsonValue::obj(vec![("capabilities", caps), ("serverInfo", JsonValue::obj(vec![("name", JsonValue::Str("vex-lsp-lite".into())), ("version", JsonValue::Str("0.1.2".into()))]))]);
+                let res = JsonValue::obj(vec![("capabilities", caps), ("serverInfo", JsonValue::obj(vec![("name", JsonValue::Str("vuro-lsp-lite".into())), ("version", JsonValue::Str("0.1.2".into()))]))]);
                 vec![rpc_response(id.unwrap_or(JsonValue::Null), res)]
             }
             "initialized" => Vec::new(),
@@ -101,7 +101,7 @@ impl LspServer {
                 let ((sl, sc), (el, ec)) = (doc.source.offset_to_line_col(e.byte_start), doc.source.offset_to_line_col(e.byte_end));
                 JsonValue::obj(vec![("range", make_lsp_range(sl.saturating_sub(1), sc.saturating_sub(1), el.saturating_sub(1), ec.saturating_sub(1))), ("newText", JsonValue::Str(e.replacement.clone()))])
             }).collect();
-            if edits.is_empty() && diag.code == "VEX3101" {
+            if edits.is_empty() && diag.code == "VURO3101" {
                 if let Some(conv) = extract_backtick_cast(&hint.summary) {
                     let (s, e) = ((diag.span.start as usize).min(doc.text.len()), (diag.span.end as usize).min(doc.text.len()));
                     if e > s { edits.push(JsonValue::obj(vec![("range", make_lsp_range(r.0, r.1, r.2, r.3)), ("newText", JsonValue::Str(format!("{conv}({})", &doc.text[s..e])))])); }
@@ -180,7 +180,7 @@ fn publish_diags_notification(uri: &str, diags: Vec<JsonValue>) -> JsonValue {
     JsonValue::obj(vec![("jsonrpc", JsonValue::Str("2.0".into())), ("method", JsonValue::Str("textDocument/publishDiagnostics".into())), ("params", JsonValue::obj(vec![("uri", JsonValue::Str(uri.into())), ("diagnostics", JsonValue::Array(diags))]))])
 }
 
-fn span_to_lsp_coords(span: vex_frontend::Span, source: &SourceFile) -> (u32, u32, u32, u32) {
+fn span_to_lsp_coords(span: vuro_frontend::Span, source: &SourceFile) -> (u32, u32, u32, u32) {
     let r = source.resolve_span(span);
     let (sl, sc, el) = (r.start_line.saturating_sub(1), r.start_col.saturating_sub(1), r.end_line.saturating_sub(1));
     let mut ec = r.end_col.saturating_sub(1);
@@ -204,7 +204,7 @@ fn ranges_overlap(a: (u32, u32, u32, u32), b: (u32, u32, u32, u32)) -> bool {
 fn diag_to_lsp(d: &Diagnostic, source: &SourceFile) -> JsonValue {
     let (sl, sc, el, ec) = span_to_lsp_coords(d.span, source);
     let sev = match d.severity { Severity::Error => 1, Severity::Warning => 2, Severity::Note => 3, Severity::Help => 4 };
-    JsonValue::obj(vec![("range", make_lsp_range(sl, sc, el, ec)), ("severity", JsonValue::Int(sev)), ("code", JsonValue::Str(d.code.into())), ("source", JsonValue::Str("vex-v12".into())), ("message", JsonValue::Str(d.message.clone()))])
+    JsonValue::obj(vec![("range", make_lsp_range(sl, sc, el, ec)), ("severity", JsonValue::Int(sev)), ("code", JsonValue::Str(d.code.into())), ("source", JsonValue::Str("vuro-v12".into())), ("message", JsonValue::Str(d.message.clone()))])
 }
 
 fn extract_backtick_cast(summary: &str) -> Option<&str> { let rest = &summary[summary.find("`to_")? + 1..]; Some(&rest[..rest.find('(')?]) }
@@ -243,28 +243,28 @@ fn hover_markdown_for_token(tok: &Token, doc: &DocState) -> Option<String> {
         TokenKind::KwF64 => "`f64` — 8-byte IEEE-754 binary64 float (`shift=3`, default `no_fma`)",
         TokenKind::KwU8Clamped => "`u8_clamped` — 1-byte clamped `[0,255]` scalar (ECMA-262 ties-to-even)",
         TokenKind::KwTable => "`Table<T>` — 64-byte aligned Auto-SoA table with single-pass fused pipelines",
-        TokenKind::KwSharedSlice => "`SharedSlice<T>` — Atomic-only shared view (`VEX4101`)",
-        TokenKind::KwBuffer => "`Buffer<T>` — Buffer pinned via lexical `lease(buf) |view| { ... }` (`VEX4102`)",
-        TokenKind::KwResult => "`Result<T, E>` — Zero-alloc tagged union with `?` and uncatchable `!Terminate` (`VEX5102`)",
+        TokenKind::KwSharedSlice => "`SharedSlice<T>` — Atomic-only shared view (`VURO4101`)",
+        TokenKind::KwBuffer => "`Buffer<T>` — Buffer pinned via lexical `lease(buf) |view| { ... }` (`VURO4102`)",
+        TokenKind::KwResult => "`Result<T, E>` — Zero-alloc tagged union with `?` and uncatchable `!Terminate` (`VURO5102`)",
         TokenKind::KwOption => "`Option<T>` — Stack-allocated optional (`some(v)` / `none`)",
         TokenKind::KwPool => "`Pool<T>` — Generational slab allocator returning `Handle<T>`",
-        TokenKind::KwLease => "`lease(buf) |view| { ... }` — Lexical borrow forbidding `detach`/`resize`/`grow` (`VEX4102`)",
+        TokenKind::KwLease => "`lease(buf) |view| { ... }` — Lexical borrow forbidding `detach`/`resize`/`grow` (`VURO4102`)",
         TokenKind::KwSignal => "`signal` — Static CSR reactive root node",
-        TokenKind::KwDerived => "`derived` — Acyclic derived reactive node (`VEX6101`)",
-        TokenKind::KwEffect => "`effect(pure | io | async [, noalloc])` — Static capability lattice (`VEX5101`)",
-        TokenKind::KwInout => "`inout` — Exclusive MVS mutable parameter (`VEX4001`)",
+        TokenKind::KwDerived => "`derived` — Acyclic derived reactive node (`VURO6101`)",
+        TokenKind::KwEffect => "`effect(pure | io | async [, noalloc])` — Static capability lattice (`VURO5101`)",
+        TokenKind::KwInout => "`inout` — Exclusive MVS mutable parameter (`VURO4001`)",
         TokenKind::Ident(name) => {
             if let Some(c) = &doc.checked {
                 if let Some(sig) = c.fn_sigs.get(name) {
                     let ps: Vec<String> = sig.params.iter().map(|(n, io, t)| format!("{n}: {}{}", if *io { "inout " } else { "" }, t.display())).collect();
-                    return Some(format!("```vex\nfn {}({}) -> {} effect({:?})\n```", sig.name, ps.join(", "), sig.ret.display(), sig.effect));
+                    return Some(format!("```vuro\nfn {}({}) -> {} effect({:?})\n```", sig.name, ps.join(", "), sig.ret.display(), sig.effect));
                 }
                 if let Some(st) = c.structs.iter().find(|s| &s.name == name) {
                     let fs: Vec<String> = st.fields.iter().map(|(n, t)| format!("  {n}: {}", t.display())).collect();
-                    return Some(format!("```vex\nstruct {} {{\n{}\n}}\n```\nAuto-SoA flat: `{}`", st.name, fs.join(",\n"), st.is_flat));
+                    return Some(format!("```vuro\nstruct {} {{\n{}\n}}\n```\nAuto-SoA flat: `{}`", st.name, fs.join(",\n"), st.is_flat));
                 }
                 if let Some(rx) = c.reactives.iter().find(|r| &r.name == name) {
-                    return Some(format!("```vex\n{} {}: {}\n```", if rx.is_signal { "signal" } else { "derived" }, rx.name, rx.ty.display()));
+                    return Some(format!("```vuro\n{} {}: {}\n```", if rx.is_signal { "signal" } else { "derived" }, rx.name, rx.ty.display()));
                 }
             }
             match name.as_str() {
@@ -295,11 +295,11 @@ mod tests {
         for s in [
             r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#.into(),
             r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#.into(),
-            JsonValue::obj(vec![("jsonrpc", JsonValue::Str("2.0".into())), ("method", JsonValue::Str("textDocument/didOpen".into())), ("params", JsonValue::obj(vec![("textDocument", JsonValue::obj(vec![("uri", JsonValue::Str("file:///demo.vx".into())), ("languageId", JsonValue::Str("vex".into())), ("version", JsonValue::Int(1)), ("text", JsonValue::Str(valid_src.into()))]))]))]).to_json(),
-            r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///demo.vx"},"position":{"line":2,"character":4}}}"#.into(),
-            r#"{"jsonrpc":"2.0","id":3,"method":"textDocument/semanticTokens/full","params":{"textDocument":{"uri":"file:///demo.vx"}}}"#.into(),
-            JsonValue::obj(vec![("jsonrpc", JsonValue::Str("2.0".into())), ("method", JsonValue::Str("textDocument/didChange".into())), ("params", JsonValue::obj(vec![("textDocument", JsonValue::obj(vec![("uri", JsonValue::Str("file:///demo.vx".into())), ("version", JsonValue::Int(2))])), ("contentChanges", JsonValue::Array(vec![JsonValue::obj(vec![("text", JsonValue::Str(bad_src.into()))])]))]))]).to_json(),
-            r#"{"jsonrpc":"2.0","id":4,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file:///demo.vx"},"range":{"start":{"line":2,"character":0},"end":{"line":2,"character":20}},"context":{"diagnostics":[]}}}"#.into(),
+            JsonValue::obj(vec![("jsonrpc", JsonValue::Str("2.0".into())), ("method", JsonValue::Str("textDocument/didOpen".into())), ("params", JsonValue::obj(vec![("textDocument", JsonValue::obj(vec![("uri", JsonValue::Str("file:///demo.vuro".into())), ("languageId", JsonValue::Str("vuro".into())), ("version", JsonValue::Int(1)), ("text", JsonValue::Str(valid_src.into()))]))]))]).to_json(),
+            r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///demo.vuro"},"position":{"line":2,"character":4}}}"#.into(),
+            r#"{"jsonrpc":"2.0","id":3,"method":"textDocument/semanticTokens/full","params":{"textDocument":{"uri":"file:///demo.vuro"}}}"#.into(),
+            JsonValue::obj(vec![("jsonrpc", JsonValue::Str("2.0".into())), ("method", JsonValue::Str("textDocument/didChange".into())), ("params", JsonValue::obj(vec![("textDocument", JsonValue::obj(vec![("uri", JsonValue::Str("file:///demo.vuro".into())), ("version", JsonValue::Int(2))])), ("contentChanges", JsonValue::Array(vec![JsonValue::obj(vec![("text", JsonValue::Str(bad_src.into()))])]))]))]).to_json(),
+            r#"{"jsonrpc":"2.0","id":4,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file:///demo.vuro"},"range":{"start":{"line":2,"character":0},"end":{"line":2,"character":20}},"context":{"diagnostics":[]}}}"#.into(),
             r#"{"jsonrpc":"2.0","id":5,"method":"shutdown","params":null}"#.into(),
             r#"{"jsonrpc":"2.0","method":"exit","params":null}"#.into(),
         ] { input.extend(frame(&s)); }
@@ -313,10 +313,10 @@ mod tests {
         assert!(msgs[2].get("result").unwrap().get("contents").unwrap().get("value").unwrap().as_str().unwrap().contains("fn step(x: f64) -> f64"));
         let toks = msgs[3].get("result").unwrap().get("data").unwrap().as_array().unwrap();
         assert!(!toks.is_empty() && toks.len() % 5 == 0);
-        assert_eq!(msgs[4].get("params").unwrap().get("diagnostics").unwrap().as_array().unwrap()[0].get("code").and_then(JsonValue::as_str), Some("VEX3101"));
+        assert_eq!(msgs[4].get("params").unwrap().get("diagnostics").unwrap().as_array().unwrap()[0].get("code").and_then(JsonValue::as_str), Some("VURO3101"));
         let act = &msgs[5].get("result").unwrap().as_array().unwrap()[0];
         assert!(act.get("title").unwrap().as_str().unwrap().contains("to_u16"));
-        assert_eq!(act.get("edit").unwrap().get("changes").unwrap().get("file:///demo.vx").unwrap().as_array().unwrap()[0].get("newText").and_then(JsonValue::as_str), Some("to_u16(x)"));
+        assert_eq!(act.get("edit").unwrap().get("changes").unwrap().get("file:///demo.vuro").unwrap().as_array().unwrap()[0].get("newText").and_then(JsonValue::as_str), Some("to_u16(x)"));
         assert_eq!(msgs[6].get("result"), Some(&JsonValue::Null));
     }
 }

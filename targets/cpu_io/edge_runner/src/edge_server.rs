@@ -1,8 +1,8 @@
-//! Multi-tenant VEX Edge Sandbox HTTP/1.1 Server (`vex-edge-serve serve`).
+//! Multi-tenant VURO Edge Sandbox HTTP/1.1 Server (`vuro-edge-serve serve`).
 //!
-//! Loads a `.vx`-compiled `@export(faas)` shared library via `dlopen`, enforces per-tenant
+//! Loads a `.vuro`-compiled `@export(faas)` shared library via `dlopen`, enforces per-tenant
 //! `SandboxQuota` (413), `@max_depth(64)` strict JSON + duplicate-key + lone-surrogate checks
-//! (422), and cooperative `VexStackGuard` watchdog deadlines (`!Terminate` -> 408).
+//! (422), and cooperative `VuroStackGuard` watchdog deadlines (`!Terminate` -> 408).
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -12,8 +12,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use vex_hardening::{
-    scan_object_fields, JsonValueKind, SandboxQuota, SeededHasher, VexStackGuard,
+use vuro_hardening::{
+    scan_object_fields, JsonValueKind, SandboxQuota, SeededHasher, VuroStackGuard,
     INTERRUPT_TERMINATE, INTERRUPT_WATCHDOG,
 };
 
@@ -103,14 +103,14 @@ impl SelfTestReport {
 
 pub fn run_serve(cfg: &ServeConfig) -> Result<Option<SelfTestReport>, String> {
     let tmp_dir = std::env::temp_dir().join(format!(
-        "vex_edge_serve_{}_{}",
+        "vuro_edge_serve_{}_{}",
         std::process::id(),
         NEXT_TMP_ID.fetch_add(1, Ordering::Relaxed)
     ));
     let compiled = compile_faas_handler(&cfg.handler_vx, &tmp_dir, cfg.compiler.as_deref(), None)?;
     let handler = LoadedEdgeHandler::load(&compiled.lib_path)?;
-    // Smoke-verify the `vex-c11` TargetKind::Faas `vex_faas_invoke` symbol as well.
-    let _ = handler.call_faas_smoke("{}").map_err(|rc| format!("vex_faas_invoke smoke failed: {rc}"))?;
+    // Smoke-verify the `vuro-c11` TargetKind::Faas `vuro_faas_invoke` symbol as well.
+    let _ = handler.call_faas_smoke("{}").map_err(|rc| format!("vuro_faas_invoke smoke failed: {rc}"))?;
 
     let effective_depth = match compiled.hir_max_depth {
         Some(d) if d > 0 => cfg.max_depth.min(d as usize),
@@ -149,7 +149,7 @@ pub fn run_serve(cfg: &ServeConfig) -> Result<Option<SelfTestReport>, String> {
     }
 
     eprintln!(
-        "[vex-edge-serve] listening on http://{addr} | handler={} | quota={}B | timeout={}ms | max_depth={}",
+        "[vuro-edge-serve] listening on http://{addr} | handler={} | quota={}B | timeout={}ms | max_depth={}",
         rt.faas_fn_name, rt.quota_bytes, rt.timeout_ms, rt.max_depth
     );
     let never_stop = Arc::new(AtomicBool::new(false));
@@ -304,8 +304,8 @@ fn handle_connection(mut stream: TcpStream, rt: &EdgeRuntime) {
     // 2. Detect cooperative spin_dos trigger via hardened object field scanner.
     let spin_dos = is_spin_dos_payload(&payload, rt.max_depth);
 
-    // 3. Per-tenant VexStackGuard + condvar-cancellable cooperative watchdog deadline.
-    let guard = Arc::new(VexStackGuard::new(0x1000));
+    // 3. Per-tenant VuroStackGuard + condvar-cancellable cooperative watchdog deadline.
+    let guard = Arc::new(VuroStackGuard::new(0x1000));
     let done_pair = Arc::new((Mutex::new(false), Condvar::new()));
     let wd_guard = Arc::clone(&guard);
     let wd_done = Arc::clone(&done_pair);
@@ -399,7 +399,7 @@ fn json_err_label(code: i32) -> &'static str {
         -17 => "JSON_INVALID_UTF8",
         -18 => "JSON_TRAILING_BYTES",
         -19 => "JSON_DUPLICATE_KEY",
-        _ => "VEX_ERROR",
+        _ => "VURO_ERROR",
     }
 }
 

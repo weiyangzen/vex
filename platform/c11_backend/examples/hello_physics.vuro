@@ -1,0 +1,62 @@
+module examples::hello_physics;
+
+extern host fn vuro_table_new_Body(cap: u64) -> Table<Body> effect(io);
+extern host fn vuro_print_f64(val: f64) -> void effect(io);
+
+signal gravity: f64 = 9.8125;
+signal step_dt: f64 = 0.0625;
+derived grav_impulse: f64 = -gravity * step_dt;
+
+struct Body {
+    x: f64,
+    y: f64,
+    vx: f64,
+    vy: f64,
+    mass: f64,
+}
+
+fn integrate_and_energy(bodies: inout Table<Body>, dt: f64, steps: i64) -> Result<f64, i32>
+    effect(pure)
+    pre(dt > 0.0)
+{
+    let checked_steps: i64 = div_checked(steps, 1i64)?;
+    let gy_dt: f64 = grav_impulse;
+
+    for _s in 0i64..checked_steps {
+        bodies.where(b -> b.mass > 0.0).update(b -> {
+            b.vy += gy_dt;
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+        });
+    }
+
+    let ke: f64 = bodies
+        .where(b -> b.mass > 0.0)
+        .map(b -> 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy))
+        .sum(v -> v);
+    return ok(ke);
+}
+
+fn main() -> i32 effect(io) {
+    let mut bodies: Table<Body> = vuro_table_new_Body(4u64);
+    bodies.push(Body { x: 0.0, y: 10.0, vx: 2.0, vy: 0.0, mass: 2.0 });
+    bodies.push(Body { x: 1.0, y: 20.0, vx: -1.5, vy: 1.0, mass: 4.0 });
+    bodies.push(Body { x: -2.0, y: 5.0, vx: 0.5, vy: -0.5, mass: 1.5 });
+    bodies.push(Body { x: 0.0, y: 0.0, vx: 99.0, vy: 99.0, mass: 0.0 });
+
+    gravity.set(9.8125);
+    let dt: f64 = step_dt;
+    let res: Result<f64, i32> = integrate_and_energy(inout bodies, dt, 10i64);
+    match res {
+        ok(energy) -> {
+            vuro_print_f64(energy);
+            if energy > 0.0 {
+                return 0i32;
+            }
+            return 2i32;
+        },
+        err(code) -> {
+            return code;
+        },
+    }
+}

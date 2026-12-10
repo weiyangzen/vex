@@ -1,4 +1,4 @@
-//! Lock-step fuzzer for Machine 3: `IoReactor` (`IoReactorModel` <-> `vex_io_runtime::IoReactor` + `FutexQueue`).
+//! Lock-step fuzzer for Machine 3: `IoReactor` (`IoReactorModel` <-> `vuro_io_runtime::IoReactor` + `FutexQueue`).
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use vex_hardening::futex_queue::{FutexOutcome, FutexQueue};
-use vex_io_runtime::{BufferLease, IoError, IoReactor, ReactorConfig, SimBackend, StaticPhase};
-use vex_pal::io_poll::IoCompletion;
+use vuro_hardening::futex_queue::{FutexOutcome, FutexQueue};
+use vuro_io_runtime::{BufferLease, IoError, IoReactor, ReactorConfig, SimBackend, StaticPhase};
+use vuro_pal::io_poll::IoCompletion;
 
 use crate::json_mini::JsonVal;
 use crate::oracle::{CoverageTracker, OracleClient, SplitMix64};

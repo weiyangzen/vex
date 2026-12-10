@@ -18,17 +18,17 @@ python3 "$B3_EXEC/render_stack_gantt.py" "$REPO_ROOT/blueprint_stack.json" --rep
 # 2. Emit persistent Lean 4 kernel certificate formal/StackCert.lean and audit axioms directly
 B3ELEAN_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/b3ehive/b3elean"
 B3ELEAN_EXE="$B3ELEAN_CACHE/.lake/build/bin/b3elean"
-TMP_IR="$(mktemp /tmp/vex_stack_ir_XXXXXX.json)"
+TMP_IR="$(mktemp /tmp/vuro_stack_ir_XXXXXX.json)"
 trap 'rm -f "$TMP_IR"' EXIT
 python3 "$B3_EXEC/validate_blueprint_stack.py" export-ir "$REPO_ROOT/blueprint_stack.json" --repo-root "$REPO_ROOT" -o "$TMP_IR"
 "$B3ELEAN_EXE" check "$TMP_IR"
 "$B3ELEAN_EXE" cert "$TMP_IR" -o "$CERT_OUT"
-(cd "$B3ELEAN_CACHE" && lake env lean -DwarningAsError=true "$CERT_OUT") | tee /tmp/vex_stack_cert_audit.txt
-grep -q "cert_stack_certified" /tmp/vex_stack_cert_audit.txt
-rm -f /tmp/vex_stack_cert_audit.txt
+(cd "$B3ELEAN_CACHE" && lake env lean -DwarningAsError=true "$CERT_OUT") | tee /tmp/vuro_stack_cert_audit.txt
+grep -q "cert_stack_certified" /tmp/vuro_stack_cert_audit.txt
+rm -f /tmp/vuro_stack_cert_audit.txt
 echo "[OK] Persistent Lean 4 StackCert.lean emitted & kernel-verified ($CERT_OUT)"
 
-# 3. Re-run canon gate (M-001), Wave 1 gate (M-002), and VEX Lean 4 formal soundness oracle (PLT-002)
+# 3. Re-run canon gate (M-001), Wave 1 gate (M-002), and VURO Lean 4 formal soundness oracle (PLT-002)
 "$REPO_ROOT/verify/gates/M-001.sh"
 "$REPO_ROOT/verify/gates/M-002.sh"
 "$REPO_ROOT/verify/gates/PLT-002.sh"
@@ -98,7 +98,7 @@ for wid, rec, req in arm_specs:
     workloads_out[wid] = {
         "metric": rec["workloads"][wid]["primary_metric"],
         "v8_mean": round(st["baseline_stats"]["mean"], 4),
-        "vex_mean": round(st["candidate_stats"]["mean"], 4),
+        "vuro_mean": round(st["candidate_stats"]["mean"], 4),
         "geomean_speedup": round(gm, 3),
         "ci95": [round(ci_lo, 3), round(ci_hi, 3)],
         "target_min": req,
@@ -129,14 +129,14 @@ assert r_fuzz["passed_cases"] == r_fuzz["total_cases"] and r_fuzz["total_cases"]
 
 overall_gm = math.exp(sum(math.log(x) for x in gms) / len(gms))
 wave2 = {
-    "schema_version": "vex-wave-receipt/v1",
+    "schema_version": "vuro-wave-receipt/v1",
     "wave": "Wave2_M-003_FullSpectrum",
     "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "stack_closure": {"accepted": 20, "submitted": 0, "open": 0, "edges": len(ir["edges"])},
     "formal_certification": {
         "b3elean_stack_cert": "formal/StackCert.lean",
         "b3elean_stack_cert_sha256": hashlib.sha256(cert_path.read_bytes()).hexdigest(),
-        "vex_formal_oracle": "lean:VexFormal.core_soundness",
+        "vuro_formal_oracle": "lean:VuroFormal.core_soundness",
         "axioms_allowlist": ["propext", "Classical.choice", "Quot.sound"],
     },
     "oracle_contract_sha256": contract_sha,

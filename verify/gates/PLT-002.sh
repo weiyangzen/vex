@@ -6,17 +6,17 @@ B3_EXEC_SCRIPTS="${B3EHIVE_EXEC_SCRIPTS:-$HOME/.claude/skills/execution-cron-bui
 
 export PATH="$HOME/.elan/bin:$PATH"
 
-# 1. Verify canonical VEX v1 specification artifacts exist and are well-formed.
+# 1. Verify canonical VURO v1 specification artifacts exist and are well-formed.
 SPEC_DIR="$REPO_ROOT/platform/spec"
 for req in \
-  "$SPEC_DIR/vex_spec_v1.md" \
+  "$SPEC_DIR/vuro_spec_v1.md" \
   "$SPEC_DIR/grammar.ebnf" \
   "$SPEC_DIR/diagnostics_schema.json" \
   "$REPO_ROOT/formal/lean-toolchain" \
   "$REPO_ROOT/formal/lakefile.toml" \
   "$REPO_ROOT/formal/Specs/EffectSoundness.lean" \
   "$REPO_ROOT/formal/Specs/HandleSafety.lean" \
-  "$REPO_ROOT/formal/Proofs/VexFormal.lean"
+  "$REPO_ROOT/formal/Proofs/VuroFormal.lean"
 do
   if [[ ! -s "$req" ]]; then
     echo "ERROR: missing or empty required PLT-002 artifact: $req" >&2
@@ -72,7 +72,7 @@ for sub in ("formal/Specs", "formal/Proofs"):
 print("Spec artifacts, diagnostics schema, boundary hygiene, and Lean token audit passed.")
 PY
 
-# 3. Kernel-certify VexFormal.core_soundness (lake build + leanchecker + strict axiom allowlist).
-python3 "$B3_EXEC_SCRIPTS/verify_lean.py" oracle lean:VexFormal.core_soundness \
+# 3. Kernel-certify VuroFormal.core_soundness (lake build + leanchecker + strict axiom allowlist).
+python3 "$B3_EXEC_SCRIPTS/verify_lean.py" oracle lean:VuroFormal.core_soundness \
   --project "$REPO_ROOT/formal" \
   --spec-dir Specs

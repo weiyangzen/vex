@@ -1,5 +1,5 @@
 //! Apache-2.0/CC0 Open Protocol WIT IDLs (`SemanticMembrane.wit`, `HitlSignedReceipt.wit`,
-//! `AgentCapabilityManifest.wit`), deterministic VEX/Rust/C11 binding generator, wire codecs,
+//! `AgentCapabilityManifest.wit`), deterministic VURO/Rust/C11 binding generator, wire codecs,
 //! and constant-time SHA-256/Ed25519 receipt & capability manifest validators.
 
 pub mod c_abi;
@@ -8,7 +8,7 @@ pub mod crypto;
 pub mod protocol;
 pub mod wit_ast;
 
-pub use codegen::{emit_c11_header, emit_rust_bindings, emit_vex_module};
+pub use codegen::{emit_c11_header, emit_rust_bindings, emit_vuro_module};
 pub use crypto::{ct_eq, ed25519_public_key, ed25519_sign, ed25519_verify, sha256, sha512};
 pub use protocol::*;
 pub use wit_ast::{
@@ -43,7 +43,7 @@ mod tests {
     fn test_sha256_and_rfc8032_ed25519_official_vectors() {
         assert_eq!(&sha256(b""), unhex("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855").as_slice());
         assert_eq!(&sha256(b"abc"), unhex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad").as_slice());
-        assert!(ct_eq(b"vex-open-idl", b"vex-open-idl") && !ct_eq(b"vex-open-idl", b"vex-open-idm"));
+        assert!(ct_eq(b"vuro-open-idl", b"vuro-open-idl") && !ct_eq(b"vuro-open-idl", b"vuro-open-idm"));
         for (sk_hex, pk_hex, msg, sig_hex) in [
             ("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
              "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", &b""[..],
@@ -70,26 +70,26 @@ mod tests {
     fn test_wit_parser_canonical_and_adversarial_rejections() {
         let docs = load_canonical_specs().expect("canonical WIT specs must parse");
         assert_eq!(docs.len(), 3);
-        assert_eq!(docs[0].package.canonical_id(), "vex:semantic-membrane@0.1.0");
-        assert_eq!(docs[1].package.canonical_id(), "vex:hitl-signed-receipt@0.1.0");
-        assert_eq!(docs[2].package.canonical_id(), "vex:agent-capability-manifest@0.1.0");
+        assert_eq!(docs[0].package.canonical_id(), "vuro:semantic-membrane@0.1.0");
+        assert_eq!(docs[1].package.canonical_id(), "vuro:hitl-signed-receipt@0.1.0");
+        assert_eq!(docs[2].package.canonical_id(), "vuro:agent-capability-manifest@0.1.0");
         for bad in [
-            "package vex:no-spdx@0.1.0; interface i { enum e { a } }",
-            "// SPDX-License-Identifier: Apache-2.0\npackage vex:bad_ident@0.1.0; interface i { enum e { a } }",
-            "// SPDX-License-Identifier: CC0-1.0\npackage vex:undef@0.1.0; interface i { record r { f: missing-ty } }",
-            "// SPDX-License-Identifier: Apache-2.0\npackage vex:dup@0.1.0; interface i { enum e { a, a } }",
-            "// SPDX-License-Identifier: Apache-2.0\npackage vex:cyc@0.1.0; interface i { record a { b: b } record b { a: option<a> } }",
+            "package vuro:no-spdx@0.1.0; interface i { enum e { a } }",
+            "// SPDX-License-Identifier: Apache-2.0\npackage vuro:bad_ident@0.1.0; interface i { enum e { a } }",
+            "// SPDX-License-Identifier: CC0-1.0\npackage vuro:undef@0.1.0; interface i { record r { f: missing-ty } }",
+            "// SPDX-License-Identifier: Apache-2.0\npackage vuro:dup@0.1.0; interface i { enum e { a, a } }",
+            "// SPDX-License-Identifier: Apache-2.0\npackage vuro:cyc@0.1.0; interface i { record a { b: b } record b { a: option<a> } }",
         ] {
             assert!(parse_and_validate_wit("bad.wit", bad).is_err(), "expected failure on: {bad}");
         }
     }
 
     #[test]
-    fn test_vex_v12_typechecks_all_generated_vx_modules() {
+    fn test_vuro_v12_typechecks_all_generated_vx_modules() {
         for doc in &load_canonical_specs().unwrap() {
-            let vx_src = emit_vex_module(doc);
-            let out = vex_v12::compile_source(format!("{}.vx", doc.package.name), &vx_src);
-            assert!(out.is_ok(), "vex_v12 failed on {}:\n{}\n{}", doc.source_name, vx_src, out.diagnostics_json());
+            let vuro_src = emit_vuro_module(doc);
+            let out = vuro_v12::compile_source(format!("{}.vuro", doc.package.name), &vuro_src);
+            assert!(out.is_ok(), "vuro_v12 failed on {}:\n{}\n{}", doc.source_name, vuro_src, out.diagnostics_json());
             assert!(out.hir.as_ref().unwrap().stats.externs >= 2);
         }
     }
@@ -97,7 +97,7 @@ mod tests {
     #[test]
     fn test_c11_header_sync_and_deterministic_rust_codegen() {
         let docs = load_canonical_specs().unwrap();
-        let header_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("include/vex_open_idls.h");
+        let header_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("include/vuro_open_idls.h");
         assert_eq!(std::fs::read_to_string(&header_path).unwrap(), emit_c11_header(&docs));
         let rs1 = emit_rust_bindings(&docs);
         let rs2 = emit_rust_bindings(&docs);
@@ -198,11 +198,11 @@ mod tests {
 
     #[test]
     fn test_c_abi_null_pointer_guards() {
-        assert_eq!(c_abi::vex_idl_spec_count(), 3);
+        assert_eq!(c_abi::vuro_idl_spec_count(), 3);
         unsafe {
-            assert_eq!(c_abi::vex_idl_sha256(std::ptr::null(), 4, std::ptr::null_mut()), c_abi::VEX_IDL_ERR_NULL_PTR);
-            assert_eq!(c_abi::vex_idl_ed25519_verify(std::ptr::null(), std::ptr::null(), 0, std::ptr::null()), c_abi::VEX_IDL_ERR_NULL_PTR);
-            assert_eq!(c_abi::vex_idl_validate_c_manifest(std::ptr::null(), 0), c_abi::VEX_IDL_ERR_NULL_PTR);
+            assert_eq!(c_abi::vuro_idl_sha256(std::ptr::null(), 4, std::ptr::null_mut()), c_abi::VURO_IDL_ERR_NULL_PTR);
+            assert_eq!(c_abi::vuro_idl_ed25519_verify(std::ptr::null(), std::ptr::null(), 0, std::ptr::null()), c_abi::VURO_IDL_ERR_NULL_PTR);
+            assert_eq!(c_abi::vuro_idl_validate_c_manifest(std::ptr::null(), 0), c_abi::VURO_IDL_ERR_NULL_PTR);
         }
     }
 

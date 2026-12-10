@@ -1,18 +1,18 @@
-//! Integration tests for `vex-codecs`: Arena zero-growth steady state, W3 schema JSON +
+//! Integration tests for `vuro-codecs`: Arena zero-growth steady state, W3 schema JSON +
 //! binary + HTTP/1.1 codecs, W5 UTF-8 + SIMD BLAKE3 differential parity, and throughput telemetry.
 
 use std::time::Instant;
 
-use vex_codecs::blake3_simd::blake3_hash_scalar;
-use vex_codecs::simd_scan::{detect_isa, scan_utf8_log_range_scalar};
-use vex_codecs::{
+use vuro_codecs::blake3_simd::blake3_hash_scalar;
+use vuro_codecs::simd_scan::{detect_isa, scan_utf8_log_range_scalar};
+use vuro_codecs::{
     blake3_hash, decode_records_binary_into_arena, encode_batch_summary_json,
     encode_records_binary, encode_records_json, index_json_structural,
     parse_and_aggregate_records_json, parse_batch_summary_json, parse_records_json_into_arena,
     scan_utf8_log_range, scan_utf8_logs, Blake3Hasher, Fnv1a64, SchemaRecord, SplitMix32,
     Utf8ScanState,
 };
-use vex_runtime_mem::Arena;
+use vuro_runtime_mem::Arena;
 
 #[test]
 fn w3_schema_codec_zero_arena_growth_and_binary_parity() {
@@ -55,7 +55,7 @@ fn w3_schema_codec_zero_arena_growth_and_binary_parity() {
         arena.reset();
         let dec_bin = decode_records_binary_into_arena(&bin_buf[..bin_len], &mut arena).unwrap();
         assert_eq!(dec_bin, recs.as_slice());
-        let sum_bin = vex_codecs::json_schema::aggregate_records(dec_bin);
+        let sum_bin = vuro_codecs::json_schema::aggregate_records(dec_bin);
         assert_eq!(arena.slab_count(), 1, "Arena grew beyond initial slab in binary path");
         assert_eq!(sum_bin, sum_json);
         let n2 = encode_batch_summary_json(&sum_bin, &mut out_json).unwrap();

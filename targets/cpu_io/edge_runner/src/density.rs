@@ -1,8 +1,8 @@
-//! Multi-tenant density benchmark (`vex-edge-serve density --tenants 100`).
+//! Multi-tenant density benchmark (`vuro-edge-serve density --tenants 100`).
 //!
-//! Instantiates `N` isolated VEX tenant sandboxes simultaneously (each owning its own
-//! `VexStackGuard`, `SandboxQuota`, `ExternalBufferLease`, and isolated arena buffer),
-//! executes live concurrent invocations through the `.vx`-compiled shared handler,
+//! Instantiates `N` isolated VURO tenant sandboxes simultaneously (each owning its own
+//! `VuroStackGuard`, `SandboxQuota`, `ExternalBufferLease`, and isolated arena buffer),
+//! executes live concurrent invocations through the `.vuro`-compiled shared handler,
 //! and reads Linux `/proc/self/smaps_rollup` `Pss:` strictly as `KiB / 1024.0` MiB.
 
 use std::path::PathBuf;
@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread;
 
-use vex_hardening::{ExternalBufferLease, SandboxQuota, SeededHasher, VexStackGuard};
+use vuro_hardening::{ExternalBufferLease, SandboxQuota, SeededHasher, VuroStackGuard};
 
 use crate::build_napi::{compile_faas_handler, json_str, locate_repo_paths};
 use crate::dynlib::LoadedEdgeHandler;
@@ -55,7 +55,7 @@ impl DensityReport {
 #[allow(dead_code)]
 struct TenantSandbox {
     tenant_id: usize,
-    guard: VexStackGuard,
+    guard: VuroStackGuard,
     quota: SandboxQuota,
     lease: ExternalBufferLease,
     arena: Vec<u8>,
@@ -82,7 +82,7 @@ impl TenantSandbox {
         let seed_hi = 0x0f0e_0d0c_0b0a_0908u64 ^ (tenant_id as u64);
         Ok(Self {
             tenant_id,
-            guard: VexStackGuard::new(0x1000),
+            guard: VuroStackGuard::new(0x1000),
             quota,
             lease: ExternalBufferLease::new_attached(payload.len()),
             arena,
@@ -126,10 +126,10 @@ pub fn run_density(cfg: &DensityConfig) -> Result<DensityReport, String> {
     }
     let handler_vx = match &cfg.handler_vx {
         Some(p) => p.clone(),
-        None => locate_repo_paths()?.default_vx_dir.join("w3_json_edge.vx"),
+        None => locate_repo_paths()?.default_vx_dir.join("w3_json_edge.vuro"),
     };
     let tmp_dir = std::env::temp_dir().join(format!(
-        "vex_edge_density_{}_{}",
+        "vuro_edge_density_{}_{}",
         std::process::id(),
         NEXT_DENSITY_ID.fetch_add(1, Ordering::Relaxed)
     ));

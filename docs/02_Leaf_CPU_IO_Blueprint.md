@@ -1,4 +1,4 @@
-# VEX — Leaf Blueprint: CPU, I/O & Edge Arena (`cio`)
+# VURO — Leaf Blueprint: CPU, I/O & Edge Arena (`cio`)
 
 ```yaml
 blueprint_id: cio
@@ -52,7 +52,7 @@ revision: v3
   - capability: cio_ffi_wasm
   - canon: [C-ZIG]
 
-- [x] [CIO-005] Build zero-copy Node-API (N-API v8) hot-plug bridge (`vex-napi` `.node` addon) with `ExternalBufferLease` guards & live Node v22/Bun paired ABBA/BAAB speedup verification
+- [x] [CIO-005] Build zero-copy Node-API (N-API v8) hot-plug bridge (`vuro-napi` `.node` addon) with `ExternalBufferLease` guards & live Node v22/Bun paired ABBA/BAAB speedup verification
   - layer: L5
   - depends_on: [CIO-002, CIO-003, CIO-004, plt#PLT-009]
   - owned_paths: targets/cpu_io/napi_plug/, verify/gates/CIO-005.sh
@@ -62,10 +62,10 @@ revision: v3
   - capability: cio_napi_hotplug
   - canon: [C-V8, C-ZIG]
 
-- [x] [CIO-006] Dogfood Phase 1: compile real `.vx` `@export(napi)` modules directly to `.node` (retiring hand-written C11 `kernels.c` prototype) + ship single-command multi-tenant `VEX Edge Sandbox Runner` (`vex serve`) verified live on `sansha-249`
+- [x] [CIO-006] Dogfood Phase 1: compile real `.vuro` `@export(napi)` modules directly to `.node` (retiring hand-written C11 `kernels.c` prototype) + ship single-command multi-tenant `VURO Edge Sandbox Runner` (`vuro serve`) verified live on `sansha-249`
   - layer: L7
   - depends_on: [CIO-005, plt#PLT-011, plt#PLT-012, plt#PLT-013]
-  - owned_paths: targets/cpu_io/edge_runner/, targets/cpu_io/napi_plug/vx_src/, verify/gates/CIO-006.sh
+  - owned_paths: targets/cpu_io/edge_runner/, targets/cpu_io/napi_plug/vuro_src/, verify/gates/CIO-006.sh
   - oracle: verify/gates/CIO-006.sh
   - tier: T2
   - budget: loc<4500

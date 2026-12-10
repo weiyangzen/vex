@@ -1,5 +1,5 @@
 (* ============================================================================
-   VEX v1.0 Canonical Zero-Sugar Grammar (ISO/IEC 14977 EBNF)
+   VURO v1.0 Canonical Zero-Sugar Grammar (ISO/IEC 14977 EBNF)
    Design invariants:
      - One canonical form per construct (minimal token entropy for AI agents)
      - Deterministic LL(2) recursive-descent parseable with zero ambiguity

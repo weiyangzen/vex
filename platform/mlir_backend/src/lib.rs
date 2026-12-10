@@ -1,8 +1,8 @@
-//! VEX Decoupled Typed Textual MLIR 20.1.2 Backend & Parallel Compilation Driver (`vex-mlir-backend`).
+//! VURO Decoupled Typed Textual MLIR 20.1.2 Backend & Parallel Compilation Driver (`vuro-mlir-backend`).
 //!
-//! Bridges `vex-frontend` -> `vex-hir` -> typed textual MLIR 20.1.2 (`func`, `arith`, `scf`,
+//! Bridges `vuro-frontend` -> `vuro-hir` -> typed textual MLIR 20.1.2 (`func`, `arith`, `scf`,
 //! `memref`, `cf`, `llvm`, `gpu`) -> external `mlir-opt-20` / `mlir-translate-20` / `clang-20` / `lld-20`
-//! linking against `libvex_runtime_mem.a` and `libvex_pal.a`.
+//! linking against `libvuro_runtime_mem.a` and `libvuro_pal.a`.
 
 pub mod driver;
 pub mod emit_gpu;
@@ -19,10 +19,10 @@ pub use emit_mlir::{emit_mlir, emit_mlir_shard, emit_mlir_with_options, EmitOpti
 pub use types::{mangle_fn_name, mangle_qualified_name, BuildMode, OutputKind, TargetConfig, TargetOs};
 pub use verify_mlir::{verify_mlir_syntax, verify_no_unrealized_casts, VerifyReport};
 
-use vex_frontend::{compile_workspace, CompileConfig};
-use vex_hir::{compile_to_hir_with_config, HirConfig, HirProgram};
+use vuro_frontend::{compile_workspace, CompileConfig};
+use vuro_hir::{compile_to_hir_with_config, HirConfig, HirProgram};
 
-/// Convenience helper: compiles VEX source `(path, content)` modules through frontend + HIR
+/// Convenience helper: compiles VURO source `(path, content)` modules through frontend + HIR
 /// and returns `(HirProgram, textual_cpu_mlir)`.
 pub fn compile_sources_to_mlir(
     sources: Vec<(String, String)>,

@@ -1,7 +1,7 @@
-//! VEX Zero-Copy Completion Async Runtime (`vex-io-runtime`) & Deterministic
+//! VURO Zero-Copy Completion Async Runtime (`vuro-io-runtime`) & Deterministic
 //! Simulation Testing (DST) Oracle Harness.
 //!
-//! Built on `vex-pal` (`io_uring`/`kqueue`/`IOCP`) and `vex-runtime-mem` (64B
+//! Built on `vuro-pal` (`io_uring`/`kqueue`/`IOCP`) and `vuro-runtime-mem` (64B
 //! cache-line aligned `Arena` slabs), following TigerBeetle `C-TB` static
 //! allocation and VOPR DST principles.
 
@@ -12,36 +12,36 @@ pub mod tcp;
 
 use std::fmt;
 
-use vex_pal::PalError;
-use vex_runtime_mem::MemError;
+use vuro_pal::PalError;
+use vuro_runtime_mem::MemError;
 
 /// Cache-line alignment enforced on every pre-allocated I/O buffer (64 bytes).
-pub const IO_BUFFER_ALIGN: usize = vex_runtime_mem::CACHE_LINE_ALIGN;
+pub const IO_BUFFER_ALIGN: usize = vuro_runtime_mem::CACHE_LINE_ALIGN;
 
 /// Maximum bounded capacity for fixed buffer slabs and in-flight op pools.
 pub const MAX_POOL_SLOTS: usize = 256;
 
 /// Always-on precondition contract check (retained in release builds per TigerStyle).
 #[macro_export]
-macro_rules! vex_pre {
+macro_rules! vuro_pre {
     ($cond:expr $(, $($arg:tt)+)?) => {{
-        if !($cond) { panic!("VEX precondition failed: {}", format_args!($($($arg)+)?)); }
+        if !($cond) { panic!("VURO precondition failed: {}", format_args!($($($arg)+)?)); }
     }};
 }
 
 /// Always-on postcondition contract check (retained in release builds per TigerStyle).
 #[macro_export]
-macro_rules! vex_post {
+macro_rules! vuro_post {
     ($cond:expr $(, $($arg:tt)+)?) => {{
-        if !($cond) { panic!("VEX postcondition failed: {}", format_args!($($($arg)+)?)); }
+        if !($cond) { panic!("VURO postcondition failed: {}", format_args!($($($arg)+)?)); }
     }};
 }
 
 /// Always-on runtime invariant check (retained in release builds per TigerStyle).
 #[macro_export]
-macro_rules! vex_inv {
+macro_rules! vuro_inv {
     ($cond:expr $(, $($arg:tt)+)?) => {{
-        if !($cond) { panic!("VEX invariant violated: {}", format_args!($($($arg)+)?)); }
+        if !($cond) { panic!("VURO invariant violated: {}", format_args!($($($arg)+)?)); }
     }};
 }
 
@@ -49,7 +49,7 @@ macro_rules! vex_inv {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StaticPhase { Init, Static, Deinit }
 
-/// Unified error type for `vex-io-runtime`.
+/// Unified error type for `vuro-io-runtime`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IoError {
     InvalidArgument,

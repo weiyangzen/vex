@@ -1,4 +1,4 @@
-//! VEX Lean 4-Guided Lock-Step State-Machine Fuzzer, 3-Way Semantic Differential Oracle,
+//! VURO Lean 4-Guided Lock-Step State-Machine Fuzzer, 3-Way Semantic Differential Oracle,
 //! Delta-Shrinking Reducer, and Hard 100.0% Reachable Coverage Gate (`PLT-010`).
 
 mod diff3;
@@ -86,7 +86,7 @@ fn render_receipt(
     let (unreach_hit, unreach_total) = cov.unreachable_totals();
     let pct = if reach_total == 0 { 0.0 } else { (reach_hit as f64) * 100.0 / (reach_total as f64) };
 
-    let machines = ["PoolU32", "PerceusI32", "IoReactor", "SandboxLease", "VexCoreSem"];
+    let machines = ["PoolU32", "PerceusI32", "IoReactor", "SandboxLease", "VuroCoreSem"];
     let mut per_machine_rows = Vec::new();
     for m in machines {
         let m_entries: Vec<_> = cov.entries.values().filter(|e| e.machine == m).collect();
@@ -181,7 +181,7 @@ fn run() -> Result<(), String> {
     println!("  [OK] SandboxLease lock-step complete (transitions={})", cov.transitions_per_machine.get("SandboxLease").copied().unwrap_or(0));
 
     m5_core_sem::run_core_sem_mbt(&mut oracle, &mut cov, &mut rng, per_machine_random)?;
-    println!("  [OK] VexCoreSem lock-step complete (transitions={})", cov.transitions_per_machine.get("VexCoreSem").copied().unwrap_or(0));
+    println!("  [OK] VuroCoreSem lock-step complete (transitions={})", cov.transitions_per_machine.get("VuroCoreSem").copied().unwrap_or(0));
 
     // 3. Enforce HARD 100.0% reachable coverage gate + 0% unreachable + >= 12,000 transitions.
     let (reach_hit, _) = cov.reachable_totals();
@@ -209,7 +209,7 @@ fn run() -> Result<(), String> {
         cov.total_transitions
     );
 
-    // 4. 3-Way Semantic Differential Check (Lean4 == VEX Native / MLIR-20 ELF == Node v22 V8+Wasm).
+    // 4. 3-Way Semantic Differential Check (Lean4 == VURO Native / MLIR-20 ELF == Node v22 V8+Wasm).
     let (diff_vectors, mlir_verified) = diff3::run_three_way_diff(
         &mut oracle,
         &mbt_root,

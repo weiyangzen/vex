@@ -1,6 +1,6 @@
 //! Lock-step fuzzer for Machine 1: `PoolU32` (`PoolU32Model` <-> `TaggedHandleTable`).
 
-use vex_hardening::tagged_handle::{
+use vuro_hardening::tagged_handle::{
     HandleError, SlotState, TagRange, TaggedHandle, TaggedHandleTable, RETIRED_GEN,
 };
 

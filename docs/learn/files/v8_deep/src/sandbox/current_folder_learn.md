@@ -24,28 +24,28 @@
 - driver: Typical JIT/runtime bugs grant arbitrary in-heap read/write; as long as even a single raw 64-bit host pointer or vtable pointer sits inside the heap, an attacker can overwrite it and hijack arbitrary process memory or control flow.
 - alternatives: Attempting to eliminate 100% of memory-corruption bugs in a multi-million-LOC optimizing JIT compiler, or running every JS realm in a separate OS process — worse: zero-bug JITs are empirically unachievable, and OS process-per-realm breaks synchronous embedder APIs and blows up RSS.
 - tradeoff: Pays one base-add or table-index load + upper-bit untag mask on cross-boundary dereferences, duplicates allocator/GC infrastructure across untrusted vs trusted spaces, and requires strict `OutsideSandbox()` / `SBXCHECK` discipline across the codebase.
-- significance: Establishes the exact architectural boundary principle VEX needs whenever hosting untrusted Wasm/FFI plugins or multi-tenant edge workers (`W2`): never place raw host pointers or allocator headers (`AllocHeader`) inside tenant-addressable memory.
+- significance: Establishes the exact architectural boundary principle VURO needs whenever hosting untrusted Wasm/FFI plugins or multi-tenant edge workers (`W2`): never place raw host pointers or allocator headers (`AllocHeader`) inside tenant-addressable memory.
 - level: V (`src/sandbox/README.md:5-28`, `src/sandbox/sandbox.h:26-48,370-379`, `src/sandbox/external-pointer-table.h:194-223`)
 
 ### Separating Untrusted Heap, Trusted Space, and Multiple Specialized Segmented Tables
 - driver: Different out-of-sandbox targets have incompatible security, write-protection, and lifecycle requirements (e.g., `ExternalPointerTableEntry::IsWriteProtected = false` for mutable embedder pointers vs write-protected code/trusted tables and bytecode verification).
 - alternatives: Routing every external, trusted, and executable pointer through one monolithic table — worse: prevents applying stricter hardware write protection (MPK) to code/trusted tables and weakens fault isolation between embedder pointers and JIT code entrypoints.
 - tradeoff: Multiplies table types (`ExternalPointerTable`, `TrustedPointerTable`, `JSDispatchTable`, `CppHeapPointerTable`), each needing its own virtual reservation, tag enum, GC visitor, and compaction hooks (`CompactibleExternalEntityTable`).
-- significance: Guides VEX to stay minimal rather than copying V8's 4-table sprawl: because VEX has zero JIT (`dyn_lane=none`) and zero tracing GC, VEX needs only **one** formally verified typed-handle table (`ExternalHandleTable`) for host/FFI/Wasm resources plus out-of-band PAL allocator headers.
+- significance: Guides VURO to stay minimal rather than copying V8's 4-table sprawl: because VURO has zero JIT (`dyn_lane=none`) and zero tracing GC, VURO needs only **one** formally verified typed-handle table (`ExternalHandleTable`) for host/FFI/Wasm resources plus out-of-band PAL allocator headers.
 - level: V (`src/sandbox/external-pointer-table.h:106,260-265`, `src/sandbox/README.md:114-128`)
 
 ### Adversarial Self-Testing With Memory Corruption API + Crash Filter (`--sandbox-fuzzing`)
 - driver: Security boundaries that cannot be actively fuzzed silently regress whenever new features store a raw pointer or skip a bounds check; waiting for full end-to-end JIT exploits delays discovery by months.
 - alternatives: Relying solely on code review, unit tests, and external exploit reports — worse: misses subtle cross-subsystem sandbox escapes (e.g., duplicate EPT handles during concurrent evacuation or unguarded `shared_space_allocator_` null paths).
 - tradeoff: Requires compile-time isolation (`v8_enable_memory_corruption_api`) so the corruption primitive is never shipped to production, and maintaining OS-specific signal-handler crash filters (currently Linux-only, `README.md:53`).
-- significance: Inspires a concrete VEX verification weapon: combine Lean 4 proofs (`formal/Specs/`) with a DST/fuzz fault-injection mode in `verify/` that deliberately mutates guest handles, triggers out-of-band `ManagedResource` zaps, and asserts zero out-of-cage writes or host crashes!
+- significance: Inspires a concrete VURO verification weapon: combine Lean 4 proofs (`formal/Specs/`) with a DST/fuzz fault-injection mode in `verify/` that deliberately mutates guest handles, triggers out-of-band `ManagedResource` zaps, and asserts zero out-of-cage writes or host crashes!
 - level: V (`src/sandbox/README.md:37-94`, `src/sandbox/sandbox.h:78-86`, `src/sandbox/sandbox.cc:581-588,674`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-- **Cross-Cutting Gap Summary (Non-API Architectural Deficits in VEX)**:
+- **Cross-Cutting Gap Summary (Non-API Architectural Deficits in VURO)**:
   1. **Spatial Cage Deficit**: `platform/pal/src/vmem.rs` embeds `AllocHeader` inline at `user_addr - 64` (`vmem.rs:21-28,71`) and lacks a guarded `VirtualCage` subspace (`front/back PROT_NONE`, non-executable cap, `MADV_DONTDUMP`, `empty_sentinel` guard page).
-  2. **Runtime Handle-Tag & Revocation Deficit**: `platform/runtime_mem/src/pool.rs` erases `Handle<T>` types across C-ABI (`VexHandle` has zero `type_tag`), omits generation checks on 4-byte `RawHandle<T>`, and lacks atomic `Zap`/`Clear` host-resource revocation and trailing-segment decommit.
+  2. **Runtime Handle-Tag & Revocation Deficit**: `platform/runtime_mem/src/pool.rs` erases `Handle<T>` types across C-ABI (`VuroHandle` has zero `type_tag`), omits generation checks on 4-byte `RawHandle<T>`, and lacks atomic `Zap`/`Clear` host-resource revocation and trailing-segment decommit.
   3. **Execution Preemption & Stack-Redzone Deficit**: `platform/hir` and `platform/mlir_backend` emit no prologue stack-limit checks, no loop back-edge interrupt polls, no `Effect`-tiered `InterruptLevel` mask, and no lock-free CAS stack-switching limit update.
   4. **Graceful Quota & Fault-Injection Deficit**: `Arena` (`arena.rs:87,142,150,161`) and `Pool` (`pool.rs:107`) panic/abort the host process on OOM instead of enforcing soft/hard tenant quotas (`MemError::QuotaExceeded`) with bounded reclaim retries and deterministic DST OOM injection.
 - **Unified Lean 4 Formalization Roadmap (4 New Contract Modules Extending `formal/Specs/`)**:

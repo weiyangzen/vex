@@ -3,7 +3,7 @@
 use std::slice;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::{VEX_SLAB_STATE_ALLOCATED, VEX_SLAB_STATE_FREE, VEX_SLAB_STATE_PUBLISHED};
+use crate::{VURO_SLAB_STATE_ALLOCATED, VURO_SLAB_STATE_FREE, VURO_SLAB_STATE_PUBLISHED};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlabError {
@@ -38,7 +38,7 @@ impl<'a> SharedArenaSlab<'a> {
 
     pub fn reset_all(&self) {
         for slot in self.ctrl {
-            slot.store(pack_slab_ctrl(0, VEX_SLAB_STATE_FREE), Ordering::Release);
+            slot.store(pack_slab_ctrl(0, VURO_SLAB_STATE_FREE), Ordering::Release);
         }
     }
 
@@ -58,9 +58,9 @@ impl<'a> SharedArenaSlab<'a> {
             let cell = &self.ctrl[idx];
             let word = cell.load(Ordering::Acquire);
             let (gen, state) = unpack_slab_ctrl(word);
-            if state != VEX_SLAB_STATE_FREE { continue; }
+            if state != VURO_SLAB_STATE_FREE { continue; }
             let next_gen = if gen >= u32::MAX - 1 { 1 } else { gen + 1 };
-            let desired = pack_slab_ctrl(next_gen, VEX_SLAB_STATE_ALLOCATED);
+            let desired = pack_slab_ctrl(next_gen, VURO_SLAB_STATE_ALLOCATED);
             if cell.compare_exchange(word, desired, Ordering::AcqRel, Ordering::Acquire).is_ok() {
                 return Ok(SlabTicket { slot_idx: idx as u32, aba_gen: next_gen });
             }
@@ -82,7 +82,7 @@ impl<'a> SharedArenaSlab<'a> {
     where F: FnOnce(&mut [u8]) {
         let byte_off = self.check_slot(ticket.slot_idx, len)?;
         let word = self.ctrl[ticket.slot_idx as usize].load(Ordering::Acquire);
-        if word != pack_slab_ctrl(ticket.aba_gen, VEX_SLAB_STATE_ALLOCATED) {
+        if word != pack_slab_ctrl(ticket.aba_gen, VURO_SLAB_STATE_ALLOCATED) {
             return Err(SlabError::StaleAbaGeneration { slot_idx: ticket.slot_idx, expected_gen: ticket.aba_gen, actual_word: word });
         }
         unsafe {
@@ -94,8 +94,8 @@ impl<'a> SharedArenaSlab<'a> {
 
     pub fn publish(&self, ticket: SlabTicket) -> Result<(), SlabError> {
         let _ = self.check_slot(ticket.slot_idx, 0)?;
-        let expected = pack_slab_ctrl(ticket.aba_gen, VEX_SLAB_STATE_ALLOCATED);
-        let desired = pack_slab_ctrl(ticket.aba_gen, VEX_SLAB_STATE_PUBLISHED);
+        let expected = pack_slab_ctrl(ticket.aba_gen, VURO_SLAB_STATE_ALLOCATED);
+        let desired = pack_slab_ctrl(ticket.aba_gen, VURO_SLAB_STATE_PUBLISHED);
         self.ctrl[ticket.slot_idx as usize]
             .compare_exchange(expected, desired, Ordering::AcqRel, Ordering::Acquire)
             .map(|_| ())
@@ -106,7 +106,7 @@ impl<'a> SharedArenaSlab<'a> {
         if ticket.slot_idx < self.slot_count {
             let _ = self.ctrl[ticket.slot_idx as usize].compare_exchange(
                 pack_slab_ctrl(ticket.aba_gen, from_state),
-                pack_slab_ctrl(ticket.aba_gen, VEX_SLAB_STATE_FREE),
+                pack_slab_ctrl(ticket.aba_gen, VURO_SLAB_STATE_FREE),
                 Ordering::AcqRel,
                 Ordering::Relaxed,
             );
@@ -116,7 +116,7 @@ impl<'a> SharedArenaSlab<'a> {
     pub fn read_published(&self, slot_idx: u32, expected_gen: u32, len: usize) -> Result<&'a [u8], SlabError> {
         let byte_off = self.check_slot(slot_idx, len)?;
         let word = self.ctrl[slot_idx as usize].load(Ordering::Acquire);
-        if word != pack_slab_ctrl(expected_gen, VEX_SLAB_STATE_PUBLISHED) {
+        if word != pack_slab_ctrl(expected_gen, VURO_SLAB_STATE_PUBLISHED) {
             return Err(SlabError::StaleAbaGeneration { slot_idx, expected_gen, actual_word: word });
         }
         Ok(unsafe { slice::from_raw_parts(self.data_base.add(byte_off) as *const u8, len) })
@@ -126,8 +126,8 @@ impl<'a> SharedArenaSlab<'a> {
         let _ = self.check_slot(slot_idx, 0)?;
         self.ctrl[slot_idx as usize]
             .compare_exchange(
-                pack_slab_ctrl(expected_gen, VEX_SLAB_STATE_PUBLISHED),
-                pack_slab_ctrl(expected_gen, VEX_SLAB_STATE_FREE),
+                pack_slab_ctrl(expected_gen, VURO_SLAB_STATE_PUBLISHED),
+                pack_slab_ctrl(expected_gen, VURO_SLAB_STATE_FREE),
                 Ordering::AcqRel,
                 Ordering::Acquire,
             )

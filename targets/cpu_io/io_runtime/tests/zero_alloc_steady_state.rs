@@ -10,9 +10,9 @@ use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use vex_io_runtime::dst::{DstConfig, DstWorld, FaultConfig};
-use vex_io_runtime::ring::{IoReactor, ReactorConfig, SimBackend};
-use vex_io_runtime::tcp::{
+use vuro_io_runtime::dst::{DstConfig, DstWorld, FaultConfig};
+use vuro_io_runtime::ring::{IoReactor, ReactorConfig, SimBackend};
+use vuro_io_runtime::tcp::{
     parse_http1_request, write_http1_request, write_http1_response, ParseStatus, ProtocolMode,
     TcpClient, TcpLoopbackServer,
 };

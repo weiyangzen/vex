@@ -1,4 +1,4 @@
-//! `vex-sandbox-run`: VEX OS-level process & Wasm guard-cage sandbox runner CLI
+//! `vuro-sandbox-run`: VURO OS-level process & Wasm guard-cage sandbox runner CLI
 //! with live hostile-payload kernel verification modes.
 
 use std::fs;
@@ -9,26 +9,26 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use vex_os_sandbox::{
+use vuro_os_sandbox::{
     SandboxCommand, SandboxExitReason, SandboxPolicy, compile_sbpl_profile,
     compute_deterministic_digest, emit_appcontainer_manifest, run_sandboxed,
     validate_appcontainer_manifest,
 };
 
-const ESCAPE_PROBE_PATH: &str = "/tmp/vex_sandbox_escape_probe";
-const ESCAPE_PROBE_PRIVATE_PATH: &str = "/private/tmp/vex_sandbox_escape_probe";
+const ESCAPE_PROBE_PATH: &str = "/tmp/vuro_sandbox_escape_probe";
+const ESCAPE_PROBE_PRIVATE_PATH: &str = "/private/tmp/vuro_sandbox_escape_probe";
 const COMPUTE_SEED: u64 = 0x5645_585F_504C_5431;
 
 fn print_usage() {
     eprintln!(
         "Usage:
-  vex-sandbox-run [OPTIONS] -- <ABSOLUTE_PROGRAM> [ARGS...]
-  vex-sandbox-run --test-hostile-net
-  vex-sandbox-run --test-hostile-fs
-  vex-sandbox-run --test-hostile-spin
-  vex-sandbox-run --test-benign-compute
-  vex-sandbox-run --emit-sbpl <ABSOLUTE_PROGRAM>
-  vex-sandbox-run --emit-appcontainer <PACKAGE_MONIKER>
+  vuro-sandbox-run [OPTIONS] -- <ABSOLUTE_PROGRAM> [ARGS...]
+  vuro-sandbox-run --test-hostile-net
+  vuro-sandbox-run --test-hostile-fs
+  vuro-sandbox-run --test-hostile-spin
+  vuro-sandbox-run --test-benign-compute
+  vuro-sandbox-run --emit-sbpl <ABSOLUTE_PROGRAM>
+  vuro-sandbox-run --emit-appcontainer <PACKAGE_MONIKER>
 
 Options:
   --allow-read <ABS_PATH>     Grant read-only access to path (repeatable)
@@ -242,7 +242,7 @@ fn main() -> ExitCode {
 fn lockdown_linux_worker_post_exec() {
     #[cfg(target_os = "linux")]
     {
-        let _ = vex_os_sandbox::linux_seccomp::kernel::apply_post_exec_seccomp_lockdown(false);
+        let _ = vuro_os_sandbox::linux_seccomp::kernel::apply_post_exec_seccomp_lockdown(false);
     }
 }
 
@@ -321,7 +321,7 @@ fn worker_payload_benign_compute() -> ExitCode {
     lockdown_linux_worker_post_exec();
     match compute_deterministic_digest(COMPUTE_SEED) {
         Ok(digest) => {
-            println!("VEX_SANDBOX_COMPUTE_OK digest=0x{digest:016x}");
+            println!("VURO_SANDBOX_COMPUTE_OK digest=0x{digest:016x}");
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -440,7 +440,7 @@ fn run_self_test_hostile_fs() -> ExitCode {
     if rep.exit_code == Some(0) || probe_exists || !stderr_s.contains("KERNEL_BLOCKED_FS") {
         let _ = fs::remove_file(ESCAPE_PROBE_PATH);
         eprintln!(
-            "FAIL [test-hostile-fs]: /tmp/vex_sandbox_escape_probe write not blocked! code={:?} exists={} stderr={}",
+            "FAIL [test-hostile-fs]: /tmp/vuro_sandbox_escape_probe write not blocked! code={:?} exists={} stderr={}",
             rep.exit_code,
             probe_exists,
             stderr_s.trim()
@@ -523,7 +523,7 @@ fn run_self_test_benign_compute() -> ExitCode {
     let stdout_s = String::from_utf8_lossy(&rep.stdout);
     let stderr_s = String::from_utf8_lossy(&rep.stderr);
     if rep.exit_code != Some(0)
-        || !stdout_s.contains("VEX_SANDBOX_COMPUTE_OK")
+        || !stdout_s.contains("VURO_SANDBOX_COMPUTE_OK")
         || !stdout_s.contains(&expected_digest)
     {
         eprintln!(

@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "vex-web"
+name = "vuro-web"
 version = "0.1.0"

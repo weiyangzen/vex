@@ -24,31 +24,31 @@ V8's `src/json/` subsystem forms a tightly coupled, symmetric dual-tier codec fo
 - driver: Historically, parser and stringifier maintained separate escape tables and key-eligibility checks (`StringDoesNotContainEscapeCharacters`), risking subtle divergence whenever `FastIterableState::kJsonFast` cached on a `DescriptorArray` by `JSON.parse` was consumed by `JSON.stringify` (or vice versa).
 - alternatives: Duplicating escape logic in `json-parser.cc` and `json-stringifier.cc` or disabling cross-codec `FastIterableState` sharing — worse: duplication causes security/correctness drift (e.g., forgetting surrogate bits or `kMaxFastJsonKeyLength = String::kMaxLength - 4`), while disabling sharing forfeits fast-path throughput on parse→mutate→stringify pipelines.
 - tradeoff: Forces `JsonParser::ParseUnknownJsonObjectProperties` to verify stringifier-oriented criteria (enumerable, data field, 1-byte, unescaped, length bound) before marking a `DescriptorArray` `kJsonFast`.
-- significance: Models the exact single-source-of-truth design VEX should enforce in `targets/cpu_io/codecs/` so SIMD structural scanning, schema parsing, and serialization share one verified RFC 8259 escape/UTF-8 predicate table.
+- significance: Models the exact single-source-of-truth design VURO should enforce in `targets/cpu_io/codecs/` so SIMD structural scanning, schema parsing, and serialization share one verified RFC 8259 escape/UTF-8 predicate table.
 - level: V (`src/json/json-common-inl.h:20-136`, `src/json/json-parser.cc:1366-1409`)
 
 ### Symmetric Speculative Fast Path + Cold General Fallback in Both `JsonParser` and `JsonStringifier`
 - driver: Real-world JSON traffic is overwhelmingly shallow, ASCII/1-byte, cycle-free, and schema-repetitive, yet ECMAScript demands full correctness on 2-byte Unicode, arbitrary nesting depth, revivers, getters, proxies, and cyclic graphs.
 - alternatives: One monolithic general-purpose implementation handling all dynamic/encoding/reviver hooks inline — worse: branches on every token/character destroy SIMD/SWAR throughput and bloat hot instruction cache lines.
 - tradeoff: Substantially increases code volume (`json-parser.cc` 2,459 LOC + `json-stringifier.cc` 3,613 LOC) and requires meticulous transition boundaries (`StackLimitCheck` → `ParseJsonValue<false>()`, `kChangeEncoding` → `ResumeFrom`, `SLOW_PATH` → `JsonStringifier`).
-- significance: Directly validates VEX's two-tier codec pattern (`try_parse_record_canonical` fast path + general fallback in `json_schema.rs`), while proving the general fallback MUST still enforce every security invariant (depth cap, escape/UTF-8/number validation, overflow rejection).
+- significance: Directly validates VURO's two-tier codec pattern (`try_parse_record_canonical` fast path + general fallback in `json_schema.rs`), while proving the general fallback MUST still enforce every security invariant (depth cap, escape/UTF-8/number validation, overflow rejection).
 - level: V (`src/json/json-parser.cc:1268-1505,1618-1744`, `src/json/json-stringifier.cc:2129-2195,3550-3610`)
 
 ### Asymmetric Lone-Surrogate Semantics Between `JSON.parse` (WTF-16) and `JSON.stringify` (Well-Formed UTF-8)
 - driver: ECMAScript strings are arbitrary sequences of 16-bit code units (so `JSON.parse('"\uD800"')` cannot reject lone surrogates without breaking JS compatibility), yet emitting raw lone surrogates from `JSON.stringify` produces ill-formed UTF-8 rejected by network peers and RFC 8259 §8.1.
 - alternatives: Rejecting lone surrogates in `JSON.parse` or emitting raw unpaired surrogates in `JSON.stringify` — worse: the former violates ECMA-262, while the latter breaks ES2019 well-formed JSON interoperability across UTF-8 systems.
 - tradeoff: Adds surrogate-pair lookahead (`0xD800..0xDBFF` followed by `0xDC00..0xDFFF`) inside `json-stringifier.cc` and `NeedsEscape`'s `0xD800..0xDFFF` SWAR mask in `json-common-inl.h`.
-- significance: Clarifies a crucial semantic boundary for VEX's native UTF-8 strings (`Str`) and `MIG-002` V8 differential testing: VEX JSON parsing MUST reject lone UTF-16 surrogates (RFC 8259 strict UTF-8) by default, and explicitly document/gate any JS-compat WTF-8 bridge mode.
+- significance: Clarifies a crucial semantic boundary for VURO's native UTF-8 strings (`Str`) and `MIG-002` V8 differential testing: VURO JSON parsing MUST reject lone UTF-16 surrogates (RFC 8259 strict UTF-8) by default, and explicitly document/gate any JS-compat WTF-8 bridge mode.
 - level: V (`src/json/json-common-inl.h:44-49,71-78`, `src/json/json-parser.cc:2241-2257`, `src/json/json-stringifier.cc:1481-1529`)
 
 ### Explicit Resource/DoS Ceilings on Nesting, Output Length, and Error Messages
 - driver: Malicious JSON payloads weaponize stack depth (`[[[[...`), exponential expansion during escaping (`6x` per control char → `String::kMaxLength` overflow), and massive circular object keys in error construction to crash or OOM servers.
 - alternatives: Relying on OS stack-guard segfaults or unbounded string builders — worse: crashes the process cleanly (DoS) or triggers heap/integer overflows (`length << 3` in `EscapedLengthIfCurrentPartFits`).
 - tradeoff: Introduces defensive guards (`StackLimitCheck`, `kMaxPartLength <= (String::kMaxLength >> 3)`, `kMaxPrintedStringLength = 1000`, `remaining_heuristic_internalizations_`) across both parser and stringifier.
-- significance: Sets the mandatory non-API security checklist for VEX's zero-copy Arena JSON codec before handling untrusted `W3` HTTP/JSON traffic.
+- significance: Sets the mandatory non-API security checklist for VURO's zero-copy Arena JSON codec before handling untrusted `W3` HTTP/JSON traffic.
 - level: V (`src/json/json-parser.cc:414-415,1440-1444`, `src/json/json-stringifier.cc:150-154,712-864,3553-3575`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
 ### Unified `src/json/` → `targets/cpu_io/codecs/` Gap Checklist
 - **Shared escape/UTF-8 validator missing (`targets/cpu_io/codecs/src/simd_scan.rs`, `json_schema.rs`)**: `scan_json_block64` (`simd_scan.rs:49-118`) computes structural/quote/backslash/whitespace masks but omits a SIMD `< 0x20` control-character mask and does not unify string-escape/UTF-8 validation between parser and serializer.
@@ -56,6 +56,6 @@ V8's `src/json/` subsystem forms a tightly coupled, symmetric dual-tier codec fo
 - **Serializer precision & escaping gaps (`simd_scan.rs:647-671`, `json_schema.rs`)**: `write_f64_fast` lacks Dragonbox round-trip formatting and overflows/double-rounds large floats; general JSON string serialization must enforce the `DoNotEscape` table (`< 0x20`, `"`, `\`) with overflow-checked `6x` worst-case output capacity (`len <= max_buf / 6`).
 
 ### Lean 4 Proof Obligations (`formal/Specs/JsonCodecRoundTrip.lean`)
-- `JsonCodec_WellFormedUtf8_RoundTrip`: For every valid VEX JSON value `v` (finite IEEE-754 numbers excluding `-0.0` or preserving `-0.0` canonically, valid UTF-8 strings, nesting depth `≤ MAX_DEPTH`), `parseJson (stringifyJson v) = ok v`.
+- `JsonCodec_WellFormedUtf8_RoundTrip`: For every valid VURO JSON value `v` (finite IEEE-754 numbers excluding `-0.0` or preserving `-0.0` canonically, valid UTF-8 strings, nesting depth `≤ MAX_DEPTH`), `parseJson (stringifyJson v) = ok v`.
 - `JsonEscape_NoRawControlOrQuote`: For every valid UTF-8 string `s`, `escapeJsonString s` emits valid UTF-8 containing no unescaped byte `< 0x20`, no unescaped `"` or `\`, and length `≤ 6 * s.utf8ByteSize + 2` (checked without arithmetic overflow).
 - `JsonStructuralMask_Soundness`: SIMD `scan_json_block64` (`AVX-512`/`AVX2`/`NEON`) bit-for-bit equals the scalar reference specification across `struct_mask`, `quote_mask`, `backslash_mask`, `whitespace_mask`, and the added `control_lt_0x20_mask` for all 64-byte blocks.

@@ -1,4 +1,4 @@
-//! `VexHIR v1.2` -> ISO C11 code generator.
+//! `VuroHIR v1.2` -> ISO C11 code generator.
 //! Lowers 12-width scalars (`f16`, `u8_clamped`), zero-alloc `Result`/`Option` + `?` + uncatchable
 //! `!Terminate`, 64-byte Auto-SoA `Table<T>` + fused `FusedTableLoop`, `<stdatomic.h>` `SharedSlice<T>`,
 //! lexical `lease` + `BoundsCheckShift`, static CSR reactive graphs, 30-bit Perceus sticky RC, and
@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
-use vex_v12::{
+use vuro_v12::{
     AssignOp, BinOp, ExportSpec, ExportTarget, ExternDeclHir, FusedTableLoop, HirV12Expr,
     HirV12Function, HirV12Param, HirV12Program, HirV12Stmt, HirV12Type, PerceusOpKind,
     ReactiveCsrNode, ReductionOp, ScalarType, SoaTableV12, UnaryOp,
@@ -62,7 +62,7 @@ impl<'a> C11Emitter<'a> {
         }
     }
 
-    fn next_tmp(&mut self, prefix: &str) -> String { let id = self.tmp_id; self.tmp_id += 1; format!("_vex_{prefix}_{id}") }
+    fn next_tmp(&mut self, prefix: &str) -> String { let id = self.tmp_id; self.tmp_id += 1; format!("_vuro_{prefix}_{id}") }
 
     fn emit_program(&mut self) -> Result<String, String> {
         self.collect_program_types();
@@ -335,70 +335,70 @@ impl<'a> C11Emitter<'a> {
             let _ = writeln!(self.out, "\n/* 64-byte Auto-SoA Table: {sn} (SoA#{}, stride={}) */\ntypedef struct {{", t.id, t.row_stride_aos);
             if t.columns.is_empty() { let _ = writeln!(self.out, "    uint8_t _empty;"); }
             else { for c in &t.columns { let _ = writeln!(self.out, "    {} {};", c_type(&c.ty), c_ident(&c.field_name)); } }
-            let _ = writeln!(self.out, "}} vex_struct_{sn}_t;\ntypedef struct {{\n    size_t len; size_t cap; _Atomic int32_t rc;");
+            let _ = writeln!(self.out, "}} vuro_struct_{sn}_t;\ntypedef struct {{\n    size_t len; size_t cap; _Atomic int32_t rc;");
             for c in &t.columns { let _ = writeln!(self.out, "    _Alignas(64) {} *{};", c_type(&c.ty), c_ident(&c.field_name)); }
-            let _ = writeln!(self.out, "}} vex_soa_{sn}_t;\nVEX_INLINE vex_soa_{sn}_t vex_soa_{sn}_new(size_t cap) {{\n    size_t c = cap == 0u ? 8u : cap; vex_soa_{sn}_t t = {{ 0 }}; t.cap = c; atomic_init(&t.rc, 0);");
-            for col in &t.columns { let (ct, fnm) = (c_type(&col.ty), c_ident(&col.field_name)); let _ = writeln!(self.out, "    t.{fnm} = ({ct} *)vex_alloc_aligned(VEX_SOA_ALIGN, c * sizeof({ct}));"); }
-            let _ = writeln!(self.out, "    return t;\n}}\nVEX_INLINE void vex_soa_{sn}_push(vex_soa_{sn}_t *t, vex_struct_{sn}_t row) {{\n    if (t->len >= t->cap) {{\n        size_t nc = t->cap == 0u ? 8u : t->cap * 2u;");
+            let _ = writeln!(self.out, "}} vuro_soa_{sn}_t;\nVURO_INLINE vuro_soa_{sn}_t vuro_soa_{sn}_new(size_t cap) {{\n    size_t c = cap == 0u ? 8u : cap; vuro_soa_{sn}_t t = {{ 0 }}; t.cap = c; atomic_init(&t.rc, 0);");
+            for col in &t.columns { let (ct, fnm) = (c_type(&col.ty), c_ident(&col.field_name)); let _ = writeln!(self.out, "    t.{fnm} = ({ct} *)vuro_alloc_aligned(VURO_SOA_ALIGN, c * sizeof({ct}));"); }
+            let _ = writeln!(self.out, "    return t;\n}}\nVURO_INLINE void vuro_soa_{sn}_push(vuro_soa_{sn}_t *t, vuro_struct_{sn}_t row) {{\n    if (t->len >= t->cap) {{\n        size_t nc = t->cap == 0u ? 8u : t->cap * 2u;");
             for col in &t.columns {
                 let (ct, fnm) = (c_type(&col.ty), c_ident(&col.field_name));
-                let _ = writeln!(self.out, "        {ct} *n_{fnm} = ({ct} *)vex_alloc_aligned(VEX_SOA_ALIGN, nc * sizeof({ct})); if (t->len > 0u && t->{fnm}) {{ memcpy(n_{fnm}, t->{fnm}, t->len * sizeof({ct})); }} free(t->{fnm}); t->{fnm} = n_{fnm};");
+                let _ = writeln!(self.out, "        {ct} *n_{fnm} = ({ct} *)vuro_alloc_aligned(VURO_SOA_ALIGN, nc * sizeof({ct})); if (t->len > 0u && t->{fnm}) {{ memcpy(n_{fnm}, t->{fnm}, t->len * sizeof({ct})); }} free(t->{fnm}); t->{fnm} = n_{fnm};");
             }
             let _ = writeln!(self.out, "        t->cap = nc;\n    }}");
             for col in &t.columns { let fnm = c_ident(&col.field_name); let _ = writeln!(self.out, "    t->{fnm}[t->len] = row.{fnm};"); }
-            let _ = writeln!(self.out, "    t->len += 1u;\n}}\nVEX_INLINE vex_struct_{sn}_t vex_soa_{sn}_get(const vex_soa_{sn}_t *t, size_t idx) {{\n    if (idx >= t->len) {{ vex_trap_oob(); }} vex_struct_{sn}_t r = {{ 0 }};");
+            let _ = writeln!(self.out, "    t->len += 1u;\n}}\nVURO_INLINE vuro_struct_{sn}_t vuro_soa_{sn}_get(const vuro_soa_{sn}_t *t, size_t idx) {{\n    if (idx >= t->len) {{ vuro_trap_oob(); }} vuro_struct_{sn}_t r = {{ 0 }};");
             for col in &t.columns { let fnm = c_ident(&col.field_name); let _ = writeln!(self.out, "    r.{fnm} = t->{fnm}[idx];"); }
             let _ = writeln!(self.out, "    return r;\n}}");
         }
     }
 
     fn emit_container_structs(&mut self) {
-        for (m, i) in &self.slices { let _ = writeln!(self.out, "typedef struct {{ {} *ptr; uint64_t len; }} vex_slice_{m}_t;", c_type(i)); }
-        for (m, i) in &self.shared_slices { let _ = writeln!(self.out, "typedef struct {{ _Atomic {} *ptr; uint64_t len; }} vex_shared_{m}_t;", c_type(i)); }
-        for (m, i) in &self.buffers { let _ = writeln!(self.out, "typedef struct {{ {} *ptr; uint64_t len; uint64_t cap; uint8_t detached; _Atomic int32_t rc; }} vex_buf_{m}_t;", c_type(i)); }
-        for (m, i) in &self.pools { let _ = writeln!(self.out, "typedef struct {{ {} *items; uint32_t *gens; uint8_t *alive; uint64_t len; uint64_t cap; _Atomic int32_t rc; }} vex_pool_{m}_t;", c_type(i)); }
+        for (m, i) in &self.slices { let _ = writeln!(self.out, "typedef struct {{ {} *ptr; uint64_t len; }} vuro_slice_{m}_t;", c_type(i)); }
+        for (m, i) in &self.shared_slices { let _ = writeln!(self.out, "typedef struct {{ _Atomic {} *ptr; uint64_t len; }} vuro_shared_{m}_t;", c_type(i)); }
+        for (m, i) in &self.buffers { let _ = writeln!(self.out, "typedef struct {{ {} *ptr; uint64_t len; uint64_t cap; uint8_t detached; _Atomic int32_t rc; }} vuro_buf_{m}_t;", c_type(i)); }
+        for (m, i) in &self.pools { let _ = writeln!(self.out, "typedef struct {{ {} *items; uint32_t *gens; uint8_t *alive; uint64_t len; uint64_t cap; _Atomic int32_t rc; }} vuro_pool_{m}_t;", c_type(i)); }
     }
 
     fn emit_option_result_structs(&mut self) {
-        for (m, i) in &self.options { let _ = writeln!(self.out, "typedef struct {{ uint8_t has_val; {} val; }} vex_opt_{m}_t;", c_type_field(i)); }
-        for (k, (o, e)) in &self.results { let _ = writeln!(self.out, "typedef struct {{ uint8_t tag; union {{ {} ok; {} err; }} u; }} vex_res_{k}_t;", c_type_field(o), c_type_field(e)); }
+        for (m, i) in &self.options { let _ = writeln!(self.out, "typedef struct {{ uint8_t has_val; {} val; }} vuro_opt_{m}_t;", c_type_field(i)); }
+        for (k, (o, e)) in &self.results { let _ = writeln!(self.out, "typedef struct {{ uint8_t tag; union {{ {} ok; {} err; }} u; }} vuro_res_{k}_t;", c_type_field(o), c_type_field(e)); }
     }
 
     fn emit_container_helpers(&mut self) {
         for (m, inner) in &self.slices {
             let sh = inner.shift_bits();
-            let _ = writeln!(self.out, "VEX_INLINE vex_res_slice_{m}_i32_t vex_slice_{m}_subslice(vex_slice_{m}_t s, uint64_t off, uint64_t count) {{ if (!vex_bounds_check_shift(off, count, s.len << {sh}u, {sh}u)) {{ return (vex_res_slice_{m}_i32_t){{ .tag = 1u, .u = {{ .err = VEX_ERR_OOB }} }}; }} return (vex_res_slice_{m}_i32_t){{ .tag = 0u, .u = {{ .ok = {{ s.ptr + (off >> {sh}u), count }} }} }}; }}");
+            let _ = writeln!(self.out, "VURO_INLINE vuro_res_slice_{m}_i32_t vuro_slice_{m}_subslice(vuro_slice_{m}_t s, uint64_t off, uint64_t count) {{ if (!vuro_bounds_check_shift(off, count, s.len << {sh}u, {sh}u)) {{ return (vuro_res_slice_{m}_i32_t){{ .tag = 1u, .u = {{ .err = VURO_ERR_OOB }} }}; }} return (vuro_res_slice_{m}_i32_t){{ .tag = 0u, .u = {{ .ok = {{ s.ptr + (off >> {sh}u), count }} }} }}; }}");
         }
         for (m, inner) in &self.shared_slices {
             let ct = c_type(inner);
             let _ = writeln!(self.out,
-                "VEX_INLINE {ct} vex_shared_{m}_load(vex_shared_{m}_t s, uint64_t i, memory_order o) {{ if (i >= s.len) vex_trap_oob(); return atomic_load_explicit(&s.ptr[i], o); }}\n\
-                 VEX_INLINE void vex_shared_{m}_store(vex_shared_{m}_t s, uint64_t i, {ct} v, memory_order o) {{ if (i >= s.len) vex_trap_oob(); atomic_store_explicit(&s.ptr[i], v, o); }}\n\
-                 VEX_INLINE bool vex_shared_{m}_cas(vex_shared_{m}_t s, uint64_t i, {ct} e, {ct} d, memory_order o) {{ if (i >= s.len) vex_trap_oob(); return atomic_compare_exchange_strong_explicit(&s.ptr[i], &e, d, o, memory_order_acquire); }}\n\
-                 VEX_INLINE int32_t vex_shared_{m}_futex_wait(vex_shared_{m}_t s, uint64_t i, {ct} e, uint64_t t) {{ (void)t; if (i >= s.len) return -1; return atomic_load_explicit(&s.ptr[i], memory_order_acquire) == e ? 0 : 1; }}\n\
-                 VEX_INLINE int32_t vex_shared_{m}_futex_wake(vex_shared_{m}_t s, uint64_t i, int32_t c) {{ if (i >= s.len || c <= 0) return 0; atomic_thread_fence(memory_order_release); return c; }}"
+                "VURO_INLINE {ct} vuro_shared_{m}_load(vuro_shared_{m}_t s, uint64_t i, memory_order o) {{ if (i >= s.len) vuro_trap_oob(); return atomic_load_explicit(&s.ptr[i], o); }}\n\
+                 VURO_INLINE void vuro_shared_{m}_store(vuro_shared_{m}_t s, uint64_t i, {ct} v, memory_order o) {{ if (i >= s.len) vuro_trap_oob(); atomic_store_explicit(&s.ptr[i], v, o); }}\n\
+                 VURO_INLINE bool vuro_shared_{m}_cas(vuro_shared_{m}_t s, uint64_t i, {ct} e, {ct} d, memory_order o) {{ if (i >= s.len) vuro_trap_oob(); return atomic_compare_exchange_strong_explicit(&s.ptr[i], &e, d, o, memory_order_acquire); }}\n\
+                 VURO_INLINE int32_t vuro_shared_{m}_futex_wait(vuro_shared_{m}_t s, uint64_t i, {ct} e, uint64_t t) {{ (void)t; if (i >= s.len) return -1; return atomic_load_explicit(&s.ptr[i], memory_order_acquire) == e ? 0 : 1; }}\n\
+                 VURO_INLINE int32_t vuro_shared_{m}_futex_wake(vuro_shared_{m}_t s, uint64_t i, int32_t c) {{ if (i >= s.len || c <= 0) return 0; atomic_thread_fence(memory_order_release); return c; }}"
             );
             if matches!(inner, HirV12Type::Scalar(s) if s.is_int()) {
-                let _ = writeln!(self.out, "VEX_INLINE {ct} vex_shared_{m}_fetch_add(vex_shared_{m}_t s, uint64_t i, {ct} d, memory_order o) {{ if (i >= s.len) vex_trap_oob(); return atomic_fetch_add_explicit(&s.ptr[i], d, o); }}");
+                let _ = writeln!(self.out, "VURO_INLINE {ct} vuro_shared_{m}_fetch_add(vuro_shared_{m}_t s, uint64_t i, {ct} d, memory_order o) {{ if (i >= s.len) vuro_trap_oob(); return atomic_fetch_add_explicit(&s.ptr[i], d, o); }}");
             }
         }
         for (m, inner) in &self.buffers {
             let ct = c_type(inner);
             let _ = writeln!(self.out,
-                "VEX_INLINE vex_buf_{m}_t vex_buf_{m}_new(uint64_t cap) {{ vex_buf_{m}_t b = {{ 0 }}; b.len = cap; b.cap = cap; atomic_init(&b.rc, 0); if (cap > 0u) b.ptr = ({ct} *)vex_alloc_aligned(VEX_SOA_ALIGN, (size_t)cap * sizeof({ct})); return b; }}\n\
-                 VEX_INLINE void vex_buf_{m}_detach(vex_buf_{m}_t *b) {{ free(b->ptr); b->ptr = NULL; b->len = 0u; b->cap = 0u; b->detached = 1u; }}\n\
-                 VEX_INLINE vex_res_u64_i32_t vex_buf_{m}_resize(vex_buf_{m}_t *b, uint64_t nl) {{ if (b->detached) return (vex_res_u64_i32_t){{ .tag = 1u, .u = {{ .err = -1 }} }}; if (nl > b->cap) {{ {ct} *np = ({ct} *)vex_alloc_aligned(VEX_SOA_ALIGN, (size_t)nl * sizeof({ct})); if (b->ptr && b->len) memcpy(np, b->ptr, (size_t)b->len * sizeof({ct})); free(b->ptr); b->ptr = np; b->cap = nl; }} b->len = nl; return (vex_res_u64_i32_t){{ .tag = 0u, .u = {{ .ok = nl }} }}; }}\n\
-                 VEX_INLINE vex_res_u64_i32_t vex_buf_{m}_grow(vex_buf_{m}_t *b, uint64_t d) {{ return vex_buf_{m}_resize(b, b->len + d); }}\n\
-                 VEX_INLINE vex_res_slice_{m}_i32_t vex_buf_{m}_subslice(vex_buf_{m}_t b, uint64_t off, uint64_t cnt) {{ return vex_slice_{m}_subslice((vex_slice_{m}_t){{ b.ptr, b.len }}, off, cnt); }}"
+                "VURO_INLINE vuro_buf_{m}_t vuro_buf_{m}_new(uint64_t cap) {{ vuro_buf_{m}_t b = {{ 0 }}; b.len = cap; b.cap = cap; atomic_init(&b.rc, 0); if (cap > 0u) b.ptr = ({ct} *)vuro_alloc_aligned(VURO_SOA_ALIGN, (size_t)cap * sizeof({ct})); return b; }}\n\
+                 VURO_INLINE void vuro_buf_{m}_detach(vuro_buf_{m}_t *b) {{ free(b->ptr); b->ptr = NULL; b->len = 0u; b->cap = 0u; b->detached = 1u; }}\n\
+                 VURO_INLINE vuro_res_u64_i32_t vuro_buf_{m}_resize(vuro_buf_{m}_t *b, uint64_t nl) {{ if (b->detached) return (vuro_res_u64_i32_t){{ .tag = 1u, .u = {{ .err = -1 }} }}; if (nl > b->cap) {{ {ct} *np = ({ct} *)vuro_alloc_aligned(VURO_SOA_ALIGN, (size_t)nl * sizeof({ct})); if (b->ptr && b->len) memcpy(np, b->ptr, (size_t)b->len * sizeof({ct})); free(b->ptr); b->ptr = np; b->cap = nl; }} b->len = nl; return (vuro_res_u64_i32_t){{ .tag = 0u, .u = {{ .ok = nl }} }}; }}\n\
+                 VURO_INLINE vuro_res_u64_i32_t vuro_buf_{m}_grow(vuro_buf_{m}_t *b, uint64_t d) {{ return vuro_buf_{m}_resize(b, b->len + d); }}\n\
+                 VURO_INLINE vuro_res_slice_{m}_i32_t vuro_buf_{m}_subslice(vuro_buf_{m}_t b, uint64_t off, uint64_t cnt) {{ return vuro_slice_{m}_subslice((vuro_slice_{m}_t){{ b.ptr, b.len }}, off, cnt); }}"
             );
         }
         for (m, inner) in &self.pools {
             let ct = c_type(inner);
             let _ = writeln!(self.out,
-                "VEX_INLINE vex_pool_{m}_t vex_pool_{m}_new(uint64_t cap) {{ uint64_t c = cap ? cap : 16u; vex_pool_{m}_t p = {{ 0 }}; p.cap = c; atomic_init(&p.rc, 0); p.items = ({ct} *)vex_alloc_aligned(VEX_SOA_ALIGN, (size_t)c * sizeof({ct})); p.gens = (uint32_t *)vex_alloc_aligned(VEX_SOA_ALIGN, (size_t)c * sizeof(uint32_t)); p.alive = (uint8_t *)vex_alloc_aligned(VEX_SOA_ALIGN, (size_t)c); return p; }}\n\
-                 VEX_INLINE vex_handle_t vex_pool_{m}_alloc(vex_pool_{m}_t *p, {ct} val) {{ for (uint64_t i = 0u; i < p->cap; ++i) if (!p->alive[i]) {{ p->alive[i] = 1u; p->gens[i] += 1u; p->items[i] = val; p->len += 1u; return (vex_handle_t){{ (uint32_t)i, p->gens[i] }}; }} uint64_t oi = p->cap, nc = p->cap ? p->cap * 2u : 16u; {ct} *ni = ({ct} *)vex_alloc_aligned(VEX_SOA_ALIGN, (size_t)nc * sizeof({ct})); uint32_t *ng = (uint32_t *)vex_alloc_aligned(VEX_SOA_ALIGN, (size_t)nc * sizeof(uint32_t)); uint8_t *na = (uint8_t *)vex_alloc_aligned(VEX_SOA_ALIGN, (size_t)nc); if (oi) {{ memcpy(ni, p->items, (size_t)oi * sizeof({ct})); memcpy(ng, p->gens, (size_t)oi * sizeof(uint32_t)); memcpy(na, p->alive, (size_t)oi); }} free(p->items); free(p->gens); free(p->alive); p->items = ni; p->gens = ng; p->alive = na; p->cap = nc; p->alive[oi] = 1u; p->gens[oi] = 1u; p->items[oi] = val; p->len += 1u; return (vex_handle_t){{ (uint32_t)oi, 1u }}; }}\n\
-                 VEX_INLINE vex_opt_{m}_t vex_pool_{m}_get(const vex_pool_{m}_t *p, vex_handle_t h) {{ if ((uint64_t)h.idx < p->cap && p->alive[h.idx] && p->gens[h.idx] == h.gen) return (vex_opt_{m}_t){{ .has_val = 1u, .val = p->items[h.idx] }}; return (vex_opt_{m}_t){{ .has_val = 0u }}; }}\n\
-                 VEX_INLINE bool vex_pool_{m}_free(vex_pool_{m}_t *p, vex_handle_t h) {{ if ((uint64_t)h.idx < p->cap && p->alive[h.idx] && p->gens[h.idx] == h.gen) {{ p->alive[h.idx] = 0u; p->gens[h.idx] += 1u; p->len -= 1u; return true; }} return false; }}"
+                "VURO_INLINE vuro_pool_{m}_t vuro_pool_{m}_new(uint64_t cap) {{ uint64_t c = cap ? cap : 16u; vuro_pool_{m}_t p = {{ 0 }}; p.cap = c; atomic_init(&p.rc, 0); p.items = ({ct} *)vuro_alloc_aligned(VURO_SOA_ALIGN, (size_t)c * sizeof({ct})); p.gens = (uint32_t *)vuro_alloc_aligned(VURO_SOA_ALIGN, (size_t)c * sizeof(uint32_t)); p.alive = (uint8_t *)vuro_alloc_aligned(VURO_SOA_ALIGN, (size_t)c); return p; }}\n\
+                 VURO_INLINE vuro_handle_t vuro_pool_{m}_alloc(vuro_pool_{m}_t *p, {ct} val) {{ for (uint64_t i = 0u; i < p->cap; ++i) if (!p->alive[i]) {{ p->alive[i] = 1u; p->gens[i] += 1u; p->items[i] = val; p->len += 1u; return (vuro_handle_t){{ (uint32_t)i, p->gens[i] }}; }} uint64_t oi = p->cap, nc = p->cap ? p->cap * 2u : 16u; {ct} *ni = ({ct} *)vuro_alloc_aligned(VURO_SOA_ALIGN, (size_t)nc * sizeof({ct})); uint32_t *ng = (uint32_t *)vuro_alloc_aligned(VURO_SOA_ALIGN, (size_t)nc * sizeof(uint32_t)); uint8_t *na = (uint8_t *)vuro_alloc_aligned(VURO_SOA_ALIGN, (size_t)nc); if (oi) {{ memcpy(ni, p->items, (size_t)oi * sizeof({ct})); memcpy(ng, p->gens, (size_t)oi * sizeof(uint32_t)); memcpy(na, p->alive, (size_t)oi); }} free(p->items); free(p->gens); free(p->alive); p->items = ni; p->gens = ng; p->alive = na; p->cap = nc; p->alive[oi] = 1u; p->gens[oi] = 1u; p->items[oi] = val; p->len += 1u; return (vuro_handle_t){{ (uint32_t)oi, 1u }}; }}\n\
+                 VURO_INLINE vuro_opt_{m}_t vuro_pool_{m}_get(const vuro_pool_{m}_t *p, vuro_handle_t h) {{ if ((uint64_t)h.idx < p->cap && p->alive[h.idx] && p->gens[h.idx] == h.gen) return (vuro_opt_{m}_t){{ .has_val = 1u, .val = p->items[h.idx] }}; return (vuro_opt_{m}_t){{ .has_val = 0u }}; }}\n\
+                 VURO_INLINE bool vuro_pool_{m}_free(vuro_pool_{m}_t *p, vuro_handle_t h) {{ if ((uint64_t)h.idx < p->cap && p->alive[h.idx] && p->gens[h.idx] == h.gen) {{ p->alive[h.idx] = 0u; p->gens[h.idx] += 1u; p->len -= 1u; return true; }} return false; }}"
             );
         }
     }
@@ -407,7 +407,7 @@ impl<'a> C11Emitter<'a> {
         let emit_op = |out: &mut String, sc: ScalarType, rem: bool| {
             let (m, ct, op, sym) = (mangle_scalar(sc), c_scalar_type(sc), if rem { "rem" } else { "div" }, if rem { "%" } else { "/" });
             let guard = match sc { ScalarType::I8 => " || (a == INT8_MIN && b == -1)", ScalarType::I16 => " || (a == INT16_MIN && b == -1)", ScalarType::I32 => " || (a == INT32_MIN && b == -1)", ScalarType::I64 => " || (a == INT64_MIN && b == -1)", _ => "" };
-            let _ = writeln!(out, "VEX_INLINE vex_res_{m}_i32_t vex_{op}_checked_{m}({ct} a, {ct} b) {{ if (b == ({ct})0{guard}) return (vex_res_{m}_i32_t){{ .tag = 1u, .u = {{ .err = VEX_ERR_DIV0 }} }}; return (vex_res_{m}_i32_t){{ .tag = 0u, .u = {{ .ok = ({ct})(a {sym} b) }} }}; }}");
+            let _ = writeln!(out, "VURO_INLINE vuro_res_{m}_i32_t vuro_{op}_checked_{m}({ct} a, {ct} b) {{ if (b == ({ct})0{guard}) return (vuro_res_{m}_i32_t){{ .tag = 1u, .u = {{ .err = VURO_ERR_DIV0 }} }}; return (vuro_res_{m}_i32_t){{ .tag = 0u, .u = {{ .ok = ({ct})(a {sym} b) }} }}; }}");
         };
         for &sc in self.checked_div.values() { emit_op(&mut self.out, sc, false); }
         for &sc in self.checked_rem.values() { emit_op(&mut self.out, sc, true); }
@@ -419,7 +419,7 @@ impl<'a> C11Emitter<'a> {
                 if is_builtin_host_fn(name, &self.soa_by_name) { continue; }
                 let (rt, ps) = (c_type(ret_ty), format_c_params(params));
                 if self.opts.emit_main_harness {
-                    let _ = writeln!(self.out, "VEX_INLINE {rt} {name}({ps}) {{");
+                    let _ = writeln!(self.out, "VURO_INLINE {rt} {name}({ps}) {{");
                     for p in params { let _ = writeln!(self.out, "    (void){};", c_ident(&p.name)); }
                     if *ret_ty != HirV12Type::Void { let _ = writeln!(self.out, "    return {};", c_zero_val(ret_ty)); }
                     self.out.push_str("}\n");
@@ -429,10 +429,10 @@ impl<'a> C11Emitter<'a> {
         for ((ns, method), arg_tys) in &self.extern_ns_calls {
             let ps = if arg_tys.is_empty() { "void".into() } else { arg_tys.iter().enumerate().map(|(i, t)| format!("{} _a{i}", c_type(t))).collect::<Vec<_>>().join(", ") };
             if self.opts.emit_main_harness {
-                let _ = writeln!(self.out, "VEX_INLINE void vex_ext_{ns}_{method}({ps}) {{");
+                let _ = writeln!(self.out, "VURO_INLINE void vuro_ext_{ns}_{method}({ps}) {{");
                 for i in 0..arg_tys.len() { let _ = writeln!(self.out, "    (void)_a{i};"); }
                 self.out.push_str("}\n");
-            } else { let _ = writeln!(self.out, "extern void vex_ext_{ns}_{method}({ps});"); }
+            } else { let _ = writeln!(self.out, "extern void vuro_ext_{ns}_{method}({ps});"); }
         }
     }
 
@@ -443,45 +443,45 @@ impl<'a> C11Emitter<'a> {
         let rows: Vec<String> = g.csr_row_offsets.iter().map(|v| format!("{v}u")).collect();
         let cols: Vec<String> = if g.csr_col_targets.is_empty() { vec!["0u".into()] } else { g.csr_col_targets.iter().map(|v| format!("{v}u")).collect() };
         let topo: Vec<String> = g.topo_order.iter().map(|v| format!("{v}u")).collect();
-        let _ = writeln!(self.out, "\n/* Static CSR Reactive Graph (nodes={n}, words={words}) */\n#define VEX_REACTIVE_NODES {n}u\n#define VEX_REACTIVE_WORDS {words}u");
-        let _ = writeln!(self.out, "static const uint32_t vex_csr_row_offsets[{}] = {{ {} }};", rows.len(), rows.join(", "));
-        let _ = writeln!(self.out, "static const uint32_t vex_csr_col_targets[{}] = {{ {} }};", cols.len(), cols.join(", "));
-        let _ = writeln!(self.out, "static const uint32_t vex_csr_topo[{n}] = {{ {} }};", topo.join(", "));
-        let _ = writeln!(self.out, "static uint64_t vex_reactive_dirty[{words}] = {{ 0ULL }};\nstatic bool vex_reactive_initialized = false;");
-        for node in &g.nodes { let _ = writeln!(self.out, "static {} vex_rx_{};", c_type(&node.ty), c_ident(&node.name)); }
+        let _ = writeln!(self.out, "\n/* Static CSR Reactive Graph (nodes={n}, words={words}) */\n#define VURO_REACTIVE_NODES {n}u\n#define VURO_REACTIVE_WORDS {words}u");
+        let _ = writeln!(self.out, "static const uint32_t vuro_csr_row_offsets[{}] = {{ {} }};", rows.len(), rows.join(", "));
+        let _ = writeln!(self.out, "static const uint32_t vuro_csr_col_targets[{}] = {{ {} }};", cols.len(), cols.join(", "));
+        let _ = writeln!(self.out, "static const uint32_t vuro_csr_topo[{n}] = {{ {} }};", topo.join(", "));
+        let _ = writeln!(self.out, "static uint64_t vuro_reactive_dirty[{words}] = {{ 0ULL }};\nstatic bool vuro_reactive_initialized = false;");
+        for node in &g.nodes { let _ = writeln!(self.out, "static {} vuro_rx_{};", c_type(&node.ty), c_ident(&node.name)); }
         let _ = writeln!(self.out,
-            "VEX_INLINE void vex_reactive_propagate(uint32_t dn) {{ if (dn >= VEX_REACTIVE_NODES) return; vex_reactive_dirty[dn / 64u] |= (1ULL << (dn % 64u)); for (uint32_t t = 0u; t < VEX_REACTIVE_NODES; ++t) {{ uint32_t u = vex_csr_topo[t]; if (vex_reactive_dirty[u / 64u] & (1ULL << (u % 64u))) {{ for (uint32_t k = vex_csr_row_offsets[u]; k < vex_csr_row_offsets[u + 1u]; ++k) {{ uint32_t v = vex_csr_col_targets[k]; vex_reactive_dirty[v / 64u] |= (1ULL << (v % 64u)); }} }} }} }}"
+            "VURO_INLINE void vuro_reactive_propagate(uint32_t dn) {{ if (dn >= VURO_REACTIVE_NODES) return; vuro_reactive_dirty[dn / 64u] |= (1ULL << (dn % 64u)); for (uint32_t t = 0u; t < VURO_REACTIVE_NODES; ++t) {{ uint32_t u = vuro_csr_topo[t]; if (vuro_reactive_dirty[u / 64u] & (1ULL << (u % 64u))) {{ for (uint32_t k = vuro_csr_row_offsets[u]; k < vuro_csr_row_offsets[u + 1u]; ++k) {{ uint32_t v = vuro_csr_col_targets[k]; vuro_reactive_dirty[v / 64u] |= (1ULL << (v % 64u)); }} }} }} }}"
         );
         self.vars.clear();
-        let _ = writeln!(self.out, "VEX_INLINE void vex_reactive_eval(void) {{ for (uint32_t t = 0u; t < VEX_REACTIVE_NODES; ++t) {{ uint32_t u = vex_csr_topo[t]; uint64_t m = 1ULL << (u % 64u); if ((vex_reactive_dirty[u / 64u] & m) == 0ULL) continue; vex_reactive_dirty[u / 64u] &= ~m; switch (u) {{");
+        let _ = writeln!(self.out, "VURO_INLINE void vuro_reactive_eval(void) {{ for (uint32_t t = 0u; t < VURO_REACTIVE_NODES; ++t) {{ uint32_t u = vuro_csr_topo[t]; uint64_t m = 1ULL << (u % 64u); if ((vuro_reactive_dirty[u / 64u] & m) == 0ULL) continue; vuro_reactive_dirty[u / 64u] &= ~m; switch (u) {{");
         for node in &g.nodes {
             if !node.is_signal {
                 let mut pre = String::new(); let rhs = self.emit_expr(&node.expr, Some(&node.ty), &mut pre, 1);
-                let _ = writeln!(self.out, "    case {}u: {{ {}vex_rx_{} = {}; break; }}", node.id, pre, c_ident(&node.name), rhs);
+                let _ = writeln!(self.out, "    case {}u: {{ {}vuro_rx_{} = {}; break; }}", node.id, pre, c_ident(&node.name), rhs);
             }
         }
-        let _ = writeln!(self.out, "    default: break;\n}} }} }}\nVEX_INLINE void vex_reactive_init(void) {{ if (vex_reactive_initialized) return; vex_reactive_initialized = true;");
+        let _ = writeln!(self.out, "    default: break;\n}} }} }}\nVURO_INLINE void vuro_reactive_init(void) {{ if (vuro_reactive_initialized) return; vuro_reactive_initialized = true;");
         for node in &g.nodes {
             if node.is_signal {
                 let mut pre = String::new(); let rhs = self.emit_expr(&node.expr, Some(&node.ty), &mut pre, 1);
-                let _ = writeln!(self.out, "    {}vex_rx_{} = {};", pre, c_ident(&node.name), rhs);
-            } else { let _ = writeln!(self.out, "    vex_reactive_dirty[{}u / 64u] |= (1ULL << ({}u % 64u));", node.id, node.id); }
+                let _ = writeln!(self.out, "    {}vuro_rx_{} = {};", pre, c_ident(&node.name), rhs);
+            } else { let _ = writeln!(self.out, "    vuro_reactive_dirty[{}u / 64u] |= (1ULL << ({}u % 64u));", node.id, node.id); }
         }
-        let _ = writeln!(self.out, "    vex_reactive_eval();\n}}");
+        let _ = writeln!(self.out, "    vuro_reactive_eval();\n}}");
     }
 
     fn emit_fn_prototypes(&mut self) {
         self.out.push('\n');
-        for f in &self.hir.functions { let _ = writeln!(self.out, "VEX_STATIC {} vex_fn_{}({});", c_type(&f.ret_ty), f.name, format_c_params(&f.params)); }
+        for f in &self.hir.functions { let _ = writeln!(self.out, "VURO_STATIC {} vuro_fn_{}({});", c_type(&f.ret_ty), f.name, format_c_params(&f.params)); }
     }
 
     fn emit_function(&mut self, f: &HirV12Function) {
         self.vars.clear(); self.cur_ret_ty = f.ret_ty.clone(); self.row_ctx = None;
         for p in &f.params { self.vars.insert(p.name.clone(), LocalVar { ty: p.ty.clone(), is_ptr: p.is_inout }); }
         let _ = writeln!(self.out, "\n/* fn {} effect({:?}) no_fma={} fused={} perceus_ops={} */", f.name, f.effect, f.no_fma, f.fused_loops.len(), f.perceus_plan.ops.len());
-        let _ = writeln!(self.out, "VEX_STATIC {} vex_fn_{}({}) {{", c_type(&f.ret_ty), f.name, format_c_params(&f.params));
+        let _ = writeln!(self.out, "VURO_STATIC {} vuro_fn_{}({}) {{", c_type(&f.ret_ty), f.name, format_c_params(&f.params));
         for p in &f.params { let _ = writeln!(self.out, "    (void){};", c_ident(&p.name)); }
-        if !self.hir.reactive_csr.nodes.is_empty() { let _ = writeln!(self.out, "    vex_reactive_init();"); }
+        if !self.hir.reactive_csr.nodes.is_empty() { let _ = writeln!(self.out, "    vuro_reactive_init();"); }
         let mut body = String::new();
         for st in &f.body { self.emit_stmt(st, &mut body, 1); }
         self.out.push_str(&body); self.out.push_str("}\n");
@@ -499,7 +499,7 @@ impl<'a> C11Emitter<'a> {
                 if let HirV12Expr::Var(rn) = lhs {
                     if let Some(node) = self.reactives.get(rn).copied() {
                         let mut pre = String::new(); let rv = self.emit_expr(rhs, Some(&node.ty), &mut pre, ind); buf.push_str(&pre);
-                        let _ = writeln!(buf, "{pad}vex_rx_{} {} {rv}; vex_reactive_propagate({}u); vex_reactive_eval();", c_ident(&node.name), assign_op_str(*op), node.id);
+                        let _ = writeln!(buf, "{pad}vuro_rx_{} {} {rv}; vuro_reactive_propagate({}u); vuro_reactive_eval();", c_ident(&node.name), assign_op_str(*op), node.id);
                         return;
                     }
                 }
@@ -508,13 +508,13 @@ impl<'a> C11Emitter<'a> {
                     let b = self.emit_expr(base, None, &mut pre, ind);
                     let idx = self.emit_expr(index, Some(&HirV12Type::Scalar(ScalarType::U64)), &mut pre, ind);
                     let rv = self.emit_expr(rhs, Some(&lt), &mut pre, ind); buf.push_str(&pre);
-                    let _ = writeln!(buf, "{pad}if ((uint64_t)({idx}) >= ({b}).len) vex_trap_oob(); ({b}).ptr[{idx}] {} {rv};", assign_op_str(*op));
+                    let _ = writeln!(buf, "{pad}if ((uint64_t)({idx}) >= ({b}).len) vuro_trap_oob(); ({b}).ptr[{idx}] {} {rv};", assign_op_str(*op));
                     return;
                 }
                 let lv = self.emit_lvalue(lhs, &mut pre, ind); let rv = self.emit_expr(rhs, Some(&lt), &mut pre, ind); buf.push_str(&pre);
                 if lt == HirV12Type::Scalar(ScalarType::F16) && *op != AssignOp::Assign {
                     let bop = match op { AssignOp::AddAssign => "+", AssignOp::SubAssign => "-", AssignOp::MulAssign => "*", _ => "/" };
-                    let _ = writeln!(buf, "{pad}{lv} = vex_f32_to_f16(vex_f16_to_f32({lv}) {bop} vex_f16_to_f32({rv}));");
+                    let _ = writeln!(buf, "{pad}{lv} = vuro_f32_to_f16(vuro_f16_to_f32({lv}) {bop} vuro_f16_to_f32({rv}));");
                 } else { let _ = writeln!(buf, "{pad}{lv} {} {rv};", assign_op_str(*op)); }
             }
             HirV12Stmt::Expr(e) => { let mut pre = String::new(); let ev = self.emit_expr(e, None, &mut pre, ind); buf.push_str(&pre); if !ev.is_empty() { let _ = writeln!(buf, "{pad}(void)({ev});"); } }
@@ -527,8 +527,8 @@ impl<'a> C11Emitter<'a> {
                     Some(LocalVar { ty: HirV12Type::SoaTable { .. }, is_ptr }) => (format!("(uint64_t){}{}len", c_ident(base), if *is_ptr { "->" } else { "." }), 0u32),
                     _ => return,
                 };
-                let fail = if matches!(self.cur_ret_ty, HirV12Type::Result { .. }) { format!("return ({}){{ .tag = 1u, .u = {{ .err = VEX_ERR_OOB }} }};", c_type(&self.cur_ret_ty)) } else { "vex_trap_oob();".into() };
-                let _ = writeln!(buf, "{pad}if (!vex_bounds_check_shift((uint64_t)({ov}), (uint64_t)({cv}), (uint64_t)({len_expr}), {sh}u)) {{ {fail} }}");
+                let fail = if matches!(self.cur_ret_ty, HirV12Type::Result { .. }) { format!("return ({}){{ .tag = 1u, .u = {{ .err = VURO_ERR_OOB }} }};", c_type(&self.cur_ret_ty)) } else { "vuro_trap_oob();".into() };
+                let _ = writeln!(buf, "{pad}if (!vuro_bounds_check_shift((uint64_t)({ov}), (uint64_t)({cv}), (uint64_t)({len_expr}), {sh}u)) {{ {fail} }}");
             }
             HirV12Stmt::LeaseScope { target, view_name, body, .. } => {
                 let (elem, is_ptr) = match self.vars.get(target) { Some(LocalVar { ty: HirV12Type::Buffer(t) | HirV12Type::Slice(t), is_ptr }) => ((**t).clone(), *is_ptr), _ => (HirV12Type::Scalar(ScalarType::U8), false) };
@@ -575,7 +575,7 @@ impl<'a> C11Emitter<'a> {
             HirV12Stmt::MatchResult { scrutinee, ok_var, ok_body, err_var, err_body, .. } => {
                 let sty = self.infer_expr_ty(scrutinee, None); let mut pre = String::new(); let sv = self.emit_expr(scrutinee, Some(&sty), &mut pre, ind); buf.push_str(&pre);
                 let mt = self.next_tmp("res");
-                let term = if matches!(self.cur_ret_ty, HirV12Type::Result { .. }) { format!("return ({}){{ .tag = 2u }};", c_type(&self.cur_ret_ty)) } else { "vex_propagate_terminate();".into() };
+                let term = if matches!(self.cur_ret_ty, HirV12Type::Result { .. }) { format!("return ({}){{ .tag = 2u }};", c_type(&self.cur_ret_ty)) } else { "vuro_propagate_terminate();".into() };
                 let (ok_ty, err_ty) = match sty { HirV12Type::Result { ref ok, ref err } => ((**ok).clone(), (**err).clone()), _ => (HirV12Type::Scalar(ScalarType::I64), HirV12Type::Scalar(ScalarType::I32)) };
                 let _ = writeln!(buf, "{pad}{} {mt} = {sv};\n{pad}if ({mt}.tag == 2u) {{ {term} }} else if ({mt}.tag == 0u) {{", c_type(&sty));
                 if ok_ty != HirV12Type::Void { let ov = c_ident(ok_var); let _ = writeln!(buf, "{pad}    {} {ov} = {mt}.u.ok; (void){ov};", c_type(&ok_ty)); }
@@ -595,10 +595,10 @@ impl<'a> C11Emitter<'a> {
                     if matches!(lv.ty, HirV12Type::SoaTable { .. } | HirV12Type::Buffer(_) | HirV12Type::Pool(_)) {
                         let rc = format!("&{}{}rc", c_ident(&rec.target), if lv.is_ptr { "->" } else { "." });
                         let fnm = match rec.kind {
-                            PerceusOpKind::DupLocal => "vex_rc_dup_local", PerceusOpKind::DropLocal => "(void)vex_rc_drop_local",
-                            PerceusOpKind::DropReuseLocal => "(void)vex_rc_drop_reuse_local", PerceusOpKind::PromoteAtomic => "vex_rc_promote_atomic",
-                            PerceusOpKind::DupAtomic => "vex_rc_dup_atomic", PerceusOpKind::DropAtomic => "(void)vex_rc_drop_atomic",
-                            PerceusOpKind::DropReuseAtomic => "(void)vex_rc_drop_reuse_atomic",
+                            PerceusOpKind::DupLocal => "vuro_rc_dup_local", PerceusOpKind::DropLocal => "(void)vuro_rc_drop_local",
+                            PerceusOpKind::DropReuseLocal => "(void)vuro_rc_drop_reuse_local", PerceusOpKind::PromoteAtomic => "vuro_rc_promote_atomic",
+                            PerceusOpKind::DupAtomic => "vuro_rc_dup_atomic", PerceusOpKind::DropAtomic => "(void)vuro_rc_drop_atomic",
+                            PerceusOpKind::DropReuseAtomic => "(void)vuro_rc_drop_reuse_atomic",
                         };
                         let _ = writeln!(buf, "{pad}{fnm}({rc});");
                     }
@@ -674,11 +674,11 @@ impl<'a> C11Emitter<'a> {
             HirV12Expr::IntLit(v) => format_int_lit(*v, expected),
             HirV12Expr::FloatLit(v) => format_float_lit(*v, expected),
             HirV12Expr::BoolLit(b) => if *b { "true".into() } else { "false".into() },
-            HirV12Expr::StrLit(s) => format!("((vex_str_t){{ {}, {}ULL }})", c_escape_str(s), s.len()),
+            HirV12Expr::StrLit(s) => format!("((vuro_str_t){{ {}, {}ULL }})", c_escape_str(s), s.len()),
             HirV12Expr::NoneLit => format!("(({}){{ .has_val = 0u }})", c_type(&expected.cloned().unwrap_or_else(|| HirV12Type::Option(Box::new(HirV12Type::Scalar(ScalarType::I64)))))),
             HirV12Expr::Var(n) => {
                 if let Some(lv) = self.vars.get(n) { let cn = c_ident(n); return if lv.is_ptr { format!("(*{cn})") } else { cn }; }
-                if let Some(r) = self.reactives.get(n) { return format!("vex_rx_{}", c_ident(&r.name)); }
+                if let Some(r) = self.reactives.get(n) { return format!("vuro_rx_{}", c_ident(&r.name)); }
                 c_ident(n)
             }
             HirV12Expr::SomeVal(e) => {
@@ -712,7 +712,7 @@ impl<'a> C11Emitter<'a> {
                 }
                 let ot = self.infer_expr_ty(operand, expected); let ov = self.emit_expr(operand, Some(&ot), pre, ind);
                 match op {
-                    UnaryOp::Neg if ot == HirV12Type::Scalar(ScalarType::F16) => format!("vex_f32_to_f16(-vex_f16_to_f32({ov}))"),
+                    UnaryOp::Neg if ot == HirV12Type::Scalar(ScalarType::F16) => format!("vuro_f32_to_f16(-vuro_f16_to_f32({ov}))"),
                     UnaryOp::Neg => format!("(({})(-({ov})))", c_type(&ot)),
                     UnaryOp::Not => format!("(!({ov}))"),
                     UnaryOp::BitNot => format!("(({})(~({ov})))", c_type(&ot)),
@@ -725,8 +725,8 @@ impl<'a> C11Emitter<'a> {
                     else { self.infer_expr_ty(expr, expected) };
                 let (lv, rv) = (self.emit_expr(lhs, Some(&op_ty), pre, ind), self.emit_expr(rhs, Some(&op_ty), pre, ind));
                 if op_ty == HirV12Type::Scalar(ScalarType::F16) {
-                    if is_cmp { format!("(vex_f16_to_f32({lv}) {} vex_f16_to_f32({rv}))", op.as_str()) }
-                    else { format!("vex_f32_to_f16(vex_f16_to_f32({lv}) {} vex_f16_to_f32({rv}))", op.as_str()) }
+                    if is_cmp { format!("(vuro_f16_to_f32({lv}) {} vuro_f16_to_f32({rv}))", op.as_str()) }
+                    else { format!("vuro_f32_to_f16(vuro_f16_to_f32({lv}) {} vuro_f16_to_f32({rv}))", op.as_str()) }
                 } else if is_cmp || is_log { format!("(({lv}) {} ({rv}))", op.as_str()) }
                 else { format!("(({})(({lv}) {} ({rv})))", c_type(&op_ty), op.as_str()) }
             }
@@ -739,15 +739,15 @@ impl<'a> C11Emitter<'a> {
             }
             HirV12Expr::IndexGet { base, index, .. } => {
                 let bt = self.infer_expr_ty(base, None); let iv = self.emit_expr(index, Some(&HirV12Type::Scalar(ScalarType::U64)), pre, ind);
-                if let HirV12Type::SoaTable { struct_name, .. } = bt { return format!("vex_soa_{struct_name}_get({}, (size_t)({iv}))", self.emit_addr_of(base, pre, ind)); }
+                if let HirV12Type::SoaTable { struct_name, .. } = bt { return format!("vuro_soa_{struct_name}_get({}, (size_t)({iv}))", self.emit_addr_of(base, pre, ind)); }
                 let bv = self.emit_expr(base, None, pre, ind); let it = self.next_tmp("idx");
-                let _ = writeln!(pre, "{pad}uint64_t {it} = (uint64_t)({iv}); if ({it} >= ({bv}).len) vex_trap_oob();");
+                let _ = writeln!(pre, "{pad}uint64_t {it} = (uint64_t)({iv}); if ({it} >= ({bv}).len) vuro_trap_oob();");
                 format!("({bv}).ptr[{it}]")
             }
             HirV12Expr::StructInit { struct_name, fields } => {
                 let ft: Vec<(String, HirV12Type)> = self.soa_by_name.get(struct_name).map(|t| t.columns.iter().map(|c| (c.field_name.clone(), c.ty.clone())).collect()).unwrap_or_default();
                 let parts: Vec<String> = fields.iter().map(|(fnm, fe)| format!(".{} = {}", c_ident(fnm), self.emit_expr(fe, ft.iter().find(|(n, _)| n == fnm).map(|(_, t)| t), pre, ind))).collect();
-                format!("((vex_struct_{struct_name}_t){{ {} }})", if parts.is_empty() { "0".into() } else { parts.join(", ") })
+                format!("((vuro_struct_{struct_name}_t){{ {} }})", if parts.is_empty() { "0".into() } else { parts.join(", ") })
             }
             HirV12Expr::Call { callee, args, .. } => self.emit_call(callee, args, expected, pre, ind),
             HirV12Expr::MethodCall { receiver, method, args } => self.emit_method_call(receiver, method, args, pre, ind),
@@ -765,14 +765,14 @@ impl<'a> C11Emitter<'a> {
         if let Some(dst_sc) = cast_intrinsic_scalar(callee) {
             let st = self.infer_expr_ty(&args[0].1, None); let av = self.emit_expr(&args[0].1, Some(&st), pre, ind);
             let is_f16 = st == HirV12Type::Scalar(ScalarType::F16);
-            let as_f64 = if is_f16 { format!("(double)vex_f16_to_f32({av})") } else { format!("(double)({av})") };
-            let as_f32 = if is_f16 { format!("vex_f16_to_f32({av})") } else { format!("(float)({av})") };
+            let as_f64 = if is_f16 { format!("(double)vuro_f16_to_f32({av})") } else { format!("(double)({av})") };
+            let as_f32 = if is_f16 { format!("vuro_f16_to_f32({av})") } else { format!("(float)({av})") };
             return match callee {
-                "to_u8_clamp" | "to_u8_clamped" => format!("vex_u8_clamp({as_f64})"),
-                "to_i32_wrap" => if matches!(st, HirV12Type::Scalar(s) if s.is_int()) { format!("((int32_t)(uint32_t)({av}))") } else { format!("vex_to_i32_wrap({as_f64})") },
-                "to_u32_wrap" => if matches!(st, HirV12Type::Scalar(s) if s.is_int()) { format!("((uint32_t)({av}))") } else { format!("vex_to_u32_wrap({as_f64})") },
-                "to_f16" => format!("vex_f32_to_f16({as_f32})"),
-                _ if is_f16 => format!("(({})vex_f16_to_f32({av}))", c_scalar_type(dst_sc)),
+                "to_u8_clamp" | "to_u8_clamped" => format!("vuro_u8_clamp({as_f64})"),
+                "to_i32_wrap" => if matches!(st, HirV12Type::Scalar(s) if s.is_int()) { format!("((int32_t)(uint32_t)({av}))") } else { format!("vuro_to_i32_wrap({as_f64})") },
+                "to_u32_wrap" => if matches!(st, HirV12Type::Scalar(s) if s.is_int()) { format!("((uint32_t)({av}))") } else { format!("vuro_to_u32_wrap({as_f64})") },
+                "to_f16" => format!("vuro_f32_to_f16({as_f32})"),
+                _ if is_f16 => format!("(({})vuro_f16_to_f32({av}))", c_scalar_type(dst_sc)),
                 _ => format!("(({})({av}))", c_scalar_type(dst_sc)),
             };
         }
@@ -781,22 +781,22 @@ impl<'a> C11Emitter<'a> {
                 let oh = match expected { Some(HirV12Type::Result { ok, .. }) => Some(ok.as_ref()), _ => None };
                 let sc = match self.infer_expr_ty(&args[0].1, oh) { HirV12Type::Scalar(s) => s, _ => ScalarType::I64 };
                 let (a0, a1) = (self.emit_expr(&args[0].1, Some(&HirV12Type::Scalar(sc)), pre, ind), self.emit_expr(&args[1].1, Some(&HirV12Type::Scalar(sc)), pre, ind));
-                return format!("vex_{}_checked_{}({a0}, {a1})", if callee == "rem_checked" { "rem" } else { "div" }, mangle_scalar(sc));
+                return format!("vuro_{}_checked_{}({a0}, {a1})", if callee == "rem_checked" { "rem" } else { "div" }, mangle_scalar(sc));
             }
             "shl_masked" | "shr_masked" => {
                 let sc = match self.infer_expr_ty(&args[0].1, expected) { HirV12Type::Scalar(s) => s, _ => ScalarType::U64 };
                 let (a0, a1) = (self.emit_expr(&args[0].1, Some(&HirV12Type::Scalar(sc)), pre, ind), self.emit_expr(&args[1].1, Some(&HirV12Type::Scalar(sc)), pre, ind));
-                return format!("vex_{}_{}({a0}, {a1})", if callee == "shl_masked" { "shl" } else { "shr" }, mangle_scalar(sc));
+                return format!("vuro_{}_{}({a0}, {a1})", if callee == "shl_masked" { "shl" } else { "shr" }, mangle_scalar(sc));
             }
             "sqrt_pure" => {
                 let at = self.infer_expr_ty(&args[0].1, expected); let a0 = self.emit_expr(&args[0].1, Some(&at), pre, ind);
-                return match at { HirV12Type::Scalar(ScalarType::F32) => format!("sqrtf({a0})"), HirV12Type::Scalar(ScalarType::F16) => format!("vex_f32_to_f16(sqrtf(vex_f16_to_f32({a0})))"), _ => format!("sqrt((double)({a0}))") };
+                return match at { HirV12Type::Scalar(ScalarType::F32) => format!("sqrtf({a0})"), HirV12Type::Scalar(ScalarType::F16) => format!("vuro_f32_to_f16(sqrtf(vuro_f16_to_f32({a0})))"), _ => format!("sqrt((double)({a0}))") };
             }
             "abs_pure" => {
                 let at = self.infer_expr_ty(&args[0].1, expected); let a0 = self.emit_expr(&args[0].1, Some(&at), pre, ind);
                 return match at {
                     HirV12Type::Scalar(ScalarType::F32) => format!("fabsf({a0})"), HirV12Type::Scalar(ScalarType::F64) => format!("fabs({a0})"),
-                    HirV12Type::Scalar(ScalarType::F16) => format!("vex_f32_to_f16(fabsf(vex_f16_to_f32({a0})))"),
+                    HirV12Type::Scalar(ScalarType::F16) => format!("vuro_f32_to_f16(fabsf(vuro_f16_to_f32({a0})))"),
                     HirV12Type::Scalar(s) if !s.is_signed() => format!("({a0})"), _ => format!("(({a0}) < 0 ? -({a0}) : ({a0}))"),
                 };
             }
@@ -808,25 +808,25 @@ impl<'a> C11Emitter<'a> {
             }
             _ => {}
         }
-        if let Some(sn) = callee.strip_prefix("vex_table_new_") {
+        if let Some(sn) = callee.strip_prefix("vuro_table_new_") {
             if self.soa_by_name.contains_key(sn) {
                 let cap = args.first().map(|(_, a)| self.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::U64)), pre, ind)).unwrap_or_else(|| "8ULL".into());
-                return format!("vex_soa_{sn}_new((size_t)({cap}))");
+                return format!("vuro_soa_{sn}_new((size_t)({cap}))");
             }
         }
-        if let Some(m) = callee.strip_prefix("vex_pool_new_") {
+        if let Some(m) = callee.strip_prefix("vuro_pool_new_") {
             let cap = args.first().map(|(_, a)| self.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::U64)), pre, ind)).unwrap_or_else(|| "16ULL".into());
             let key = if self.soa_by_name.contains_key(m) { format!("st_{m}") } else { m.into() };
-            return format!("vex_pool_{key}_new((uint64_t)({cap}))");
+            return format!("vuro_pool_{key}_new((uint64_t)({cap}))");
         }
-        if let Some(m) = callee.strip_prefix("vex_buf_new_") {
+        if let Some(m) = callee.strip_prefix("vuro_buf_new_") {
             let cap = args.first().map(|(_, a)| self.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::U64)), pre, ind)).unwrap_or_else(|| "16ULL".into());
-            return format!("vex_buf_{m}_new((uint64_t)({cap}))");
+            return format!("vuro_buf_{m}_new((uint64_t)({cap}))");
         }
         let is_user = self.fn_sigs.contains_key(callee);
         let sp = self.fn_sigs.get(callee).or_else(|| self.extern_fns.get(callee)).map(|(ps, _)| ps.clone());
         let cargs: Vec<String> = args.iter().enumerate().map(|(i, (io, a))| if *io { self.emit_addr_of(a, pre, ind) } else { self.emit_expr(a, sp.as_ref().and_then(|ps| ps.get(i)).map(|(_, t)| t), pre, ind) }).collect();
-        format!("{}({})", if is_user { format!("vex_fn_{callee}") } else { callee.into() }, cargs.join(", "))
+        format!("{}({})", if is_user { format!("vuro_fn_{callee}") } else { callee.into() }, cargs.join(", "))
     }
 
     fn emit_method_call(&mut self, receiver: &HirV12Expr, method: &str, args: &[(bool, HirV12Expr)], pre: &mut String, ind: usize) -> String {
@@ -835,13 +835,13 @@ impl<'a> C11Emitter<'a> {
             if let Some(node) = self.reactives.get(rn).copied() {
                 if node.is_signal && method == "set" && !args.is_empty() {
                     let v = self.emit_expr(&args[0].1, Some(&node.ty), pre, ind);
-                    let _ = writeln!(pre, "{pad}vex_rx_{} = {v}; vex_reactive_propagate({}u); vex_reactive_eval();", c_ident(&node.name), node.id);
+                    let _ = writeln!(pre, "{pad}vuro_rx_{} = {v}; vuro_reactive_propagate({}u); vuro_reactive_eval();", c_ident(&node.name), node.id);
                     return String::new();
                 }
             }
             if self.extern_namespaces.contains(rn) {
                 let cargs: Vec<String> = args.iter().map(|(_, a)| self.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::U64)), pre, ind)).collect();
-                let _ = writeln!(pre, "{pad}vex_ext_{rn}_{method}({});", cargs.join(", "));
+                let _ = writeln!(pre, "{pad}vuro_ext_{rn}_{method}({});", cargs.join(", "));
                 return String::new();
             }
         }
@@ -851,15 +851,15 @@ impl<'a> C11Emitter<'a> {
                 if let HirV12Expr::Var(n) = receiver { format!("((uint64_t){}{}len)", c_ident(n), if self.vars.get(n).map_or(false, |v| v.is_ptr) { "->" } else { "." }) }
                 else { format!("((uint64_t)({}).len)", self.emit_expr(receiver, None, pre, ind)) }
             }
-            (HirV12Type::Slice(i), "subslice") => format!("vex_slice_{}_subslice({}, {}, {})", mangle_type(&i), self.emit_expr(receiver, None, pre, ind), self.emit_expr(&args[0].1, Some(&u64t), pre, ind), self.emit_expr(&args[1].1, Some(&u64t), pre, ind)),
-            (HirV12Type::Buffer(i), "subslice") => format!("vex_buf_{}_subslice({}, {}, {})", mangle_type(&i), self.emit_expr(receiver, None, pre, ind), self.emit_expr(&args[0].1, Some(&u64t), pre, ind), self.emit_expr(&args[1].1, Some(&u64t), pre, ind)),
-            (HirV12Type::Buffer(i), "detach") => { let rp = self.emit_addr_of(receiver, pre, ind); let _ = writeln!(pre, "{pad}vex_buf_{}_detach({rp});", mangle_type(&i)); String::new() }
-            (HirV12Type::Buffer(i), "resize" | "grow") => format!("vex_buf_{}_{method}({}, {})", mangle_type(&i), self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&u64t), pre, ind)),
-            (HirV12Type::SoaTable { struct_name, .. }, "push") => { let (rp, a0) = (self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&HirV12Type::Struct(struct_name.clone())), pre, ind)); let _ = writeln!(pre, "{pad}vex_soa_{struct_name}_push({rp}, {a0});"); String::new() }
-            (HirV12Type::SoaTable { struct_name, .. }, "get") => format!("vex_soa_{struct_name}_get({}, (size_t)({}))", self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&u64t), pre, ind)),
-            (HirV12Type::Pool(i), "alloc") => format!("vex_pool_{}_alloc({}, {})", mangle_type(&i), self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&i), pre, ind)),
-            (HirV12Type::Pool(i), "get") => format!("vex_pool_{}_get({}, {})", mangle_type(&i), self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&HirV12Type::Handle(i.clone())), pre, ind)),
-            (HirV12Type::Pool(i), "free") => format!("vex_pool_{}_free({}, {})", mangle_type(&i), self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&HirV12Type::Handle(i.clone())), pre, ind)),
+            (HirV12Type::Slice(i), "subslice") => format!("vuro_slice_{}_subslice({}, {}, {})", mangle_type(&i), self.emit_expr(receiver, None, pre, ind), self.emit_expr(&args[0].1, Some(&u64t), pre, ind), self.emit_expr(&args[1].1, Some(&u64t), pre, ind)),
+            (HirV12Type::Buffer(i), "subslice") => format!("vuro_buf_{}_subslice({}, {}, {})", mangle_type(&i), self.emit_expr(receiver, None, pre, ind), self.emit_expr(&args[0].1, Some(&u64t), pre, ind), self.emit_expr(&args[1].1, Some(&u64t), pre, ind)),
+            (HirV12Type::Buffer(i), "detach") => { let rp = self.emit_addr_of(receiver, pre, ind); let _ = writeln!(pre, "{pad}vuro_buf_{}_detach({rp});", mangle_type(&i)); String::new() }
+            (HirV12Type::Buffer(i), "resize" | "grow") => format!("vuro_buf_{}_{method}({}, {})", mangle_type(&i), self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&u64t), pre, ind)),
+            (HirV12Type::SoaTable { struct_name, .. }, "push") => { let (rp, a0) = (self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&HirV12Type::Struct(struct_name.clone())), pre, ind)); let _ = writeln!(pre, "{pad}vuro_soa_{struct_name}_push({rp}, {a0});"); String::new() }
+            (HirV12Type::SoaTable { struct_name, .. }, "get") => format!("vuro_soa_{struct_name}_get({}, (size_t)({}))", self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&u64t), pre, ind)),
+            (HirV12Type::Pool(i), "alloc") => format!("vuro_pool_{}_alloc({}, {})", mangle_type(&i), self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&i), pre, ind)),
+            (HirV12Type::Pool(i), "get") => format!("vuro_pool_{}_get({}, {})", mangle_type(&i), self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&HirV12Type::Handle(i.clone())), pre, ind)),
+            (HirV12Type::Pool(i), "free") => format!("vuro_pool_{}_free({}, {})", mangle_type(&i), self.emit_addr_of(receiver, pre, ind), self.emit_expr(&args[0].1, Some(&HirV12Type::Handle(i.clone())), pre, ind)),
             _ => String::new(),
         }
     }
@@ -870,11 +870,11 @@ impl<'a> C11Emitter<'a> {
         let idx = args.first().map(|a| self.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::U64)), pre, ind)).unwrap_or_else(|| "0ULL".into());
         let ord = |this: &mut Self, p: &mut String, i: usize, f: &str| args.get(i).map(|a| format!("{f}({})", this.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::U8)), p, ind))).unwrap_or_else(|| "memory_order_seq_cst".into());
         match op {
-            "atomic_load" => format!("vex_shared_{m}_load({rn}, {idx}, {})", ord(self, pre, 1, "vex_load_order")),
-            "atomic_store" => { let (v, o) = (self.emit_expr(&args[1], Some(&elem), pre, ind), ord(self, pre, 2, "vex_store_order")); let _ = writeln!(pre, "{pad}vex_shared_{m}_store({rn}, {idx}, {v}, {o});"); String::new() }
-            "cas" => format!("vex_shared_{m}_cas({rn}, {idx}, {}, {}, {})", self.emit_expr(&args[1], Some(&elem), pre, ind), self.emit_expr(&args[2], Some(&elem), pre, ind), ord(self, pre, 3, "vex_store_order")),
-            "futex_wait" => format!("vex_shared_{m}_futex_wait({rn}, {idx}, {}, {})", self.emit_expr(&args[1], Some(&elem), pre, ind), args.get(2).map(|a| self.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::U64)), pre, ind)).unwrap_or_else(|| "0ULL".into())),
-            "futex_wake" => format!("vex_shared_{m}_futex_wake({rn}, {idx}, {})", args.get(1).map(|a| self.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::I32)), pre, ind)).unwrap_or_else(|| "1".into())),
+            "atomic_load" => format!("vuro_shared_{m}_load({rn}, {idx}, {})", ord(self, pre, 1, "vuro_load_order")),
+            "atomic_store" => { let (v, o) = (self.emit_expr(&args[1], Some(&elem), pre, ind), ord(self, pre, 2, "vuro_store_order")); let _ = writeln!(pre, "{pad}vuro_shared_{m}_store({rn}, {idx}, {v}, {o});"); String::new() }
+            "cas" => format!("vuro_shared_{m}_cas({rn}, {idx}, {}, {}, {})", self.emit_expr(&args[1], Some(&elem), pre, ind), self.emit_expr(&args[2], Some(&elem), pre, ind), ord(self, pre, 3, "vuro_store_order")),
+            "futex_wait" => format!("vuro_shared_{m}_futex_wait({rn}, {idx}, {}, {})", self.emit_expr(&args[1], Some(&elem), pre, ind), args.get(2).map(|a| self.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::U64)), pre, ind)).unwrap_or_else(|| "0ULL".into())),
+            "futex_wake" => format!("vuro_shared_{m}_futex_wake({rn}, {idx}, {})", args.get(1).map(|a| self.emit_expr(a, Some(&HirV12Type::Scalar(ScalarType::I32)), pre, ind)).unwrap_or_else(|| "1".into())),
             _ => "0".into(),
         }
     }
@@ -886,28 +886,28 @@ impl<'a> C11Emitter<'a> {
             let Some(f) = self.hir.find_function(&exp.fn_name) else { continue; };
             let mut params: Vec<String> = f.params.iter().map(|p| format!("{} {}{}", c_type(&p.ty), if p.is_inout { "*" } else { "" }, c_ident(&p.name))).collect();
             let out_ty = export_out_ty(&f.ret_ty);
-            if let Some(ref ot) = out_ty { params.push(format!("{} *vex_out", c_type(ot))); }
+            if let Some(ref ot) = out_ty { params.push(format!("{} *vuro_out", c_type(ot))); }
             let ps = if params.is_empty() { "void".into() } else { params.join(", ") };
-            let _ = writeln!(self.out, "/* @export({}) batch={} max_depth={:?} noalias_pairs={} */\nextern int32_t vex_export_{}({ps});\nint32_t vex_export_{}({ps}) {{", exp.target.as_str(), exp.is_batch, exp.max_depth, exp.noalias_pairs.len(), f.name, f.name);
+            let _ = writeln!(self.out, "/* @export({}) batch={} max_depth={:?} noalias_pairs={} */\nextern int32_t vuro_export_{}({ps});\nint32_t vuro_export_{}({ps}) {{", exp.target.as_str(), exp.is_batch, exp.max_depth, exp.noalias_pairs.len(), f.name, f.name);
             for pair in &exp.noalias_pairs {
                 if let (Some(pa), Some(pb)) = (f.params.iter().find(|p| p.name == pair.param_a), f.params.iter().find(|p| p.name == pair.param_b)) {
                     for (p1, b1) in self.param_backing_ranges(pa) {
                         for (p2, b2) in self.param_backing_ranges(pb) {
-                            let _ = writeln!(self.out, "    if (vex_ranges_overlap({p1}, {b1}, {p2}, {b2})) return VEX_ERR_ALIAS;");
+                            let _ = writeln!(self.out, "    if (vuro_ranges_overlap({p1}, {b1}, {p2}, {b2})) return VURO_ERR_ALIAS;");
                         }
                     }
                 }
             }
             let cargs: Vec<String> = f.params.iter().map(|p| c_ident(&p.name)).collect();
             match &f.ret_ty {
-                HirV12Type::Void => { let _ = writeln!(self.out, "    vex_fn_{}({}); return 0;", f.name, cargs.join(", ")); }
+                HirV12Type::Void => { let _ = writeln!(self.out, "    vuro_fn_{}({}); return 0;", f.name, cargs.join(", ")); }
                 HirV12Type::Result { ok, err } => {
                     let eret = if matches!(**err, HirV12Type::Scalar(s) if s.is_int()) { "(_r.u.err ? (int32_t)_r.u.err : -1)" } else { "-1" };
-                    let _ = writeln!(self.out, "    {} _r = vex_fn_{}({});\n    if (_r.tag == 2u) return VEX_ERR_TERMINATE;\n    if (_r.tag != 0u) return {eret};", c_type(&f.ret_ty), f.name, cargs.join(", "));
-                    if **ok != HirV12Type::Void { self.out.push_str("    if (vex_out) *vex_out = _r.u.ok;\n"); }
+                    let _ = writeln!(self.out, "    {} _r = vuro_fn_{}({});\n    if (_r.tag == 2u) return VURO_ERR_TERMINATE;\n    if (_r.tag != 0u) return {eret};", c_type(&f.ret_ty), f.name, cargs.join(", "));
+                    if **ok != HirV12Type::Void { self.out.push_str("    if (vuro_out) *vuro_out = _r.u.ok;\n"); }
                     self.out.push_str("    return 0;\n");
                 }
-                _ => { let _ = writeln!(self.out, "    {} _r = vex_fn_{}({});\n    if (vex_out) *vex_out = _r;\n    return 0;", c_type(&f.ret_ty), f.name, cargs.join(", ")); }
+                _ => { let _ = writeln!(self.out, "    {} _r = vuro_fn_{}({});\n    if (vuro_out) *vuro_out = _r;\n    return 0;", c_type(&f.ret_ty), f.name, cargs.join(", ")); }
             }
             self.out.push_str("}\n");
         }
@@ -924,13 +924,13 @@ impl<'a> C11Emitter<'a> {
 
     fn emit_napi_glue(&mut self) {
         let exps: Vec<&ExportSpec> = self.hir.exports.iter().filter(|e| matches!(e.target, ExportTarget::Napi { .. })).collect();
-        let _ = writeln!(self.out, "\n/* N-API v8 export metadata + guarded <node_api.h> registration */\ntypedef struct {{ const char *name; uint8_t is_batch; uint32_t max_depth; uint32_t noalias_pairs; }} vex_napi_meta_t;\nVEX_STATIC const vex_napi_meta_t vex_napi_export_meta[{}] = {{", exps.len().max(1));
+        let _ = writeln!(self.out, "\n/* N-API v8 export metadata + guarded <node_api.h> registration */\ntypedef struct {{ const char *name; uint8_t is_batch; uint32_t max_depth; uint32_t noalias_pairs; }} vuro_napi_meta_t;\nVURO_STATIC const vuro_napi_meta_t vuro_napi_export_meta[{}] = {{", exps.len().max(1));
         if exps.is_empty() { self.out.push_str("    { NULL, 0u, 0u, 0u }\n"); }
         else { for e in &exps { let _ = writeln!(self.out, "    {{ \"{}\", {}u, {}u, {}u }},", e.fn_name, e.is_batch as u8, e.max_depth.unwrap_or(0), e.noalias_pairs.len()); } }
-        self.out.push_str("};\n#ifdef VEX_ENABLE_NAPI\n#include <node_api.h>\n");
+        self.out.push_str("};\n#ifdef VURO_ENABLE_NAPI\n#include <node_api.h>\n");
         for e in &exps {
             let Some(f) = self.hir.find_function(&e.fn_name) else { continue; };
-            let _ = writeln!(self.out, "static napi_value vex_napi_wrap_{}(napi_env env, napi_callback_info info) {{\n    size_t argc = {}u; napi_value argv[{}];\n    if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok) return NULL;", f.name, f.params.len(), f.params.len().max(1));
+            let _ = writeln!(self.out, "static napi_value vuro_napi_wrap_{}(napi_env env, napi_callback_info info) {{\n    size_t argc = {}u; napi_value argv[{}];\n    if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok) return NULL;", f.name, f.params.len(), f.params.len().max(1));
             let mut cargs = Vec::new();
             for (i, p) in f.params.iter().enumerate() {
                 let ct = c_type(&p.ty);
@@ -940,19 +940,19 @@ impl<'a> C11Emitter<'a> {
             }
             let out_ty = export_out_ty(&f.ret_ty);
             if let Some(ref ot) = out_ty { let _ = writeln!(self.out, "    {} _out = {};", c_type(ot), c_zero_val(ot)); cargs.push("&_out".into()); }
-            let _ = writeln!(self.out, "    int32_t _st = vex_export_{}({});\n    if (_st == VEX_ERR_ALIAS) {{ napi_throw_error(env, \"VEX_NOALIAS\", \"mutable buffer alias\"); return NULL; }}\n    if (_st != 0) {{ napi_throw_error(env, \"VEX_ERR\", \"vex export error\"); return NULL; }}", f.name, cargs.join(", "));
+            let _ = writeln!(self.out, "    int32_t _st = vuro_export_{}({});\n    if (_st == VURO_ERR_ALIAS) {{ napi_throw_error(env, \"VURO_NOALIAS\", \"mutable buffer alias\"); return NULL; }}\n    if (_st != 0) {{ napi_throw_error(env, \"VURO_ERR\", \"vuro export error\"); return NULL; }}", f.name, cargs.join(", "));
             if matches!(out_ty, Some(HirV12Type::Scalar(_))) { self.out.push_str("    napi_value _nv = NULL; napi_create_double(env, (double)_out, &_nv); return _nv;\n}\n"); }
             else { self.out.push_str("    napi_value _nv = NULL; napi_get_undefined(env, &_nv); return _nv;\n}\n"); }
         }
-        self.out.push_str("napi_value napi_register_module_v1(napi_env env, napi_value exports) {\n    (void)vex_napi_export_meta;\n");
-        for e in &exps { let _ = writeln!(self.out, "    {{ napi_value _fn = NULL; if (napi_create_function(env, \"{0}\", NAPI_AUTO_LENGTH, vex_napi_wrap_{0}, NULL, &_fn) == napi_ok) napi_set_named_property(env, exports, \"{0}\", _fn); }}", e.fn_name); }
-        self.out.push_str("    return exports;\n}\n#endif /* VEX_ENABLE_NAPI */\n");
+        self.out.push_str("napi_value napi_register_module_v1(napi_env env, napi_value exports) {\n    (void)vuro_napi_export_meta;\n");
+        for e in &exps { let _ = writeln!(self.out, "    {{ napi_value _fn = NULL; if (napi_create_function(env, \"{0}\", NAPI_AUTO_LENGTH, vuro_napi_wrap_{0}, NULL, &_fn) == napi_ok) napi_set_named_property(env, exports, \"{0}\", _fn); }}", e.fn_name); }
+        self.out.push_str("    return exports;\n}\n#endif /* VURO_ENABLE_NAPI */\n");
     }
 
     fn emit_faas_glue(&mut self) {
         let target_fn = self.hir.exports.iter().find(|e| e.target == ExportTarget::Faas).and_then(|e| self.hir.find_function(&e.fn_name)).or_else(|| self.hir.functions.first());
-        self.out.push_str("\nextern int32_t vex_faas_invoke(const char *req_json, char *resp_buf, size_t resp_cap);\nint32_t vex_faas_invoke(const char *req_json, char *resp_buf, size_t resp_cap) {\n    (void)req_json; if (!resp_buf || !resp_cap) return -1;\n");
-        if !self.hir.reactive_csr.nodes.is_empty() { self.out.push_str("    vex_reactive_init();\n"); }
+        self.out.push_str("\nextern int32_t vuro_faas_invoke(const char *req_json, char *resp_buf, size_t resp_cap);\nint32_t vuro_faas_invoke(const char *req_json, char *resp_buf, size_t resp_cap) {\n    (void)req_json; if (!resp_buf || !resp_cap) return -1;\n");
+        if !self.hir.reactive_csr.nodes.is_empty() { self.out.push_str("    vuro_reactive_init();\n"); }
         if let Some(f) = target_fn {
             let mut cargs = Vec::new();
             for (i, p) in f.params.iter().enumerate() {
@@ -960,11 +960,11 @@ impl<'a> C11Emitter<'a> {
                 match &p.ty {
                     HirV12Type::Scalar(sc) => {
                         let def = if sc.is_float() { "1.0" } else { "0.0" };
-                        let rhs = if *sc == ScalarType::F16 { format!("vex_f32_to_f16((float)vex_faas_json_num(req_json, \"{}\", {def}))", p.name) } else { format!("({ct})vex_faas_json_num(req_json, \"{}\", {def})", p.name) };
+                        let rhs = if *sc == ScalarType::F16 { format!("vuro_f32_to_f16((float)vuro_faas_json_num(req_json, \"{}\", {def}))", p.name) } else { format!("({ct})vuro_faas_json_num(req_json, \"{}\", {def})", p.name) };
                         let _ = writeln!(self.out, "    {ct} _p{i} = {rhs};");
                     }
-                    HirV12Type::SoaTable { struct_name, .. } => { let _ = writeln!(self.out, "    {ct} _p{i} = vex_soa_{struct_name}_new(4u);"); }
-                    HirV12Type::Buffer(in_) => { let _ = writeln!(self.out, "    {ct} _p{i} = vex_buf_{}_new(64u);", mangle_type(in_)); }
+                    HirV12Type::SoaTable { struct_name, .. } => { let _ = writeln!(self.out, "    {ct} _p{i} = vuro_soa_{struct_name}_new(4u);"); }
+                    HirV12Type::Buffer(in_) => { let _ = writeln!(self.out, "    {ct} _p{i} = vuro_buf_{}_new(64u);", mangle_type(in_)); }
                     HirV12Type::SharedSlice(in_) => { let _ = writeln!(self.out, "    _Atomic {} _sb{i}[4] = {{ 0 }}; {ct} _p{i} = {{ _sb{i}, 4ULL }};", c_type(in_)); }
                     _ => { let _ = writeln!(self.out, "    {ct} _p{i} = {};", c_zero_val(&p.ty)); }
                 }
@@ -973,10 +973,10 @@ impl<'a> C11Emitter<'a> {
             if self.hir.exports.iter().any(|e| e.fn_name == f.name) {
                 let ot = export_out_ty(&f.ret_ty);
                 if let Some(ref o) = ot { let _ = writeln!(self.out, "    {} _out = {};", c_type(o), c_zero_val(o)); cargs.push("&_out".into()); }
-                let _ = writeln!(self.out, "    int32_t _st = vex_export_{}({});\n    if (_st == VEX_ERR_TERMINATE) {{ snprintf(resp_buf, resp_cap, \"{{\\\"ok\\\":false,\\\"terminated\\\":true}}\"); return _st; }}\n    if (_st != 0) {{ snprintf(resp_buf, resp_cap, \"{{\\\"ok\\\":false,\\\"fn\\\":\\\"{}\\\",\\\"error\\\":%\" PRId32 \"}}\", _st); return _st; }}", f.name, cargs.join(", "), f.name);
+                let _ = writeln!(self.out, "    int32_t _st = vuro_export_{}({});\n    if (_st == VURO_ERR_TERMINATE) {{ snprintf(resp_buf, resp_cap, \"{{\\\"ok\\\":false,\\\"terminated\\\":true}}\"); return _st; }}\n    if (_st != 0) {{ snprintf(resp_buf, resp_cap, \"{{\\\"ok\\\":false,\\\"fn\\\":\\\"{}\\\",\\\"error\\\":%\" PRId32 \"}}\", _st); return _st; }}", f.name, cargs.join(", "), f.name);
                 if matches!(ot, Some(HirV12Type::Scalar(_))) { let _ = writeln!(self.out, "    snprintf(resp_buf, resp_cap, \"{{\\\"ok\\\":true,\\\"fn\\\":\\\"{}\\\",\\\"value\\\":%.6f}}\", (double)_out); return 0;", f.name); }
                 else { let _ = writeln!(self.out, "    snprintf(resp_buf, resp_cap, \"{{\\\"ok\\\":true,\\\"fn\\\":\\\"{}\\\"}}\"); return 0;", f.name); }
-            } else { let _ = writeln!(self.out, "    (void)vex_fn_{}({}); snprintf(resp_buf, resp_cap, \"{{\\\"ok\\\":true,\\\"fn\\\":\\\"{}\\\"}}\"); return 0;", f.name, cargs.join(", "), f.name); }
+            } else { let _ = writeln!(self.out, "    (void)vuro_fn_{}({}); snprintf(resp_buf, resp_cap, \"{{\\\"ok\\\":true,\\\"fn\\\":\\\"{}\\\"}}\"); return 0;", f.name, cargs.join(", "), f.name); }
         } else { self.out.push_str("    snprintf(resp_buf, resp_cap, \"{\\\"ok\\\":true}\"); return 0;\n"); }
         self.out.push_str("}\n");
     }
@@ -985,29 +985,29 @@ impl<'a> C11Emitter<'a> {
         let entry = self.opts.entry_fn.as_deref().and_then(|n| self.hir.find_function(n))
             .or_else(|| self.hir.find_function("main")).or_else(|| self.hir.functions.iter().find(|f| f.params.is_empty()));
         self.out.push_str("\nint main(void) {\n");
-        if !self.hir.reactive_csr.nodes.is_empty() { self.out.push_str("    vex_reactive_init();\n"); }
+        if !self.hir.reactive_csr.nodes.is_empty() { self.out.push_str("    vuro_reactive_init();\n"); }
         if let Some(f) = entry.filter(|f| f.params.is_empty()) {
             let is_main = f.name == "main" && self.opts.entry_fn.is_none();
             match &f.ret_ty {
-                HirV12Type::Void => { let _ = writeln!(self.out, "    vex_fn_{}(); return 0;", f.name); }
-                HirV12Type::Scalar(sc) if is_main && sc.is_int() => { let _ = writeln!(self.out, "    return (int)vex_fn_{}();", f.name); }
+                HirV12Type::Void => { let _ = writeln!(self.out, "    vuro_fn_{}(); return 0;", f.name); }
+                HirV12Type::Scalar(sc) if is_main && sc.is_int() => { let _ = writeln!(self.out, "    return (int)vuro_fn_{}();", f.name); }
                 HirV12Type::Scalar(sc) => {
-                    let _ = writeln!(self.out, "    {} _v = vex_fn_{}();", c_type(&f.ret_ty), f.name);
-                    if sc.is_float() { let _ = writeln!(self.out, "    printf(\"%.6f\\n\", {}); return 0;", if *sc == ScalarType::F16 { "(double)vex_f16_to_f32(_v)" } else { "(double)_v" }); }
+                    let _ = writeln!(self.out, "    {} _v = vuro_fn_{}();", c_type(&f.ret_ty), f.name);
+                    if sc.is_float() { let _ = writeln!(self.out, "    printf(\"%.6f\\n\", {}); return 0;", if *sc == ScalarType::F16 { "(double)vuro_f16_to_f32(_v)" } else { "(double)_v" }); }
                     else if sc.is_signed() { self.out.push_str("    printf(\"%\" PRId64 \"\\n\", (int64_t)_v); return 0;\n"); }
                     else { self.out.push_str("    printf(\"%\" PRIu64 \"\\n\", (uint64_t)_v); return 0;\n"); }
                 }
-                HirV12Type::Bool => { let _ = writeln!(self.out, "    printf(\"%s\\n\", vex_fn_{}() ? \"true\" : \"false\"); return 0;", f.name); }
+                HirV12Type::Bool => { let _ = writeln!(self.out, "    printf(\"%s\\n\", vuro_fn_{}() ? \"true\" : \"false\"); return 0;", f.name); }
                 HirV12Type::Result { ok, .. } => {
-                    let _ = writeln!(self.out, "    {} _r = vex_fn_{}();\n    if (_r.tag == 2u) vex_propagate_terminate();\n    if (_r.tag != 0u) {{ printf(\"err\\n\"); return 1; }}", c_type(&f.ret_ty), f.name);
+                    let _ = writeln!(self.out, "    {} _r = vuro_fn_{}();\n    if (_r.tag == 2u) vuro_propagate_terminate();\n    if (_r.tag != 0u) {{ printf(\"err\\n\"); return 1; }}", c_type(&f.ret_ty), f.name);
                     if let HirV12Type::Scalar(sc) = ok.as_ref() {
                         if sc.is_float() { self.out.push_str("    printf(\"ok(%.6f)\\n\", (double)_r.u.ok); return 0;\n"); }
                         else { self.out.push_str("    printf(\"ok(%\" PRId64 \")\\n\", (int64_t)_r.u.ok); return 0;\n"); }
                     } else { self.out.push_str("    printf(\"ok\\n\"); return 0;\n"); }
                 }
-                _ => { let _ = writeln!(self.out, "    (void)vex_fn_{}(); return 0;", f.name); }
+                _ => { let _ = writeln!(self.out, "    (void)vuro_fn_{}(); return 0;", f.name); }
             }
-        } else { let _ = writeln!(self.out, "    printf(\"vex module {} loaded\\n\"); return 0;", self.hir.module_name); }
+        } else { let _ = writeln!(self.out, "    printf(\"vuro module {} loaded\\n\"); return 0;", self.hir.module_name); }
         self.out.push_str("}\n");
     }
 }
@@ -1026,14 +1026,14 @@ fn export_out_ty(ret: &HirV12Type) -> Option<HirV12Type> {
 }
 
 fn emit_acc_add(buf: &mut String, pad: &str, acc: &str, val: &str, ty: &HirV12Type) {
-    if *ty == HirV12Type::Scalar(ScalarType::F16) { let _ = writeln!(buf, "{pad}    {acc} = vex_f32_to_f16(vex_f16_to_f32({acc}) + vex_f16_to_f32({val}));"); }
+    if *ty == HirV12Type::Scalar(ScalarType::F16) { let _ = writeln!(buf, "{pad}    {acc} = vuro_f32_to_f16(vuro_f16_to_f32({acc}) + vuro_f16_to_f32({val}));"); }
     else { let _ = writeln!(buf, "{pad}    {acc} += ({val});"); }
 }
 
 fn is_builtin_host_fn(name: &str, soa: &HashMap<String, &SoaTableV12>) -> bool {
-    matches!(name, "vex_print_f64" | "vex_print_f32" | "vex_print_i64" | "vex_print_u64" | "vex_print_i32" | "vex_print_u32" | "vex_print_str")
-        || name.strip_prefix("vex_table_new_").map_or(false, |sn| soa.contains_key(sn))
-        || name.starts_with("vex_pool_new_") || name.starts_with("vex_buf_new_")
+    matches!(name, "vuro_print_f64" | "vuro_print_f32" | "vuro_print_i64" | "vuro_print_u64" | "vuro_print_i32" | "vuro_print_u32" | "vuro_print_str")
+        || name.strip_prefix("vuro_table_new_").map_or(false, |sn| soa.contains_key(sn))
+        || name.starts_with("vuro_pool_new_") || name.starts_with("vuro_buf_new_")
 }
 
 fn cast_intrinsic_scalar(name: &str) -> Option<ScalarType> {
@@ -1071,16 +1071,16 @@ fn mangle_type(ty: &HirV12Type) -> String {
     }
 }
 
-fn c_scalar_type(s: ScalarType) -> &'static str { if s == ScalarType::F16 { "vex_f16_t" } else { s.c11_type() } }
+fn c_scalar_type(s: ScalarType) -> &'static str { if s == ScalarType::F16 { "vuro_f16_t" } else { s.c11_type() } }
 
 fn c_type(ty: &HirV12Type) -> String {
     match ty {
-        HirV12Type::Scalar(s) => c_scalar_type(*s).into(), HirV12Type::Bool => "bool".into(), HirV12Type::Str => "vex_str_t".into(),
-        HirV12Type::Void => "void".into(), HirV12Type::Arena => "vex_arena_t".into(), HirV12Type::Struct(n) => format!("vex_struct_{n}_t"),
-        HirV12Type::SoaTable { struct_name, .. } => format!("vex_soa_{struct_name}_t"), HirV12Type::Pool(t) => format!("vex_pool_{}_t", mangle_type(t)),
-        HirV12Type::Handle(_) => "vex_handle_t".into(), HirV12Type::Slice(t) => format!("vex_slice_{}_t", mangle_type(t)),
-        HirV12Type::SharedSlice(t) => format!("vex_shared_{}_t", mangle_type(t)), HirV12Type::Buffer(t) => format!("vex_buf_{}_t", mangle_type(t)),
-        HirV12Type::Option(t) => format!("vex_opt_{}_t", mangle_type(t)), HirV12Type::Result { ok, err } => format!("vex_res_{}_{}_t", mangle_type(ok), mangle_type(err)),
+        HirV12Type::Scalar(s) => c_scalar_type(*s).into(), HirV12Type::Bool => "bool".into(), HirV12Type::Str => "vuro_str_t".into(),
+        HirV12Type::Void => "void".into(), HirV12Type::Arena => "vuro_arena_t".into(), HirV12Type::Struct(n) => format!("vuro_struct_{n}_t"),
+        HirV12Type::SoaTable { struct_name, .. } => format!("vuro_soa_{struct_name}_t"), HirV12Type::Pool(t) => format!("vuro_pool_{}_t", mangle_type(t)),
+        HirV12Type::Handle(_) => "vuro_handle_t".into(), HirV12Type::Slice(t) => format!("vuro_slice_{}_t", mangle_type(t)),
+        HirV12Type::SharedSlice(t) => format!("vuro_shared_{}_t", mangle_type(t)), HirV12Type::Buffer(t) => format!("vuro_buf_{}_t", mangle_type(t)),
+        HirV12Type::Option(t) => format!("vuro_opt_{}_t", mangle_type(t)), HirV12Type::Result { ok, err } => format!("vuro_res_{}_{}_t", mangle_type(ok), mangle_type(err)),
         HirV12Type::ReuseToken => "bool".into(),
     }
 }
@@ -1090,7 +1090,7 @@ fn c_type_field(ty: &HirV12Type) -> String { if *ty == HirV12Type::Void { "uint8
 fn c_zero_val(ty: &HirV12Type) -> String {
     match ty {
         HirV12Type::Scalar(ScalarType::F64) => "0.0".into(), HirV12Type::Scalar(ScalarType::F32) => "0.0f".into(),
-        HirV12Type::Scalar(ScalarType::F16) => "(vex_f16_t)0u".into(), HirV12Type::Scalar(s) => format!("({})0", c_scalar_type(*s)),
+        HirV12Type::Scalar(ScalarType::F16) => "(vuro_f16_t)0u".into(), HirV12Type::Scalar(s) => format!("({})0", c_scalar_type(*s)),
         HirV12Type::Bool | HirV12Type::ReuseToken => "false".into(), HirV12Type::Void => String::new(),
         other => format!("(({}){{ 0 }})", c_type(other)),
     }
@@ -1124,7 +1124,7 @@ fn format_neg_int_lit(v: u64, expected: Option<&HirV12Type>) -> String {
 fn format_float_lit(v: f64, expected: Option<&HirV12Type>) -> String {
     let mut s = format!("{v:?}");
     if !s.contains('.') && !s.contains('e') && !s.contains('E') { s.push_str(".0"); }
-    match expected { Some(HirV12Type::Scalar(ScalarType::F16)) => format!("vex_f32_to_f16({s}f)"), Some(HirV12Type::Scalar(ScalarType::F32)) => format!("{s}f"), _ => s }
+    match expected { Some(HirV12Type::Scalar(ScalarType::F16)) => format!("vuro_f32_to_f16({s}f)"), Some(HirV12Type::Scalar(ScalarType::F32)) => format!("{s}f"), _ => s }
 }
 
 fn c_escape_str(s: &str) -> String {
@@ -1138,7 +1138,7 @@ fn c_ident(name: &str) -> String {
         "auto" | "break" | "case" | "char" | "const" | "continue" | "default" | "do" | "double" | "else"
         | "enum" | "extern" | "float" | "for" | "goto" | "if" | "inline" | "int" | "long" | "register"
         | "restrict" | "return" | "short" | "signed" | "sizeof" | "static" | "struct" | "switch"
-        | "typedef" | "union" | "unsigned" | "void" | "volatile" | "while" | "bool" => format!("vex_v_{name}"),
+        | "typedef" | "union" | "unsigned" | "void" | "volatile" | "while" | "bool" => format!("vuro_v_{name}"),
         other => other.into(),
     }
 }

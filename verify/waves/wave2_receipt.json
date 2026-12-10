@@ -1,5 +1,5 @@
 {
-  "schema_version": "vex-wave-receipt/v1",
+  "schema_version": "vuro-wave-receipt/v1",
   "wave": "Wave2_M-003_FullSpectrum",
   "generated_at_utc": "2026-12-07T19:12:07Z",
   "stack_closure": {
@@ -11,7 +11,7 @@
   "formal_certification": {
     "b3elean_stack_cert": "formal/StackCert.lean",
     "b3elean_stack_cert_sha256": "0fd93c435079812e75a9256a120559fc91edfef9195f9396c08bdaa970b5e6d4",
-    "vex_formal_oracle": "lean:VexFormal.core_soundness",
+    "vuro_formal_oracle": "lean:VuroFormal.core_soundness",
     "axioms_allowlist": [
       "propext",
       "Classical.choice",
@@ -28,7 +28,7 @@
     "W1": {
       "metric": "wall_ms",
       "v8_mean": 2288.3628,
-      "vex_mean": 62.5494,
+      "vuro_mean": 62.5494,
       "geomean_speedup": 36.59,
       "ci95": [
         36.011,
@@ -42,7 +42,7 @@
     "W2": {
       "metric": "rss_kb",
       "v8_mean": 1011419.1429,
-      "vex_mean": 6356.5714,
+      "vuro_mean": 6356.5714,
       "geomean_speedup": 159.114,
       "ci95": [
         158.882,
@@ -56,7 +56,7 @@
     "W3": {
       "metric": "elapsed_ms",
       "v8_mean": 49.7545,
-      "vex_mean": 3.6277,
+      "vuro_mean": 3.6277,
       "geomean_speedup": 13.719,
       "ci95": [
         12.906,
@@ -70,7 +70,7 @@
     "W4": {
       "metric": "elapsed_ms",
       "v8_mean": 157.5018,
-      "vex_mean": 3.4183,
+      "vuro_mean": 3.4183,
       "geomean_speedup": 46.18,
       "ci95": [
         42.916,
@@ -84,7 +84,7 @@
     "W5": {
       "metric": "elapsed_ms",
       "v8_mean": 1063.3413,
-      "vex_mean": 26.2302,
+      "vuro_mean": 26.2302,
       "geomean_speedup": 40.568,
       "ci95": [
         39.067,
@@ -98,7 +98,7 @@
     "W6": {
       "metric": "elapsed_ms",
       "v8_mean": 154.4245,
-      "vex_mean": 8.0079,
+      "vuro_mean": 8.0079,
       "geomean_speedup": 19.284,
       "ci95": [
         18.565,
@@ -112,7 +112,7 @@
     "W6_pool": {
       "metric": "elapsed_ms",
       "v8_mean": 63.7493,
-      "vex_mean": 8.4607,
+      "vuro_mean": 8.4607,
       "geomean_speedup": 7.542,
       "ci95": [
         6.94,
@@ -126,7 +126,7 @@
     "W7": {
       "metric": "elapsed_ms",
       "v8_mean": 83.4576,
-      "vex_mean": 0.1458,
+      "vuro_mean": 0.1458,
       "geomean_speedup": 572.537,
       "ci95": [
         566.663,

@@ -13,14 +13,14 @@ for req in \
   "$REPO_ROOT/formal/Specs/Models/PerceusI32Model.lean" \
   "$REPO_ROOT/formal/Specs/Models/IoReactorModel.lean" \
   "$REPO_ROOT/formal/Specs/Models/SandboxLeaseModel.lean" \
-  "$REPO_ROOT/formal/Specs/Models/VexCoreSemModel.lean" \
-  "$REPO_ROOT/formal/Proofs/VexModel.lean" \
-  "$REPO_ROOT/formal/Proofs/VexModel/PoolU32Proof.lean" \
-  "$REPO_ROOT/formal/Proofs/VexModel/PerceusI32Proof.lean" \
-  "$REPO_ROOT/formal/Proofs/VexModel/IoReactorProof.lean" \
-  "$REPO_ROOT/formal/Proofs/VexModel/SandboxLeaseProof.lean" \
-  "$REPO_ROOT/formal/Proofs/VexModel/VexCoreSemProof.lean" \
-  "$REPO_ROOT/formal/Proofs/VexModel/OracleCli.lean" \
+  "$REPO_ROOT/formal/Specs/Models/VuroCoreSemModel.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroModel.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroModel/PoolU32Proof.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroModel/PerceusI32Proof.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroModel/IoReactorProof.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroModel/SandboxLeaseProof.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroModel/VuroCoreSemProof.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroModel/OracleCli.lean" \
   "$REPO_ROOT/formal/coverage_obligations.json"
 do
   if [[ ! -s "$req" ]]; then
@@ -53,8 +53,8 @@ for sub in ("formal/Specs", "formal/Proofs"):
 owned = [
     repo / "formal/lakefile.toml",
     *sorted((repo / "formal/Specs/Models").glob("*.lean")),
-    repo / "formal/Proofs/VexModel.lean",
-    *sorted((repo / "formal/Proofs/VexModel").glob("*.lean")),
+    repo / "formal/Proofs/VuroModel.lean",
+    *sorted((repo / "formal/Proofs/VuroModel").glob("*.lean")),
     repo / "formal/coverage_obligations.json",
     repo / "verify/gates/PLT-008.sh",
 ]
@@ -64,17 +64,17 @@ if total_loc >= 4500:
 print(f"Token purity & LOC budget passed: {total_loc} LOC (< 4500), 0 forbidden tokens.")
 PY
 
-# 3. Kernel-certify VexModel.model_soundness (lake build + leanchecker + strict axiom allowlist).
-python3 "$B3_EXEC_SCRIPTS/verify_lean.py" oracle lean:VexModel.model_soundness \
+# 3. Kernel-certify VuroModel.model_soundness (lake build + leanchecker + strict axiom allowlist).
+python3 "$B3_EXEC_SCRIPTS/verify_lean.py" oracle lean:VuroModel.model_soundness \
   --project "$REPO_ROOT/formal" \
   --spec-dir Specs
 
-# 4. Re-run PLT-002.sh to guarantee zero regression on VexFormal.core_soundness.
+# 4. Re-run PLT-002.sh to guarantee zero regression on VuroFormal.core_soundness.
 bash "$REPO_ROOT/verify/gates/PLT-002.sh"
 
-# 5. Build vex_model_oracle and verify deterministic parity of coverage_obligations.json + proof_ref audit.
-(cd "$REPO_ROOT/formal" && lake build vex_model_oracle)
-ORACLE_BIN="$REPO_ROOT/formal/.lake/build/bin/vex_model_oracle"
+# 5. Build vuro_model_oracle and verify deterministic parity of coverage_obligations.json + proof_ref audit.
+(cd "$REPO_ROOT/formal" && lake build vuro_model_oracle)
+ORACLE_BIN="$REPO_ROOT/formal/.lake/build/bin/vuro_model_oracle"
 TMP_OB="$(mktemp)"
 trap 'rm -f "$TMP_OB"' EXIT
 "$ORACLE_BIN" --export-obligations "$TMP_OB"
@@ -96,19 +96,19 @@ for o in obs:
     ids.add(o["id"])
     machines.add(o["machine"])
     proof_refs.add(o["proof_ref"])
-assert machines == {"PoolU32", "PerceusI32", "IoReactor", "SandboxLease", "VexCoreSem"}, machines
+assert machines == {"PoolU32", "PerceusI32", "IoReactor", "SandboxLease", "VuroCoreSem"}, machines
 reach = sum(1 for o in obs if o["reachable"])
 unreach = sum(1 for o in obs if not o["reachable"])
 assert doc["total_cells"] == len(obs) and doc["reachable_cells"] == reach and doc["unreachable_cells"] == unreach
 
-snippet = "import VexModel\n" + "\n".join(f"#check @{r}" for r in sorted(proof_refs)) + "\n"
+snippet = "import VuroModel\n" + "\n".join(f"#check @{r}" for r in sorted(proof_refs)) + "\n"
 res = subprocess.run(["lake", "env", "lean", "--stdin"], cwd=repo / "formal", input=snippet, capture_output=True, text=True)
 if res.returncode != 0:
     raise SystemExit(f"ERROR: invalid proof_ref in coverage_obligations.json:\n{res.stdout}{res.stderr}")
 print(f"Coverage obligations verified: {len(obs)} cells ({reach} reachable, {unreach} proved-unreachable), {len(proof_refs)} theorem refs checked.")
 PY
 
-# 6. Smoke-test vex_model_oracle --step-stdin across all 5 state machines.
+# 6. Smoke-test vuro_model_oracle --step-stdin across all 5 state machines.
 python3 - "$ORACLE_BIN" <<'PY'
 import json, subprocess, sys
 
@@ -167,22 +167,22 @@ cases = [
     ({"machine":"SandboxLease","op":"wasmGrow","delta_pages":2}, "errWasmPageLimit", "S21"),
     ({"machine":"SandboxLease","op":"reset","soft_limit":1024,"hard_limit":2048,"buf_state":"shared","buf_len":65536,"buf_max_pages":2}, "okReset", "RESET"),
     ({"machine":"SandboxLease","op":"acquireLease","want_mut":True}, "errSharedNoMutSlice", "S18"),
-    # VexCoreSem: TypedArray wraparound, ToUint8Clamp, DoubleToInt32, INT64_MIN/-1, maskedShift, -0.0/NaN, JSON security, hash, AoS==SoA
-    ({"machine":"VexCoreSem","op":"validateTypedArray","kind":"f64","byte_offset":8,"length":4,"buf_len":40}, "okValid", "C01"),
-    ({"machine":"VexCoreSem","op":"validateTypedArray","kind":"f64","byte_offset":4,"length":1,"buf_len":40}, "errMisaligned", "C02"),
-    ({"machine":"VexCoreSem","op":"validateTypedArray","kind":"f64","byte_offset":0,"length":2305843009213693953,"buf_len":64}, "errOutOfBounds", "C03"),
-    ({"machine":"VexCoreSem","op":"toUint8Clamp","bits":4609434218613702656}, "okClampedU8", "C04"),
-    ({"machine":"VexCoreSem","op":"doubleToInt32","bits":9221120237041090560}, "okInt32", "C05"),
-    ({"machine":"VexCoreSem","op":"checkedDivI64","a":-9223372036854775808,"b":-1}, "errOverflow", "C08"),
-    ({"machine":"VexCoreSem","op":"maskedShift","y":100,"width":32}, "okMaskedShift", "C09"),
-    ({"machine":"VexCoreSem","op":"floatSem","bits":9221120237041090560}, "okFloatSem", "C10"),
-    ({"machine":"VexCoreSem","op":"parseJson","max_depth":4,"text":"{\"ok\":[1,true,null]}"}, "okJsonDone", "C11"),
-    ({"machine":"VexCoreSem","op":"parseJson","max_depth":2,"text":"[[[]]]"}, "errDepthExceeded", "C12"),
-    ({"machine":"VexCoreSem","op":"parseJson","max_depth":4,"bytes":[34,1,34]}, "errControlChar", "C13"),
-    ({"machine":"VexCoreSem","op":"parseJson","max_depth":4,"text":"\"\\uD800\""}, "errLoneSurrogate", "C14"),
-    ({"machine":"VexCoreSem","op":"parseJson","max_depth":4,"text":"007"}, "errLeadingZero", "C15"),
-    ({"machine":"VexCoreSem","op":"stringHash","seed":42,"text":"vex"}, "okEquivAndNonZero", "C16"),
-    ({"machine":"VexCoreSem","op":"aosSoaCheck","dt":3}, "okEquivAndNonZero", "C16"),
+    # VuroCoreSem: TypedArray wraparound, ToUint8Clamp, DoubleToInt32, INT64_MIN/-1, maskedShift, -0.0/NaN, JSON security, hash, AoS==SoA
+    ({"machine":"VuroCoreSem","op":"validateTypedArray","kind":"f64","byte_offset":8,"length":4,"buf_len":40}, "okValid", "C01"),
+    ({"machine":"VuroCoreSem","op":"validateTypedArray","kind":"f64","byte_offset":4,"length":1,"buf_len":40}, "errMisaligned", "C02"),
+    ({"machine":"VuroCoreSem","op":"validateTypedArray","kind":"f64","byte_offset":0,"length":2305843009213693953,"buf_len":64}, "errOutOfBounds", "C03"),
+    ({"machine":"VuroCoreSem","op":"toUint8Clamp","bits":4609434218613702656}, "okClampedU8", "C04"),
+    ({"machine":"VuroCoreSem","op":"doubleToInt32","bits":9221120237041090560}, "okInt32", "C05"),
+    ({"machine":"VuroCoreSem","op":"checkedDivI64","a":-9223372036854775808,"b":-1}, "errOverflow", "C08"),
+    ({"machine":"VuroCoreSem","op":"maskedShift","y":100,"width":32}, "okMaskedShift", "C09"),
+    ({"machine":"VuroCoreSem","op":"floatSem","bits":9221120237041090560}, "okFloatSem", "C10"),
+    ({"machine":"VuroCoreSem","op":"parseJson","max_depth":4,"text":"{\"ok\":[1,true,null]}"}, "okJsonDone", "C11"),
+    ({"machine":"VuroCoreSem","op":"parseJson","max_depth":2,"text":"[[[]]]"}, "errDepthExceeded", "C12"),
+    ({"machine":"VuroCoreSem","op":"parseJson","max_depth":4,"bytes":[34,1,34]}, "errControlChar", "C13"),
+    ({"machine":"VuroCoreSem","op":"parseJson","max_depth":4,"text":"\"\\uD800\""}, "errLoneSurrogate", "C14"),
+    ({"machine":"VuroCoreSem","op":"parseJson","max_depth":4,"text":"007"}, "errLeadingZero", "C15"),
+    ({"machine":"VuroCoreSem","op":"stringHash","seed":42,"text":"vuro"}, "okEquivAndNonZero", "C16"),
+    ({"machine":"VuroCoreSem","op":"aosSoaCheck","dt":3}, "okEquivAndNonZero", "C16"),
 ]
 
 payload = "\n".join(json.dumps(c[0]) for c in cases) + "\n"

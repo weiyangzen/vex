@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Comprehensive Live Node.js v22 + Bun 1.3 Safety, Hardening & Parity Test Suite
- * for `vex_addon.node` (CIO-005).
+ * for `vuro_addon.node` (CIO-005).
  */
 
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import vexEsm from "../dist/index.mjs";
+import vuroEsm from "../dist/index.mjs";
 import {
   cloneBodies,
   jsScanAndHash,
@@ -22,7 +22,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-const addon = require(path.resolve(__dirname, "..", "vex_addon.node"));
+const addon = require(path.resolve(__dirname, "..", "vuro_addon.node"));
 
 const runtimeTag = typeof Bun !== "undefined" ? `Bun ${Bun.version}` : `Node ${process.version}`;
 let passed = 0;
@@ -35,10 +35,10 @@ function test(name, fn) {
 
 console.log(`=== [CIO-005] Live Node-API v8 Safety & Parity Suite (${runtimeTag}, ${process.platform}/${process.arch}) ===`);
 
-test("1. Addon loads via both CJS require('./vex_addon.node') and ESM dist/index.mjs", () => {
+test("1. Addon loads via both CJS require('./vuro_addon.node') and ESM dist/index.mjs", () => {
   const info = addon.addonInfo();
-  const esmInfo = vexEsm.addonInfo();
-  assert.equal(info.name, "vex_addon");
+  const esmInfo = vuroEsm.addonInfo();
+  assert.equal(info.name, "vuro_addon");
   assert.equal(info.abiVersion, 8);
   assert.equal(info.hardeningLinked, true);
   assert.equal(info.zeroHashSentinel, 27n);
@@ -52,19 +52,19 @@ test("2. stepBodiesZeroCopy bit-exact numeric parity (50,000 bodies x 40 steps)"
   const DT = 0.015625; // 1/64 exact IEEE-754 binary fraction
   const src = makeBodiesData(N, 42);
   const jsB = cloneBodies(src);
-  const vexB = cloneBodies(src);
+  const vuroB = cloneBodies(src);
 
   const jsKe = jsStepBodies(jsB.x, jsB.y, jsB.vx, jsB.vy, jsB.mass, DT, STEPS);
-  const vexKe = addon.stepBodiesZeroCopy(vexB.x, vexB.y, vexB.vx, vexB.vy, vexB.mass, DT, STEPS);
+  const vuroKe = addon.stepBodiesZeroCopy(vuroB.x, vuroB.y, vuroB.vx, vuroB.vy, vuroB.mass, DT, STEPS);
 
-  assert.ok(Number.isFinite(vexKe) && vexKe > 0, `invalid ke=${vexKe}`);
-  assert.ok(Object.is(vexKe, jsKe), `KE mismatch: vex=${vexKe} js=${jsKe} diff=${Math.abs(vexKe - jsKe)}`);
+  assert.ok(Number.isFinite(vuroKe) && vuroKe > 0, `invalid ke=${vuroKe}`);
+  assert.ok(Object.is(vuroKe, jsKe), `KE mismatch: vuro=${vuroKe} js=${jsKe} diff=${Math.abs(vuroKe - jsKe)}`);
 
   for (let i = 0; i < N; i += 97) {
-    assert.ok(Object.is(vexB.x[i], jsB.x[i]), `x[${i}] diverged`);
-    assert.ok(Object.is(vexB.y[i], jsB.y[i]), `y[${i}] diverged`);
-    assert.ok(Object.is(vexB.vx[i], jsB.vx[i]), `vx[${i}] diverged`);
-    assert.ok(Object.is(vexB.vy[i], jsB.vy[i]), `vy[${i}] diverged`);
+    assert.ok(Object.is(vuroB.x[i], jsB.x[i]), `x[${i}] diverged`);
+    assert.ok(Object.is(vuroB.y[i], jsB.y[i]), `y[${i}] diverged`);
+    assert.ok(Object.is(vuroB.vx[i], jsB.vx[i]), `vx[${i}] diverged`);
+    assert.ok(Object.is(vuroB.vy[i], jsB.vy[i]), `vy[${i}] diverged`);
   }
 });
 
@@ -72,14 +72,14 @@ test("3. stepBodiesZeroCopy edge lengths (0, 1, 7, 513), steps=0, and non-zero b
   for (const n of [0, 1, 7, 513]) {
     const src = makeBodiesData(n, 100 + n);
     const jsB = cloneBodies(src);
-    const vexB = cloneBodies(src);
+    const vuroB = cloneBodies(src);
     const jsKe = jsStepBodies(jsB.x, jsB.y, jsB.vx, jsB.vy, jsB.mass, 0.015625, 11);
-    const vexKe = addon.stepBodiesZeroCopy(vexB.x, vexB.y, vexB.vx, vexB.vy, vexB.mass, 0.015625, 11);
-    assert.ok(Object.is(vexKe, jsKe), `n=${n} mismatch: ${vexKe} vs ${jsKe}`);
+    const vuroKe = addon.stepBodiesZeroCopy(vuroB.x, vuroB.y, vuroB.vx, vuroB.vy, vuroB.mass, 0.015625, 11);
+    assert.ok(Object.is(vuroKe, jsKe), `n=${n} mismatch: ${vuroKe} vs ${jsKe}`);
     if (n > 0) {
       // Guards against small/FastTypedArray backing-store relocation stale pointers (V8 <=64B, Bun JSC).
-      assert.ok(Object.is(vexB.x[0], jsB.x[0]), `n=${n} in-place x[0] write lost!`);
-      assert.ok(Object.is(vexB.vy[n - 1], jsB.vy[n - 1]), `n=${n} in-place vy[last] write lost!`);
+      assert.ok(Object.is(vuroB.x[0], jsB.x[0]), `n=${n} in-place x[0] write lost!`);
+      assert.ok(Object.is(vuroB.vy[n - 1], jsB.vy[n - 1]), `n=${n} in-place vy[last] write lost!`);
     }
   }
 
@@ -93,17 +93,17 @@ test("3. stepBodiesZeroCopy edge lengths (0, 1, 7, 513), steps=0, and non-zero b
     mass: src.mass.subarray(8, 40),
   };
   const copy = cloneBodies(src);
-  const vexB = {
+  const vuroB = {
     x: copy.x.subarray(8, 40),
     y: copy.y.subarray(8, 40),
     vx: copy.vx.subarray(8, 40),
     vy: copy.vy.subarray(8, 40),
     mass: copy.mass.subarray(8, 40),
   };
-  assert.equal(vexB.x.byteOffset, 64);
+  assert.equal(vuroB.x.byteOffset, 64);
   const jsKe = jsStepBodies(jsB.x, jsB.y, jsB.vx, jsB.vy, jsB.mass, 0.015625, 15);
-  const vexKe = addon.stepBodiesZeroCopy(vexB.x, vexB.y, vexB.vx, vexB.vy, vexB.mass, 0.015625, 15);
-  assert.ok(Object.is(vexKe, jsKe));
+  const vuroKe = addon.stepBodiesZeroCopy(vuroB.x, vuroB.y, vuroB.vx, vuroB.vy, vuroB.mass, 0.015625, 15);
+  assert.ok(Object.is(vuroKe, jsKe));
   // Ensure untouched prefix/suffix outside subarray were NOT mutated.
   for (let i = 0; i < 8; i += 1) assert.equal(copy.x[i], src.x[i]);
   for (let i = 40; i < 64; i += 1) assert.equal(copy.x[i], src.x[i]);
@@ -115,11 +115,11 @@ test("4. scanAndHashZeroCopy exact parity on multi-MB UTF-8 + SipHash-1-3 + inva
   const k1 = 0x0f0e0d0c0b0a0908n;
 
   const jsRes = jsScanAndHash(buf, k0, k1);
-  const vexRes = addon.scanAndHashZeroCopy(buf, k0, k1);
-  assert.deepEqual(vexRes, jsRes);
-  assert.equal(vexRes.validUtf8, true);
-  assert.equal(vexRes.bytes, 2 * 1024 * 1024);
-  assert.notEqual(vexRes.hash, 0n);
+  const vuroRes = addon.scanAndHashZeroCopy(buf, k0, k1);
+  assert.deepEqual(vuroRes, jsRes);
+  assert.equal(vuroRes.validUtf8, true);
+  assert.equal(vuroRes.bytes, 2 * 1024 * 1024);
+  assert.notEqual(vuroRes.hash, 0n);
 
   // Seed isolation & zero-copy subarray slicing
   const slice = buf.subarray(13, 4096 + 13);
@@ -211,7 +211,7 @@ test("6. ADVERSARIAL: Detached ArrayBuffer via structuredClone transfer rejected
   const okArr = new Float64Array(8);
   assert.throws(
     () => addon.stepBodiesZeroCopy(ta1, new Float64Array(8), new Float64Array(8), new Float64Array(8), okArr, 0.015625, 1),
-    (err) => err instanceof TypeError && err.code === "ERR_VEX_DETACHED_BUFFER"
+    (err) => err instanceof TypeError && err.code === "ERR_VURO_DETACHED_BUFFER"
   );
 
   const ab2 = new ArrayBuffer(32);
@@ -219,16 +219,16 @@ test("6. ADVERSARIAL: Detached ArrayBuffer via structuredClone transfer rejected
   structuredClone(ab2, { transfer: [ab2] });
   assert.throws(
     () => addon.scanAndHashZeroCopy(u8, 0n, 0n),
-    (err) => err instanceof TypeError && err.code === "ERR_VEX_DETACHED_BUFFER"
+    (err) => err instanceof TypeError && err.code === "ERR_VURO_DETACHED_BUFFER"
   );
   assert.throws(
     () => addon.validateJsonHardenedZeroCopy(u8, 128),
-    (err) => err instanceof TypeError && err.code === "ERR_VEX_DETACHED_BUFFER"
+    (err) => err instanceof TypeError && err.code === "ERR_VURO_DETACHED_BUFFER"
   );
 
   const insp = addon.inspectBufferGuard(u8);
   assert.equal(insp.liveBuffer.isDetached, true);
-  assert.equal(insp.liveBuffer.validationCode, -8); // VEX_ERR_DETACHED
+  assert.equal(insp.liveBuffer.validationCode, -8); // VURO_ERR_DETACHED
   assert.equal(insp.liveBuffer.validationName, "DETACHED");
 });
 
@@ -239,20 +239,20 @@ test("7. ADVERSARIAL: SharedArrayBuffer rejected on non-atomic paths; atomic-onl
 
   assert.throws(
     () => addon.stepBodiesZeroCopy(sabF64, new Float64Array(8), new Float64Array(8), new Float64Array(8), new Float64Array(8), 0.015625, 1),
-    (err) => err instanceof TypeError && err.code === "ERR_VEX_SHARED_REQUIRES_ATOMIC"
+    (err) => err instanceof TypeError && err.code === "ERR_VURO_SHARED_REQUIRES_ATOMIC"
   );
   assert.throws(
     () => addon.scanAndHashZeroCopy(sabU8, 0n, 0n),
-    (err) => err instanceof TypeError && err.code === "ERR_VEX_SHARED_REQUIRES_ATOMIC"
+    (err) => err instanceof TypeError && err.code === "ERR_VURO_SHARED_REQUIRES_ATOMIC"
   );
   assert.throws(
     () => addon.validateJsonHardenedZeroCopy(sabU8, 128),
-    (err) => err instanceof TypeError && err.code === "ERR_VEX_SHARED_REQUIRES_ATOMIC"
+    (err) => err instanceof TypeError && err.code === "ERR_VURO_SHARED_REQUIRES_ATOMIC"
   );
 
   const insp = addon.inspectBufferGuard(sabF64, { sharedOffset: 6, sharedValue: 0xab });
   assert.equal(insp.liveBuffer.isShared, true);
-  assert.equal(insp.liveBuffer.validationCode, -11); // VEX_ERR_SHARED_REQUIRES_ATOMIC
+  assert.equal(insp.liveBuffer.validationCode, -11); // VURO_ERR_SHARED_REQUIRES_ATOMIC
   assert.equal(insp.leaseProof.sharedDetachCode, -11);
   assert.equal(insp.leaseProof.sharedBadOrderCode, -2); // Acquire invalid for atomic store
   assert.equal(insp.leaseProof.sharedAtomicStoreCode, 0);
@@ -260,7 +260,7 @@ test("7. ADVERSARIAL: SharedArrayBuffer rejected on non-atomic paths; atomic-onl
   assert.equal(insp.leaseProof.sharedAtomicLoaded, 0xab);
 });
 
-test("8. ADVERSARIAL: Aliased buffers, mismatched lengths, bad types, non-finite dt & VexStackGuard interrupt", () => {
+test("8. ADVERSARIAL: Aliased buffers, mismatched lengths, bad types, non-finite dt & VuroStackGuard interrupt", () => {
   const a = new Float64Array(16);
   const b = new Float64Array(16);
   const c = new Float64Array(16);
@@ -270,7 +270,7 @@ test("8. ADVERSARIAL: Aliased buffers, mismatched lengths, bad types, non-finite
   // Same buffer passed twice -> rejected before `restrict` kernel
   assert.throws(
     () => addon.stepBodiesZeroCopy(a, a, c, d, m, 0.015625, 1),
-    (err) => err instanceof RangeError && err.code === "ERR_VEX_ALIASED_BUFFERS"
+    (err) => err instanceof RangeError && err.code === "ERR_VURO_ALIASED_BUFFERS"
   );
 
   // Partially overlapping subarrays of the same ArrayBuffer -> rejected!
@@ -279,19 +279,19 @@ test("8. ADVERSARIAL: Aliased buffers, mismatched lengths, bad types, non-finite
   const v2 = new Float64Array(sharedAb, 64, 16); // overlaps bytes [64..128)
   assert.throws(
     () => addon.stepBodiesZeroCopy(v1, v2, c, d, m, 0.015625, 1),
-    (err) => err instanceof RangeError && err.code === "ERR_VEX_ALIASED_BUFFERS"
+    (err) => err instanceof RangeError && err.code === "ERR_VURO_ALIASED_BUFFERS"
   );
 
   // Mismatched lengths
   assert.throws(
     () => addon.stepBodiesZeroCopy(a, new Float64Array(15), c, d, m, 0.015625, 1),
-    (err) => err instanceof RangeError && err.code === "ERR_VEX_LENGTH_MISMATCH"
+    (err) => err instanceof RangeError && err.code === "ERR_VURO_LENGTH_MISMATCH"
   );
 
   // Wrong TypedArray type
   assert.throws(
     () => addon.stepBodiesZeroCopy(new Int32Array(16), b, c, d, m, 0.015625, 1),
-    (err) => err instanceof TypeError && err.code === "ERR_VEX_TYPE_MISMATCH"
+    (err) => err instanceof TypeError && err.code === "ERR_VURO_TYPE_MISMATCH"
   );
 
   // Non-finite dt and negative steps
@@ -299,18 +299,18 @@ test("8. ADVERSARIAL: Aliased buffers, mismatched lengths, bad types, non-finite
   assert.throws(() => addon.stepBodiesZeroCopy(a, b, c, d, m, Number.POSITIVE_INFINITY, 1), TypeError);
   assert.throws(() => addon.stepBodiesZeroCopy(a, b, c, d, m, 0.015625, -1), RangeError);
 
-  // Live VexStackGuard cooperative watchdog & terminate interrupts
+  // Live VuroStackGuard cooperative watchdog & terminate interrupts
   assert.throws(
     () => addon.stepBodiesZeroCopy(a, b, c, d, m, 0.015625, 10, { triggerWatchdog: true }),
-    (err) => err.code === "ERR_VEX_WATCHDOG_TIMEOUT"
+    (err) => err.code === "ERR_VURO_WATCHDOG_TIMEOUT"
   );
   assert.throws(
     () => addon.stepBodiesZeroCopy(a, b, c, d, m, 0.015625, 10, { triggerTerminate: true }),
-    (err) => err.code === "ERR_VEX_TERMINATED"
+    (err) => err.code === "ERR_VURO_TERMINATED"
   );
 });
 
-test("9. inspectBufferGuard: VexBufferLease LeaseBusy, Wasm 64KiB grow, 12-width TypedArray & G08 total numerics", () => {
+test("9. inspectBufferGuard: VuroBufferLease LeaseBusy, Wasm 64KiB grow, 12-width TypedArray & G08 total numerics", () => {
   const ta = new Float64Array(4); // 32 bytes (<= 64B small on-heap threshold)
   const res = addon.inspectBufferGuard(ta);
 
@@ -319,15 +319,15 @@ test("9. inspectBufferGuard: VexBufferLease LeaseBusy, Wasm 64KiB grow, 12-width
   assert.equal(res.liveBuffer.validatedByteLength, 32);
   assert.equal(res.liveBuffer.validationCode, 0);
 
-  // VexBufferLease state machine
+  // VuroBufferLease state machine
   assert.equal(res.leaseProof.acquireCode, 0);
-  assert.equal(res.leaseProof.statePinned, 1); // VEX_BUF_PINNED
-  assert.equal(res.leaseProof.detachWhileLeasedCode, -7); // VEX_ERR_LEASE_BUSY
+  assert.equal(res.leaseProof.statePinned, 1); // VURO_BUF_PINNED
+  assert.equal(res.leaseProof.detachWhileLeasedCode, -7); // VURO_ERR_LEASE_BUSY
   assert.equal(res.leaseProof.releaseCode, 0);
   assert.equal(res.leaseProof.detachAfterReleaseCode, 0);
   assert.equal(res.leaseProof.detachedEpoch, 1);
-  assert.equal(res.leaseProof.stateDetached, 2); // VEX_BUF_DETACHED
-  assert.equal(res.leaseProof.acquireAfterDetachCode, -8); // VEX_ERR_DETACHED
+  assert.equal(res.leaseProof.stateDetached, 2); // VURO_BUF_DETACHED
+  assert.equal(res.leaseProof.acquireAfterDetachCode, -8); // VURO_ERR_DETACHED
 
   // Wasm memory 64 KiB page growth & lease exclusion (G13)
   assert.equal(res.leaseProof.wasmGrowBusyCode, -7);
@@ -335,15 +335,15 @@ test("9. inspectBufferGuard: VexBufferLease LeaseBusy, Wasm 64KiB grow, 12-width
   assert.equal(res.leaseProof.wasmOldPages, 1);
   assert.equal(res.leaseProof.wasmBytesAfterGrow, 3 * 65536);
   assert.equal(res.leaseProof.wasmEpochAfterGrow, 1);
-  assert.equal(res.leaseProof.wasmGrowLimitCode, -13); // VEX_ERR_WASM_PAGE_LIMIT
+  assert.equal(res.leaseProof.wasmGrowLimitCode, -13); // VURO_ERR_WASM_PAGE_LIMIT
 
   // 12-width TypedArray validation (G07)
   assert.equal(res.typedArray12.all12WidthsVerified, true);
-  assert.equal(res.typedArray12.unalignedCode, -10); // VEX_ERR_UNALIGNED
-  assert.equal(res.typedArray12.oobCode, -9);        // VEX_ERR_OUT_OF_BOUNDS
-  assert.equal(res.typedArray12.overflowCode, -3);   // VEX_ERR_OVERFLOW
+  assert.equal(res.typedArray12.unalignedCode, -10); // VURO_ERR_UNALIGNED
+  assert.equal(res.typedArray12.oobCode, -9);        // VURO_ERR_OUT_OF_BOUNDS
+  assert.equal(res.typedArray12.overflowCode, -3);   // VURO_ERR_OVERFLOW
 
-  // VexStackGuard effect lattice (G03/G06)
+  // VuroStackGuard effect lattice (G03/G06)
   assert.equal(res.stackGuard.continueAction, 0);
   assert.equal(res.stackGuard.stackOverflowAction, 1);
   assert.equal(res.stackGuard.watchdogMaskedAtTerminateOnly, 0);

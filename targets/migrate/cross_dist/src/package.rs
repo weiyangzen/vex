@@ -164,7 +164,7 @@ impl DistManifest {
             if let Some(ls) = &t.linked_sha256 { h.update(ls.as_bytes()); }
         }
         Self {
-            schema_version: "vex-cross-dist-manifest/v1".into(), host_triple: host_triple.into(),
+            schema_version: "vuro-cross-dist-manifest/v1".into(), host_triple: host_triple.into(),
             toolchain_host: matrix.toolchain.host.clone(), llvm_major: matrix.toolchain.llvm_major,
             target_count: targets.len(), all_headers_verified: targets.len() == CANONICAL_TRIPLES.len(),
             certification: AotCertification::pure_aot_certified(), source_sha256: report.source_sha256.clone(),
@@ -228,7 +228,7 @@ pub struct ManifestVerifySummary {
 
 pub fn verify_manifest_file(path: &Path) -> Result<ManifestVerifySummary, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-    if !text.contains("\"schema_version\": \"vex-cross-dist-manifest/v1\"") { return Err("invalid schema_version".into()); }
+    if !text.contains("\"schema_version\": \"vuro-cross-dist-manifest/v1\"") { return Err("invalid schema_version".into()); }
     if !text.contains("\"jit_required\": false") || text.contains("\"jit_required\": true") {
         return Err("JIT-less AOT certification failed (jit_required must be false)".into());
     }
@@ -284,7 +284,7 @@ mod tests {
     fn manifest_is_deterministic_zero_jit_and_verifies_files() {
         let cert = AotCertification::pure_aot_certified();
         assert!(!cert.jit_required && cert.pure_aot && cert.wx_enforced && cert.ios_console_embedded_compliant);
-        let tmp = std::env::temp_dir().join(format!("vex_pkg_t_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("vuro_pkg_t_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
         let targets: Vec<_> = CANONICAL_TRIPLES.iter().enumerate().map(|(i, &tr)| {
@@ -301,7 +301,7 @@ mod tests {
             }
         }).collect();
         let m = DistManifest {
-            schema_version: "vex-cross-dist-manifest/v1".into(), host_triple: "x86_64-unknown-linux-gnu".into(),
+            schema_version: "vuro-cross-dist-manifest/v1".into(), host_triple: "x86_64-unknown-linux-gnu".into(),
             toolchain_host: "sansha-249".into(), llvm_major: 20, target_count: 8, all_headers_verified: true,
             certification: cert, source_sha256: sha256_bytes(b"s"), mlir_sha256: sha256_bytes(b"m"),
             llvm_ir_sha256: sha256_bytes(b"l"), lld_flavors_present: vec!["ld.lld".into(), "wasm-ld".into()],

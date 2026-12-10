@@ -1,19 +1,19 @@
-//! `vex-web` CLI: WebIDL/WIT bindgen, browser hot-plug bundler, and native C-ABI parity engine.
+//! `vuro-web` CLI: WebIDL/WIT bindgen, browser hot-plug bundler, and native C-ABI parity engine.
 
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process;
 
-use vex_web::bindgen::write_generated_bundle;
-use vex_web::bundler::build_bundle;
-use vex_web::reactive_soa::{run_native_scene_parity, DIRTY_ALL};
-use vex_web::wasm_emit::WASM_MAX_PAGES;
-use vex_web::wgsl_emit::validate_wgsl;
+use vuro_web::bindgen::write_generated_bundle;
+use vuro_web::bundler::build_bundle;
+use vuro_web::reactive_soa::{run_native_scene_parity, DIRTY_ALL};
+use vuro_web::wasm_emit::WASM_MAX_PAGES;
+use vuro_web::wgsl_emit::validate_wgsl;
 
 fn usage() -> ! {
     eprintln!(
-        "Usage:\n  vex-web bindgen (--spec <file> | --all-specs <dir>) --out-dir <dir>\n  vex-web bundle --out-dir <dir> [--initial-pages <N>] [--max-pages <N>]\n  vex-web native-parity [--nodes <N>] [--dirty-mask <M>] [--dx <f32>] [--dy <f32>]\n  vex-web validate-wgsl <file>"
+        "Usage:\n  vuro-web bindgen (--spec <file> | --all-specs <dir>) --out-dir <dir>\n  vuro-web bundle --out-dir <dir> [--initial-pages <N>] [--max-pages <N>]\n  vuro-web native-parity [--nodes <N>] [--dirty-mask <M>] [--dx <f32>] [--dy <f32>]\n  vuro-web validate-wgsl <file>"
     );
     process::exit(2);
 }
@@ -68,12 +68,12 @@ fn cmd_bindgen(args: &[String]) -> Result<(), String> {
     for spec in inputs {
         let w = write_generated_bundle(&spec, &out)?;
         rows.push(format!(
-            "    {{\"stem\":\"{}\",\"methods\":{},\"handles\":{},\"elapsed_ms\":{:.3},\"vex\":\"{}\",\"mjs\":\"{}\",\"dts\":\"{}\",\"header\":\"{}\",\"lean\":\"{}\"}}",
+            "    {{\"stem\":\"{}\",\"methods\":{},\"handles\":{},\"elapsed_ms\":{:.3},\"vuro\":\"{}\",\"mjs\":\"{}\",\"dts\":\"{}\",\"header\":\"{}\",\"lean\":\"{}\"}}",
             w.stem,
             w.methods,
             w.handles,
             w.elapsed_ms,
-            w.vex_path.file_name().unwrap().to_string_lossy(),
+            w.vuro_path.file_name().unwrap().to_string_lossy(),
             w.mjs_path.file_name().unwrap().to_string_lossy(),
             w.dts_path.file_name().unwrap().to_string_lossy(),
             w.header_path.file_name().unwrap().to_string_lossy(),
@@ -204,7 +204,7 @@ fn main() {
         _ => usage(),
     };
     if let Err(err) = res {
-        eprintln!("vex-web error: {err}");
+        eprintln!("vuro-web error: {err}");
         process::exit(1);
     }
 }

@@ -39,7 +39,7 @@ pub struct CompileStats {
     pub total_ms: f64,
 }
 
-/// Complete typed, effect-checked, MVS-verified VEX program ready for `VexHIR` lowering.
+/// Complete typed, effect-checked, MVS-verified VURO program ready for `VuroHIR` lowering.
 pub struct TypedProgram {
     pub interner: Arc<InternPool>,
     pub types: TypePool,
@@ -123,7 +123,7 @@ pub fn compile_workspace(inputs: Vec<(String, String)>, config: &CompileConfig) 
         let key = ast.module_path.segments.clone();
         if let Some(&prev) = module_by_path.get(&key) {
             all_diags.push(
-                Diagnostic::err("VEX2003", ast.module_path.span, format!("duplicate module `{}`", interner.format_path(&key)), "vex_spec_v1#modules")
+                Diagnostic::err("VURO2003", ast.module_path.span, format!("duplicate module `{}`", interner.format_path(&key)), "vuro_spec_v1#modules")
                     .with_related(asts[prev.0 as usize].module_path.span, "previous module declaration here"),
             );
         } else {
@@ -149,7 +149,7 @@ pub fn compile_workspace(inputs: Vec<(String, String)>, config: &CompileConfig) 
                 }
                 Some(_) => {}
                 None => all_diags.push(
-                    Diagnostic::err("VEX2002", imp.path.span, format!("unresolved imported module `{}`", interner.format_path(&imp.path.segments)), "vex_spec_v1#modules")
+                    Diagnostic::err("VURO2002", imp.path.span, format!("unresolved imported module `{}`", interner.format_path(&imp.path.segments)), "vuro_spec_v1#modules")
                         .with_fix(FixHint::note("Verify the module path matches a `module ...;` header in the workspace.", Confidence::Placeholders, Some("import math::vec;"))),
                 ),
             }
@@ -280,7 +280,7 @@ fn emit_cycle_diagnostics(asts: &[ModuleAst], edges: &[Vec<(ModuleId, Span)>], i
         let chain = names.join(" -> ");
         let trace: Vec<String> = (0..cycle.len()).map(|i| format!("{} -> {}", names[i], names[i + 1])).collect();
         let inputs: Vec<CounterexampleBinding> = (0..cycle.len()).map(|i| CounterexampleBinding::new(format!("edge_{}", i), "ImportEdge", format!("{} imports {}", names[i], names[i + 1]))).collect();
-        let mut diag = Diagnostic::err("VEX2001", cycle[0].1, format!("cyclic module import detected: {}", chain), "vex_spec_v1#modules")
+        let mut diag = Diagnostic::err("VURO2001", cycle[0].1, format!("cyclic module import detected: {}", chain), "vuro_spec_v1#modules")
             .with_fix(FixHint::note("Break the cycle by extracting shared `struct` types into a leaf module.", Confidence::Placeholders, Some("module common::types;")))
             .with_counterexample(Counterexample { kind: CounterexampleKind::ModuleCycle, violated_contract: "module_import_graph is DAG".into(), inputs, trace, observed: format!("import cycle of length {}: {}", cycle.len(), chain) });
         for (i, &(_, sp)) in cycle.iter().enumerate() {
@@ -307,14 +307,14 @@ fn collect_path(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
         for entry in fs::read_dir(path).map_err(|e| format!("failed to read `{}`: {}", path.display(), e))? {
             let p = entry.map_err(|e| e.to_string())?.path();
             if p.is_dir() { collect_path(&p, out)?; }
-            else if matches!(p.extension().and_then(|e| e.to_str()), Some("vex" | "vx")) { out.push(p); }
+            else if matches!(p.extension().and_then(|e| e.to_str()), Some("vuro")) { out.push(p); }
         }
         return Ok(());
     }
     Err(format!("path does not exist: `{}`", path.display()))
 }
 
-/// Generate a realistic, 100%-valid 3-wave acyclic VEX workspace for W8 100k-LOC throughput testing.
+/// Generate a realistic, 100%-valid 3-wave acyclic VURO workspace for W8 100k-LOC throughput testing.
 pub fn generate_synthetic_workspace(num_modules: usize, target_loc: usize) -> Vec<(String, String)> {
     let n = num_modules.max(3);
     let (w0_end, w1_end) = (n / 3, (2 * n) / 3);
@@ -425,7 +425,7 @@ pub fn generate_synthetic_workspace(num_modules: usize, target_loc: usize) -> Ve
             }
             fn_idx += 1;
         }
-        result.push((format!("bench/mod_{:03}.vx", m), src));
+        result.push((format!("bench/mod_{:03}.vuro", m), src));
     }
     result
 }

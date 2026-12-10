@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR CC0-1.0
-// VEX Open Protocol IDL: Human-in-the-Loop (HITL) Signed Receipt (WASI Component Model WIT)
+// VURO Open Protocol IDL: Human-in-the-Loop (HITL) Signed Receipt (WASI Component Model WIT)
 
-package vex:hitl-signed-receipt@0.1.0;
+package vuro:hitl-signed-receipt@0.1.0;
 
 interface hitl {
     /// Physical or platform authenticator class attesting human presence.

@@ -1,14 +1,14 @@
 /-!
-# VEX Formal Specification — Effect Lattice & Pure Non-Interference
+# VURO Formal Specification — Effect Lattice & Pure Non-Interference
 
-Read-only contract specification for VEX's algebraic effect lattice
+Read-only contract specification for VURO's algebraic effect lattice
 (`pure <= io <= async`) and `effect(pure)` frame/commutativity guarantees
 enabling lock-free multi-core and heterogeneous offload auto-parallelization.
 -/
 
 namespace Specs.EffectSoundness
 
-/-- VEX effect hierarchy: `pure <= io <= async`. -/
+/-- VURO effect hierarchy: `pure <= io <= async`. -/
 inductive Effect where
   | pure  : Effect
   | io    : Effect
@@ -75,7 +75,7 @@ def DisjointOps (op₁ op₂ : PureOp) : Prop :=
   Disjoint op₁.writes op₂.reads ∧
   Disjoint op₂.writes op₁.reads
 
-/-- Concrete pure expression AST modeling side-effect-free VEX scalar expressions. -/
+/-- Concrete pure expression AST modeling side-effect-free VURO scalar expressions. -/
 inductive PureExpr where
   | const (v : Int) : PureExpr
   | load  (a : Addr) : PureExpr
@@ -100,7 +100,7 @@ def exprReads : PureExpr → AddrSet
   | .sub e₁ e₂  => fun x => exprReads e₁ x ∨ exprReads e₂ x
   | .mul e₁ e₂  => fun x => exprReads e₁ x ∨ exprReads e₂ x
 
-/-- Concrete pure statement AST modeling VEX `effect(pure)` columnar kernel bodies. -/
+/-- Concrete pure statement AST modeling VURO `effect(pure)` columnar kernel bodies. -/
 inductive PureStmt where
   | nop : PureStmt
   | write (dst : Addr) (rhs : PureExpr) : PureStmt
@@ -169,7 +169,7 @@ def PureStmtDisjointCommuteSpec : Prop :=
     Disjoint (stmtWrites st₂) (stmtReads st₁) →
     evalStmt st₂ (evalStmt st₁ s) = evalStmt st₁ (evalStmt st₂ s)
 
-/-- Master contract for VEX effect soundness & parallel commutativity. -/
+/-- Master contract for VURO effect soundness & parallel commutativity. -/
 def EffectSoundnessSpec : Prop :=
   EffectLeReflSpec ∧
   EffectLeTransSpec ∧

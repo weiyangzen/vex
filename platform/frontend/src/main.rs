@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use vex_frontend::{
+use vuro_frontend::{
     check_sources, compile_workspace, generate_synthetic_workspace, load_sources_from_paths,
     CompileConfig,
 };
@@ -13,7 +13,7 @@ fn main() -> ExitCode {
         Some("bench") => run_bench(&args[1..]),
         Some("diag-sample") => run_diag_sample(),
         _ => {
-            eprintln!("Usage:\n  vex-fe check [--json] [--threads N] <file_or_dir>...\n  vex-fe bench [--modules N] [--loc N] [--threads N]\n  vex-fe diag-sample");
+            eprintln!("Usage:\n  vuro-fe check [--json] [--threads N] <file_or_dir>...\n  vuro-fe bench [--modules N] [--loc N] [--threads N]\n  vuro-fe diag-sample");
             ExitCode::from(2)
         }
     }
@@ -30,7 +30,7 @@ fn run_check(args: &[String]) -> ExitCode {
         i += 1;
     }
     if paths.is_empty() {
-        eprintln!("vex-fe check requires at least one source file or directory");
+        eprintln!("vuro-fe check requires at least one source file or directory");
         return ExitCode::from(2);
     }
     let sources = match load_sources_from_paths(&paths) {
@@ -79,9 +79,9 @@ fn run_bench(args: &[String]) -> ExitCode {
 
 fn run_diag_sample() -> ExitCode {
     let out = check_sources(vec![
-        ("sample/cycle_a.vex".into(), "module sample::a;\nimport sample::b;\nstruct A { x: i64 }\n".into()),
-        ("sample/cycle_b.vex".into(), "module sample::b;\nimport sample::a;\nstruct B { y: i64 }\n".into()),
-        ("sample/violations.vex".into(), r#"module sample::violations;
+        ("sample/cycle_a.vuro".into(), "module sample::a;\nimport sample::b;\nstruct A { x: i64 }\n".into()),
+        ("sample/cycle_b.vuro".into(), "module sample::b;\nimport sample::a;\nstruct B { y: i64 }\n".into()),
+        ("sample/violations.vuro".into(), r#"module sample::violations;
 struct Nested { inner: Option<i64> }
 struct Pair { left: f64, right: f64 }
 struct Node { val: i64 }

@@ -1,6 +1,6 @@
 //! MLIR 20.1.2 `linalg` + `vector` Micro-Kernel Emitter (`GPU-002`, `C-MLIR`).
 //!
-//! Lowers either `vex_hir::HirProgram` (SIMD-eligible `FusedColumnLoop` ops with FMA fusion,
+//! Lowers either `vuro_hir::HirProgram` (SIMD-eligible `FusedColumnLoop` ops with FMA fusion,
 //! branchless masking, `vector.reduction <add>`, and peeled scalar epilogues) or explicit
 //! [`KernelDesc`] specs (SAXPY, 1D Stencil, cache+register-tiled GEMM, 64-dim Vector Dot Search,
 //! SoA `f64` masked reduction) into verified MLIR 20.1.2 using upstream `linalg` & `vector` dialects.
@@ -8,12 +8,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
 
-use vex_hir::{
+use vuro_hir::{
     FusedLoop, HirBinOp, HirFunction, HirOp, HirProgram, HirType, HirUnaryOp, LocalId, OpId,
     ReductionKind, StructLayout, SubExprRegion,
 };
-use vex_mlir_backend::mangle_fn_name;
-use vex_mlir_backend::types::{
+use vuro_mlir_backend::mangle_fn_name;
+use vuro_mlir_backend::types::{
     emit_unary_inst, fmt_binary_inst, fmt_mlir_float, mlir_col_memref_elem_type, mlir_type,
 };
 
@@ -75,7 +75,7 @@ pub fn emit_kernel_mlir(desc: &KernelDesc, opts: &VectorEmitOptions) -> String {
 
 pub fn emit_kernels_module_mlir(descs: &[KernelDesc], opts: &VectorEmitOptions) -> String {
     let mut b = MlirBuilder::new();
-    writeln!(b.out, "// VEX MLIR 20.1.2 linalg/vector Micro-Kernels (arch={})\nmodule {{", opts.arch.spec().name).unwrap();
+    writeln!(b.out, "// VURO MLIR 20.1.2 linalg/vector Micro-Kernels (arch={})\nmodule {{", opts.arch.spec().name).unwrap();
     for desc in descs { emit_desc_into(&mut b, desc, opts); }
     writeln!(b.out, "}}").unwrap();
     b.out
@@ -84,12 +84,12 @@ pub fn emit_kernels_module_mlir(descs: &[KernelDesc], opts: &VectorEmitOptions) 
 pub fn emit_hir_vector_mlir(hir: &HirProgram, opts: &VectorEmitOptions) -> Result<HirVectorEmitResult, String> {
     let mut b = MlirBuilder::new();
     let mut kernels = Vec::new();
-    writeln!(b.out, "// VEX HIR -> MLIR 20.1.2 vector SoA Kernels (arch={})\nmodule {{", opts.arch.spec().name).unwrap();
+    writeln!(b.out, "// VURO HIR -> MLIR 20.1.2 vector SoA Kernels (arch={})\nmodule {{", opts.arch.spec().name).unwrap();
     for func in &hir.functions {
         let fn_sym = mangle_fn_name(func);
         for (op_id, fl) in func.fused_loops() {
             if fl.parallel_plan.simd.is_none() || fl.has_cross_row_dep { continue; }
-            let sym = format!("vex_vec_{fn_sym}_op{}", op_id.0);
+            let sym = format!("vuro_vec_{fn_sym}_op{}", op_id.0);
             kernels.push(emit_hir_fused_loop(&mut b, &sym, func, fl, &hir.struct_layouts, opts)?);
         }
     }
@@ -575,7 +575,7 @@ fn emit_hir_loop_body(
     b: &mut MlirBuilder, fl: &FusedLoop, tile: TileConfig, structs: &[StructLayout],
     col_memrefs: &HashMap<u32, String>, col_tys: &HashMap<u32, HirType>,
     outer_args: &HashMap<OpId, (String, HirType)>, outer_vecs: &HashMap<OpId, String>,
-    transfer: bool, is_vec: bool, red_info: &Option<(&vex_hir::FusedReduction, String)>, fma_count: &mut usize,
+    transfer: bool, is_vec: bool, red_info: &Option<(&vuro_hir::FusedReduction, String)>, fma_count: &mut usize,
 ) {
     let mut ctx = HirRegionCtx { b, tile, structs, col_memrefs, col_tys, outer_args, outer_vecs, transfer, is_vec, cache: HashMap::new(), locals: HashMap::new(), fma_count };
     let pred = fl.predicate.as_ref().and_then(|p| ctx.emit_region(p, "      ", None));

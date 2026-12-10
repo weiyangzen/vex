@@ -1,12 +1,12 @@
 //! Target-neutral MLIR 20.1.2 `gpu.module` / `gpu.func` emitter (`C-MLIR` Rule 7 & 8).
 //!
-//! Lowers `GpuOffloadEligible` `FusedColumnLoop` kernels from `vex_hir::HirProgram` into
-//! verified `gpu.module @vex_gpu_kernels { gpu.func @...(...) kernel { ... gpu.return } }`.
+//! Lowers `GpuOffloadEligible` `FusedColumnLoop` kernels from `vuro_hir::HirProgram` into
+//! verified `gpu.module @vuro_gpu_kernels { gpu.func @...(...) kernel { ... gpu.return } }`.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write;
 
-use vex_hir::{
+use vuro_hir::{
     FusedLoop, HirFunction, HirOp, HirProgram, HirType, LocalId, OpId, ReductionKind,
     StructLayout, SubExprRegion,
 };
@@ -20,9 +20,9 @@ use crate::types::{
 /// `GpuOffloadEligible` `FusedColumnLoop` in `hir`.
 pub fn emit_gpu_mlir(hir: &HirProgram) -> String {
     let mut out = String::with_capacity(2048);
-    writeln!(out, "// VEX Target-Neutral GPU MLIR 20.1.2 (dialects: gpu, arith, scf, memref)").unwrap();
+    writeln!(out, "// VURO Target-Neutral GPU MLIR 20.1.2 (dialects: gpu, arith, scf, memref)").unwrap();
     writeln!(out, "module attributes {{gpu.container_module}} {{").unwrap();
-    writeln!(out, "  gpu.module @vex_gpu_kernels {{").unwrap();
+    writeln!(out, "  gpu.module @vuro_gpu_kernels {{").unwrap();
 
     let mut count = 0usize;
     for func in &hir.functions {
@@ -30,7 +30,7 @@ pub fn emit_gpu_mlir(hir: &HirProgram) -> String {
         for (op_id, fl) in func.fused_loops() {
             let Some(gpu) = &fl.parallel_plan.gpu else { continue; };
             count += 1;
-            let ksym = format!("__vex_gpu_{fn_sym}_op{}", op_id.0);
+            let ksym = format!("__vuro_gpu_{fn_sym}_op{}", op_id.0);
             emit_gpu_kernel(&mut out, &ksym, gpu.block_size, fl, func, &hir.struct_layouts);
         }
     }

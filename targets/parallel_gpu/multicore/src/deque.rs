@@ -12,7 +12,7 @@ use std::ptr::NonNull;
 use std::sync::atomic::{fence, AtomicIsize, AtomicPtr, AtomicU64, Ordering};
 use std::sync::Arc;
 
-use vex_pal::sync::CACHE_LINE_SIZE;
+use vuro_pal::sync::CACHE_LINE_SIZE;
 
 /// 64-byte cache-line aligned wrapper eliminating false sharing (`perf c2c` clean).
 #[repr(C, align(64))]
@@ -373,7 +373,7 @@ impl<T: DequeItem> Stealer<T> {
             match self.steal() {
                 Steal::Success(v) => return Some(v),
                 Steal::Empty => return None,
-                Steal::Retry => vex_pal::sync::spin_hint(),
+                Steal::Retry => vuro_pal::sync::spin_hint(),
             }
         }
     }
@@ -456,7 +456,7 @@ mod tests {
                             local_cnt += 1;
                             local_sum = local_sum.wrapping_add(v);
                         }
-                        Steal::Retry => vex_pal::sync::spin_hint(),
+                        Steal::Retry => vuro_pal::sync::spin_hint(),
                         Steal::Empty => {
                             if done.load(Ordering::Acquire) && s.is_empty() {
                                 break;

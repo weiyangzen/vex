@@ -3,26 +3,26 @@
 version = 4
 
 [[package]]
-name = "vex-hardening"
+name = "vuro-hardening"
 version = "0.1.0"
 
 [[package]]
-name = "vex-host-abi-v2"
+name = "vuro-host-abi-v2"
 version = "0.1.0"
 dependencies = [
- "vex-hardening",
- "vex-runtime-mem",
+ "vuro-hardening",
+ "vuro-runtime-mem",
 ]
 
 [[package]]
-name = "vex-runtime-mem"
+name = "vuro-runtime-mem"
 version = "0.1.0"
 
 [[package]]
-name = "vex-soa-store"
+name = "vuro-soa-store"
 version = "0.1.0"
 dependencies = [
- "vex-hardening",
- "vex-host-abi-v2",
- "vex-runtime-mem",
+ "vuro-hardening",
+ "vuro-host-abi-v2",
+ "vuro-runtime-mem",
 ]

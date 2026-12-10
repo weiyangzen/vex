@@ -3,39 +3,39 @@
 version = 4
 
 [[package]]
-name = "vex-async-net-tls"
+name = "vuro-async-net-tls"
 version = "0.1.0"
 dependencies = [
- "vex-hardening",
- "vex-host-abi-v2",
- "vex-os-sandbox",
- "vex-pal",
+ "vuro-hardening",
+ "vuro-host-abi-v2",
+ "vuro-os-sandbox",
+ "vuro-pal",
 ]
 
 [[package]]
-name = "vex-hardening"
+name = "vuro-hardening"
 version = "0.1.0"
 
 [[package]]
-name = "vex-host-abi-v2"
+name = "vuro-host-abi-v2"
 version = "0.1.0"
 dependencies = [
- "vex-hardening",
- "vex-runtime-mem",
+ "vuro-hardening",
+ "vuro-runtime-mem",
 ]
 
 [[package]]
-name = "vex-os-sandbox"
+name = "vuro-os-sandbox"
 version = "0.1.0"
 dependencies = [
- "vex-hardening",
- "vex-pal",
+ "vuro-hardening",
+ "vuro-pal",
 ]
 
 [[package]]
-name = "vex-pal"
+name = "vuro-pal"
 version = "0.1.0"
 
 [[package]]
-name = "vex-runtime-mem"
+name = "vuro-runtime-mem"
 version = "0.1.0"

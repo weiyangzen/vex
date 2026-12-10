@@ -1,23 +1,23 @@
 [package]
-name = "vex-edge-serve"
+name = "vuro-edge-serve"
 version = "0.1.0"
 edition = "2021"
-description = "VEX Dogfood Phase 1: .vx-compiled Node-API v8 builder and multi-tenant Edge Sandbox Runner"
+description = "VURO Dogfood Phase 1: .vuro-compiled Node-API v8 builder and multi-tenant Edge Sandbox Runner"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_edge_serve"
+name = "vuro_edge_serve"
 path = "src/lib.rs"
 
 [[bin]]
-name = "vex-edge-serve"
+name = "vuro-edge-serve"
 path = "src/main.rs"
 
 [dependencies]
-vex-v12 = { path = "../../../platform/vex_v12" }
-vex-c11 = { path = "../../../platform/c11_backend" }
-vex-hardening = { path = "../../../platform/hardening" }
-vex-frontend = { path = "../../../platform/frontend" }
+vuro-v12 = { path = "../../../platform/vuro_v12" }
+vuro-c11 = { path = "../../../platform/c11_backend" }
+vuro-hardening = { path = "../../../platform/hardening" }
+vuro-frontend = { path = "../../../platform/frontend" }
 
 [profile.release]
 opt-level = 3

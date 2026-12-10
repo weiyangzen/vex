@@ -1,17 +1,17 @@
-//! VEX Runtime Hardening Substrate (`vex-hardening`).
+//! VURO Runtime Hardening Substrate (`vuro-hardening`).
 //!
 //! Zero-dependency hardening layer closing V8-audited security and determinism gaps
 //! (`G01`–`G11`, `G13`):
 //! - [`cage`]: OS virtual memory cage with `PROT_NONE` guard pages & out-of-band metadata (`G01`).
 //! - [`tagged_handle`]: Finite `u32` generational handle table with `TagRange`, `Zapped`, and `RETIRED_GEN` (`G02`).
-//! - [`stack_guard`]: Lock-free atomic `VexStackGuard`, `InterruptLevel` lattice, RAII `DisallowReentryScope`, and non-swallowable `TerminationState` (`G03`, `G06`).
+//! - [`stack_guard`]: Lock-free atomic `VuroStackGuard`, `InterruptLevel` lattice, RAII `DisallowReentryScope`, and non-swallowable `TerminationState` (`G03`, `G06`).
 //! - [`quota`]: Per-sandbox `SandboxQuota` with bounded reclaim retries, atomic rollback, and deterministic OOM countdown (`G04`).
 //! - [`buffer_lease`]: `ExternalBufferLease` state machine, `SharedArrayBuffer` atomic-only access, Wasm 64 KiB page growth, and release-mode 12-width `TypedArray` validation (`G05`, `G07`, `G13`).
 //! - [`numerics`]: Total, UB-free ECMA-262 / IEEE-754 conversions (`ToInt32`, `ToUint32`, `f16` ties-to-even, `ToUint8Clamp`, signed-zero/NaN, `checked_div_i64`, masked shifts) (`G08`).
 //! - [`json_sec`]: Iterative non-recursive RFC 8259 JSON security validator & strict integer parser (`G09`).
 //! - [`futex_queue`]: Fair per-address FIFO futex queue with exact wake count and monotonic deadlines (`G10`).
 //! - [`seeded_hash`]: SipHash-1-3 with CSPRNG process seed, deterministic DST override, and non-zero sentinel (`G11`).
-//! - [`c_abi`]: C11 ABI exports (`include/vex_hardening.h`).
+//! - [`c_abi`]: C11 ABI exports (`include/vuro_hardening.h`).
 
 pub mod buffer_lease;
 pub mod c_abi;
@@ -45,7 +45,7 @@ pub use quota::{QuotaError, QuotaReservation, SandboxQuota, MAX_RECLAIM_RETRIES}
 pub use seeded_hash::{SeededBuildHasher, SeededHasher, K_ZERO_HASH};
 pub use stack_guard::{
     DisallowReentryScope, GuardError, InterruptLevel, PollAction, ReentryGuard, TerminationState,
-    VexStackGuard, DISALLOW_ALL, DISALLOW_ALLOC, DISALLOW_EVAL, DISALLOW_HOST_CALL,
+    VuroStackGuard, DISALLOW_ALL, DISALLOW_ALLOC, DISALLOW_EVAL, DISALLOW_HOST_CALL,
     INTERRUPT_API, INTERRUPT_TERMINATE, INTERRUPT_WATCHDOG, K_INTERRUPT_LIMIT,
 };
 pub use tagged_handle::{

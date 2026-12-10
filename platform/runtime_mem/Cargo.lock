@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "vex-runtime-mem"
+name = "vuro-runtime-mem"
 version = "0.1.0"

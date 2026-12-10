@@ -1,9 +1,9 @@
-//! Live OS-kernel adversarial & functional integration tests for `vex-os-sandbox`.
+//! Live OS-kernel adversarial & functional integration tests for `vuro-os-sandbox`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use vex_os_sandbox::{
+use vuro_os_sandbox::{
     AUDIT_ARCH_AARCH64, AUDIT_ARCH_X86_64, SECCOMP_RET_ALLOW, SECCOMP_RET_ERRNO_EPERM,
     SECCOMP_RET_KILL_PROCESS, SandboxCommand, SandboxExitReason, SandboxPolicy, SeccompArch,
     WasmGuardCage, compile_sbpl_profile, compute_deterministic_digest, derive_appcontainer_sid,
@@ -12,7 +12,7 @@ use vex_os_sandbox::{
 };
 
 fn sandbox_cli_bin() -> PathBuf {
-    let raw = PathBuf::from(env!("CARGO_BIN_EXE_vex-sandbox-run"));
+    let raw = PathBuf::from(env!("CARGO_BIN_EXE_vuro-sandbox-run"));
     fs::canonicalize(&raw).unwrap_or(raw)
 }
 
@@ -33,10 +33,10 @@ fn os_kernel_blocks_outbound_tcp_1_1_1_1_port_80() {
 #[test]
 fn os_kernel_blocks_outside_write_and_allows_explicit_write_allowlist() {
     let bin = sandbox_cli_bin();
-    let probe = Path::new("/tmp/vex_sandbox_escape_probe_unit");
+    let probe = Path::new("/tmp/vuro_sandbox_escape_probe_unit");
     let _ = fs::remove_file(probe);
 
-    // 1. Default strict policy: writing /tmp/vex_sandbox_escape_probe_unit MUST fail at OS kernel.
+    // 1. Default strict policy: writing /tmp/vuro_sandbox_escape_probe_unit MUST fail at OS kernel.
     let pol_deny = SandboxPolicy::strict_compute();
     let rep_deny = run_sandboxed(
         &pol_deny,
@@ -50,7 +50,7 @@ fn os_kernel_blocks_outside_write_and_allows_explicit_write_allowlist() {
 
     // 2. Policy explicitly allowlisting a dedicated temp directory MUST succeed inside that dir,
     //    while STILL blocking writes outside that dir!
-    let unique_dir = PathBuf::from(format!("/tmp/vex_os_sandbox_allow_{}", std::process::id()));
+    let unique_dir = PathBuf::from(format!("/tmp/vuro_os_sandbox_allow_{}", std::process::id()));
     let _ = fs::remove_dir_all(&unique_dir);
     fs::create_dir_all(&unique_dir).unwrap();
     let allowed_file = unique_dir.join("permitted.txt");
@@ -76,7 +76,7 @@ fn os_kernel_blocks_outside_write_and_allows_explicit_write_allowlist() {
         "SANDBOX_ESCAPE_PAYLOAD\n"
     );
 
-    // Even with unique_dir allowlisted, writing to /tmp/vex_sandbox_escape_probe_unit outside it MUST fail!
+    // Even with unique_dir allowlisted, writing to /tmp/vuro_sandbox_escape_probe_unit outside it MUST fail!
     let rep_still_blocked = run_sandboxed(
         &pol_allow,
         &SandboxCommand::new(&bin)
@@ -125,7 +125,7 @@ fn os_sandbox_allows_pure_wasm_guard_cage_compute() {
 fn cross_os_policy_emitters_and_wasm_guard_invariants() {
     let mut pol = SandboxPolicy::strict_compute();
     pol.allow_read_path("/usr/lib").unwrap();
-    pol.allow_write_path("/tmp/vex_out").unwrap();
+    pol.allow_write_path("/tmp/vuro_out").unwrap();
 
     // macOS SBPL
     let sbpl = compile_sbpl_profile(&pol, Path::new("/bin/echo")).unwrap();
@@ -133,8 +133,8 @@ fn cross_os_policy_emitters_and_wasm_guard_invariants() {
     assert!(sbpl.contains("(deny network*)") && sbpl.contains("(deny file-write*)"));
 
     // Linux seccomp-bpf (both x86_64 & aarch64)
-    let bpf64 = vex_os_sandbox::build_seccomp_bpf(SeccompArch::X86_64, false, true);
-    let bpf_arm = vex_os_sandbox::build_seccomp_bpf(SeccompArch::Aarch64, false, true);
+    let bpf64 = vuro_os_sandbox::build_seccomp_bpf(SeccompArch::X86_64, false, true);
+    let bpf_arm = vuro_os_sandbox::build_seccomp_bpf(SeccompArch::Aarch64, false, true);
     assert_eq!(
         simulate_seccomp_bpf(&bpf64, AUDIT_ARCH_X86_64, 41),
         SECCOMP_RET_ERRNO_EPERM
@@ -153,8 +153,8 @@ fn cross_os_policy_emitters_and_wasm_guard_invariants() {
     );
 
     // Windows AppContainer
-    let sid = derive_appcontainer_sid("Vex.CrossPlatform.Worker").unwrap();
-    let xml = emit_appcontainer_manifest(&pol, "Vex.CrossPlatform.Worker").unwrap();
+    let sid = derive_appcontainer_sid("Vuro.CrossPlatform.Worker").unwrap();
+    let xml = emit_appcontainer_manifest(&pol, "Vuro.CrossPlatform.Worker").unwrap();
     let validated = validate_appcontainer_manifest(&xml, Some(&pol)).unwrap();
     assert_eq!(validated.appcontainer_sid, sid);
 

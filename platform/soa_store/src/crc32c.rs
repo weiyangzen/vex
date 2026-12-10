@@ -69,7 +69,7 @@ mod tests {
         assert_eq!(crc32c(&[0u8; 32]), 0x8A91_36AA);
         assert_eq!(crc32c(&[0xFFu8; 32]), 0x62A8_AB43);
 
-        let payload = b"VEX persistent mmap SoaStore WAL frame integrity check payload!";
+        let payload = b"VURO persistent mmap SoaStore WAL frame integrity check payload!";
         let mut rolling = 0u32;
         for part in payload.chunks(5) {
             rolling = crc32c_update(rolling, part);

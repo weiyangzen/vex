@@ -1,6 +1,6 @@
 /*
- * Native C11 + MLIR-20 + libvex_hardening.a 3-way semantic differential driver (PLT-010).
- * Emits deterministic JSON matching Lean 4 VexCoreSem and Node v22 V8+Wasm vector schema.
+ * Native C11 + MLIR-20 + libvuro_hardening.a 3-way semantic differential driver (PLT-010).
+ * Emits deterministic JSON matching Lean 4 VuroCoreSem and Node v22 V8+Wasm vector schema.
  */
 
 #include <inttypes.h>
@@ -10,14 +10,14 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "vex_hardening.h"
+#include "vuro_hardening.h"
 
-/* Lowered MLIR-20 LLVM-ABI entry points from vex_core_sem.mlir (1D memref ABI). */
-extern uint64_t vex_mlir_masked_shift_u64(uint64_t y, uint64_t width);
-extern int64_t vex_mlir_checked_div_i64(
+/* Lowered MLIR-20 LLVM-ABI entry points from vuro_core_sem.mlir (1D memref ABI). */
+extern uint64_t vuro_mlir_masked_shift_u64(uint64_t y, uint64_t width);
+extern int64_t vuro_mlir_checked_div_i64(
     int64_t a, int64_t b,
     int32_t *st_alloc, int32_t *st_align, int64_t st_off, int64_t st_size, int64_t st_stride);
-extern int64_t vex_mlir_step_reduce_soa(
+extern int64_t vuro_mlir_step_reduce_soa(
     int64_t dt,
     int64_t *m_alloc, int64_t *m_align, int64_t m_off, int64_t m_size, int64_t m_stride,
     int64_t *v_alloc, int64_t *v_align, int64_t v_off, int64_t v_size, int64_t v_stride,
@@ -96,27 +96,27 @@ int main(void) {
         { 17, 99999, -42, -7, 0, 123456, 88888 }
     };
 
-    printf("{\"backend\":\"vex_mlir20_native_elf\",\"doubleToInt32\":[");
+    printf("{\"backend\":\"vuro_mlir20_native_elf\",\"doubleToInt32\":[");
     for (int i = 0; i < 14; ++i) {
-        int32_t v = vex_double_to_i32(u64_to_f64(d2i_bits[i]));
+        int32_t v = vuro_double_to_i32(u64_to_f64(d2i_bits[i]));
         printf("%s%" PRId32, i ? "," : "", v);
     }
     printf("],\"toUint8Clamp\":[");
     for (int i = 0; i < 11; ++i) {
-        uint8_t v = vex_to_uint8_clamp(u64_to_f64(clamp_bits[i]));
+        uint8_t v = vuro_to_uint8_clamp(u64_to_f64(clamp_bits[i]));
         printf("%s%u", i ? "," : "", (unsigned)v);
     }
     printf("],\"checkedDivI64\":[");
     for (int i = 0; i < 5; ++i) {
         int32_t mlir_st = -1;
-        int64_t mlir_q = vex_mlir_checked_div_i64(
+        int64_t mlir_q = vuro_mlir_checked_div_i64(
             div_pairs[i][0], div_pairs[i][1], &mlir_st, &mlir_st, 0, 1, 1);
         int64_t cabi_q = 0;
-        int32_t cabi_rc = vex_checked_div_i64(div_pairs[i][0], div_pairs[i][1], &cabi_q);
-        /* Cross-check MLIR-20 lowered division against libvex_hardening.a C-ABI! */
-        if ((mlir_st == 0 && (cabi_rc != VEX_HARDENING_OK || mlir_q != cabi_q)) ||
-            (mlir_st == 1 && cabi_rc != VEX_ERR_DIV_BY_ZERO) ||
-            (mlir_st == 2 && cabi_rc != VEX_ERR_OVERFLOW)) {
+        int32_t cabi_rc = vuro_checked_div_i64(div_pairs[i][0], div_pairs[i][1], &cabi_q);
+        /* Cross-check MLIR-20 lowered division against libvuro_hardening.a C-ABI! */
+        if ((mlir_st == 0 && (cabi_rc != VURO_HARDENING_OK || mlir_q != cabi_q)) ||
+            (mlir_st == 1 && cabi_rc != VURO_ERR_DIV_BY_ZERO) ||
+            (mlir_st == 2 && cabi_rc != VURO_ERR_OVERFLOW)) {
             fprintf(stderr, "MLIR vs C-ABI checkedDivI64 mismatch at index %d\n", i);
             return 2;
         }
@@ -130,7 +130,7 @@ int main(void) {
     }
     printf("],\"maskedShift\":[");
     for (int i = 0; i < 6; ++i) {
-        uint64_t amt = vex_mlir_masked_shift_u64(shift_pairs[i][0], shift_pairs[i][1]);
+        uint64_t amt = vuro_mlir_masked_shift_u64(shift_pairs[i][0], shift_pairs[i][1]);
         printf("%s%" PRIu64, i ? "," : "", amt);
     }
     printf("],\"floatSem\":[");
@@ -148,7 +148,7 @@ int main(void) {
         int64_t m[3] = { soa_cases[i][1], soa_cases[i][3], soa_cases[i][5] };
         int64_t v[3] = { soa_cases[i][2], soa_cases[i][4], soa_cases[i][6] };
         uint8_t act[3] = { 1, 0, 1 };
-        int64_t sum = vex_mlir_step_reduce_soa(
+        int64_t sum = vuro_mlir_step_reduce_soa(
             soa_cases[i][0],
             m, m, 0, 3, 1,
             v, v, 0, 3, 1,

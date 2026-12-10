@@ -4,8 +4,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BE_DIR="$REPO_ROOT/platform/mlir_backend"
 GATE_PATH="$REPO_ROOT/verify/gates/PLT-007.sh"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_PLATFORM_DIR:-vex-work/platform}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_PLATFORM_DIR:-vuro-work/platform}"
 
 echo "=== [PLT-007] Decoupled Typed MLIR 20 Backend + Parallel LLVM-20/LLD-20 Driver Gate ==="
 
@@ -22,8 +22,8 @@ echo "[OK] Boundary Law clean in platform/mlir_backend/"
 python3 - "$BE_DIR/Cargo.toml" <<'PY'
 import pathlib, re, sys
 txt = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-assert 'name = "vex-mlir-backend"' in txt, 'Cargo.toml must declare name = "vex-mlir-backend"'
-assert 'name = "vex"' in txt, 'Cargo.toml must declare [[bin]] name = "vex"'
+assert 'name = "vuro-mlir-backend"' in txt, 'Cargo.toml must declare name = "vuro-mlir-backend"'
+assert 'name = "vuro"' in txt, 'Cargo.toml must declare [[bin]] name = "vuro"'
 deps = txt.split("[dependencies]", 1)[1].split("[", 1)[0]
 allowed = {"../frontend", "../hir", "../runtime_mem", "../pal"}
 seen = set()
@@ -41,7 +41,7 @@ PY
 # 3. LOC budget check (< 4500 LOC across owned paths)
 BE_LOC="$(
   find "$BE_DIR" -path "$BE_DIR/target" -prune -o -type f \
-    \( -name '*.rs' -o -name '*.toml' -o -name '*.vx' -o -name '*.c' \) -print0 \
+    \( -name '*.rs' -o -name '*.toml' -o -name '*.vuro' -o -name '*.c' \) -print0 \
   | xargs -0 wc -l | tail -n 1 | awk '{print $1}'
 )"
 GATE_LOC="$(wc -l < "$GATE_PATH" | tr -d ' ')"
@@ -68,20 +68,20 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 
 # 5. Local release build + test suite + CLI smoke (zero warnings enforced)
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$BE_DIR/Cargo.toml" --release -- --nocapture
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$BE_DIR/Cargo.toml" --release --bin vex
-LOCAL_VEX="$BE_DIR/target/release/vex"
-"$LOCAL_VEX" check "$BE_DIR/examples/fib_loop.vx"
-"$LOCAL_VEX" check "$BE_DIR/examples/w4_kernel.vx"
-"$LOCAL_VEX" emit-mlir "$BE_DIR/examples/w4_kernel.vx" >/dev/null
-"$LOCAL_VEX" emit-mlir "$BE_DIR/examples/w4_kernel.vx" --gpu >/dev/null
-echo "[OK] Local macOS/host MLIR emission, GPU dialect emission, SSA verify, and vex CLI passed"
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$BE_DIR/Cargo.toml" --release --bin vuro
+LOCAL_VURO="$BE_DIR/target/release/vuro"
+"$LOCAL_VURO" check "$BE_DIR/examples/fib_loop.vuro"
+"$LOCAL_VURO" check "$BE_DIR/examples/w4_kernel.vuro"
+"$LOCAL_VURO" emit-mlir "$BE_DIR/examples/w4_kernel.vuro" >/dev/null
+"$LOCAL_VURO" emit-mlir "$BE_DIR/examples/w4_kernel.vuro" --gpu >/dev/null
+echo "[OK] Local macOS/host MLIR emission, GPU dialect emission, SSA verify, and vuro CLI passed"
 
 # 6. Remote end-to-end MLIR-20 + LLVM-20 + LLD-20 verification on sansha-249 (9950X3D2 32-thread)
 read -r -d '' LINUX_E2E_SCRIPT <<'REMOTE_EOF' || true
 set -euo pipefail
 PLAT_ROOT="$1"
 BE="$PLAT_ROOT/mlir_backend"
-VEX="$BE/target/release/vex"
+VURO="$BE/target/release/vuro"
 export PATH="$HOME/.cargo/bin:$PATH"
 echo "[LINUX] $(uname -srm) | nproc=$(nproc) | $(rustc --version)"
 echo "[LINUX] mlir-opt: $(/usr/lib/llvm-20/bin/mlir-opt --version | head -n 1)"
@@ -92,24 +92,24 @@ cargo build --manifest-path "$PLAT_ROOT/pal/Cargo.toml" --release --quiet
 
 # Full release test suite (zero warnings, real mlir-opt-20, mlir-translate-20, clang-20, lld-20, W4 & GPU verify).
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$BE/Cargo.toml" --release -- --nocapture
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$BE/Cargo.toml" --release --bin vex
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$BE/Cargo.toml" --release --bin vuro
 
-# Real `vex run` (Dev & Release) on examples/fib_loop.vx.
-"$VEX" run "$BE/examples/fib_loop.vx"
-"$VEX" run "$BE/examples/fib_loop.vx" --release
-echo "[OK] vex run examples/fib_loop.vx passed (Dev + Release)"
+# Real `vuro run` (Dev & Release) on examples/fib_loop.vuro.
+"$VURO" run "$BE/examples/fib_loop.vuro"
+"$VURO" run "$BE/examples/fib_loop.vuro" --release
+echo "[OK] vuro run examples/fib_loop.vuro passed (Dev + Release)"
 
-# Real `vex build` + execution of W4 1M-Body 20-step MLIR-compiled kernel.
-W4_BIN="/tmp/vex_plt007_w4_$$"
-"$VEX" build "$BE/examples/w4_kernel.vx" --release --extra-c "$BE/examples/w4_harness.c" -o "$W4_BIN"
+# Real `vuro build` + execution of W4 1M-Body 20-step MLIR-compiled kernel.
+W4_BIN="/tmp/vuro_plt007_w4_$$"
+"$VURO" build "$BE/examples/w4_kernel.vuro" --release --extra-c "$BE/examples/w4_harness.c" -o "$W4_BIN"
 W4_JSON="$("$W4_BIN" --full --seed 1337 --runs 3)"
 rm -f "$W4_BIN"
 echo "[W4 E2E] $W4_JSON"
 
-# Real `vex bench-w8` 100k-LOC 32-thread parallel Dev (< 1.5s) and Release (< 6.0s).
-W8_DEV="$("$VEX" bench-w8 --modules 100 --loc 100000)"
+# Real `vuro bench-w8` 100k-LOC 32-thread parallel Dev (< 1.5s) and Release (< 6.0s).
+W8_DEV="$("$VURO" bench-w8 --modules 100 --loc 100000)"
 echo "$W8_DEV"
-W8_REL="$("$VEX" bench-w8 --release --modules 100 --loc 100000)"
+W8_REL="$("$VURO" bench-w8 --release --modules 100 --loc 100000)"
 echo "$W8_REL"
 
 python3 - "$W4_JSON" "$W8_DEV" "$W8_REL" <<'PY'
@@ -118,7 +118,7 @@ import json, re, sys
 w4 = json.loads(sys.argv[1])
 v8_checksum = 185361692.4556469
 diff = abs(w4["checksum"] - v8_checksum)
-assert diff <= 1e-12, f"W4 checksum mismatch: vex={w4['checksum']} v8={v8_checksum} diff={diff:.3e}"
+assert diff <= 1e-12, f"W4 checksum mismatch: vuro={w4['checksum']} v8={v8_checksum} diff={diff:.3e}"
 assert w4["speedup_vs_v8"] >= 20.0, f"W4 speedup {w4['speedup_vs_v8']}x < 20x ({w4['elapsed_ms']}ms)"
 print(f"[OK] W4 MLIR verified: elapsed={w4['elapsed_ms']:.4f}ms speedup={w4['speedup_vs_v8']:.2f}x (>=20x) diff={diff:.3e} (<=1e-12)")
 

@@ -1,23 +1,23 @@
 [package]
-name = "vex-diff-fuzz"
+name = "vuro-diff-fuzz"
 version = "0.1.0"
 edition = "2021"
-description = "Automated V8 (Node v22) vs VEX MLIR-20 Differential Fuzzer for migrated TypeScript/JS programs"
+description = "Automated V8 (Node v22) vs VURO MLIR-20 Differential Fuzzer for migrated TypeScript/JS programs"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_diff_fuzz"
+name = "vuro_diff_fuzz"
 path = "src/lib.rs"
 
 [[bin]]
-name = "vex-diff-fuzz"
+name = "vuro-diff-fuzz"
 path = "src/main.rs"
 
 [dependencies]
-vex-ts-migrate = { path = "../ts_to_vex" }
-vex-frontend = { path = "../../../platform/frontend" }
-vex-hir = { path = "../../../platform/hir" }
-vex-mlir-backend = { path = "../../../platform/mlir_backend" }
+vuro-ts-migrate = { path = "../ts_to_vuro" }
+vuro-frontend = { path = "../../../platform/frontend" }
+vuro-hir = { path = "../../../platform/hir" }
+vuro-mlir-backend = { path = "../../../platform/mlir_backend" }
 
 [profile.release]
 opt-level = 3

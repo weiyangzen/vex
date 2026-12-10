@@ -1,5 +1,5 @@
 {
-  "schema_version": "vex-wave-receipt/v1",
+  "schema_version": "vuro-wave-receipt/v1",
   "wave": "Wave3_M-005_HardenedFormalAndHotPlug",
   "generated_at_utc": "2026-12-08T06:54:42Z",
   "stack_closure": {
@@ -11,9 +11,9 @@
   "formal_certification": {
     "b3elean_stack_cert": "formal/StackCert.lean",
     "b3elean_stack_cert_sha256": "8555f292600b8394c345ab9bd067400efdff4f6efd7b0d9552ed23158e3d6754",
-    "vex_formal_oracles": [
-      "lean:VexFormal.core_soundness",
-      "lean:VexModel.model_soundness"
+    "vuro_formal_oracles": [
+      "lean:VuroFormal.core_soundness",
+      "lean:VuroModel.model_soundness"
     ],
     "axioms_allowlist": [
       "propext",
@@ -46,7 +46,7 @@
     "tsan_sansha249": "PASS",
     "miri": "not_installed_in_toolchain"
   },
-  "vex_napi_hotplug_sansha249": {
+  "vuro_napi_hotplug_sansha249": {
     "node_version": "v22.14.0",
     "simd_isa": "avx512f+bw+vl",
     "W4_napi_geomean": 8.0007,
@@ -65,7 +65,7 @@
     "bun_W4_geomean": 7.9111,
     "bun_W5_geomean": 35.5552
   },
-  "vex_web_browser_sansha249": {
+  "vuro_web_browser_sansha249": {
     "node_version": "v22.14.0",
     "wasm_bytes": 1480,
     "name_section_bytes": 211,
@@ -75,15 +75,15 @@
     "step_bodies_vs_js_soa_geomean": 1.7444,
     "parity_verified": true
   },
-  "vexlang_reflections": [
-    "vexlang/README.md",
-    "vexlang/00_after_M-004_v8_1to1_learn.md",
-    "vexlang/01_after_PLT-008_lean4_models.md",
-    "vexlang/02_after_PLT-009_runtime_hardening.md",
-    "vexlang/03_after_PLT-010_formal_mbt.md",
-    "vexlang/04_after_CIO-005_napi_hotplug.md",
-    "vexlang/05_after_MIG-004_web_browser.md",
-    "vexlang/06_after_M-005_wave3_synthesis.md"
+  "vurolang_reflections": [
+    "vurolang/README.md",
+    "vurolang/00_after_M-004_v8_1to1_learn.md",
+    "vurolang/01_after_PLT-008_lean4_models.md",
+    "vurolang/02_after_PLT-009_runtime_hardening.md",
+    "vurolang/03_after_PLT-010_formal_mbt.md",
+    "vurolang/04_after_CIO-005_napi_hotplug.md",
+    "vurolang/05_after_MIG-004_web_browser.md",
+    "vurolang/06_after_M-005_wave3_synthesis.md"
   ],
   "source_receipts": {
     "wave2": {

@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
-use vex_frontend::Effect;
+use vuro_frontend::Effect;
 
 use crate::ir::{
     AffineColAccess, BlockId, ColAccessKind, FusedLoop, FusedReduction, FusionStats, HirBinOp,

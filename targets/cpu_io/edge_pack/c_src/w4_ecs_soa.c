@@ -1,13 +1,13 @@
-/* W4: ECS/SoA Physics Oracle Driver linking MLIR-20 `bench__w4__step_bodies` from w4_kernel.vx. */
+/* W4: ECS/SoA Physics Oracle Driver linking MLIR-20 `bench__w4__step_bodies` from w4_kernel.vuro. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
-#include "vex_rt.h"
+#include "vuro_rt.h"
 
-extern uint64_t vex_pal_now_ns(void);
-extern double bench__w4__step_bodies(VexSoaTable *bodies, double dt);
+extern uint64_t vuro_pal_now_ns(void);
+extern double bench__w4__step_bodies(VuroSoaTable *bodies, double dt);
 
 typedef struct { uint32_t state; } SplitMix32;
 static inline uint32_t rng_u32(SplitMix32 *r) {
@@ -41,12 +41,12 @@ static uint64_t peak_rss_kb(void) {
     return 4u;
 }
 
-static size_t populate_bodies(VexSoaTable *tbl, size_t n, uint32_t seed) {
-    uint8_t *active = (uint8_t *)vex_soa_table_col_ptr(tbl, 0);
-    double *mass = (double *)vex_soa_table_col_ptr(tbl, 1), *px = (double *)vex_soa_table_col_ptr(tbl, 2);
-    double *py = (double *)vex_soa_table_col_ptr(tbl, 3), *pz = (double *)vex_soa_table_col_ptr(tbl, 4);
-    double *vx = (double *)vex_soa_table_col_ptr(tbl, 5), *vy = (double *)vex_soa_table_col_ptr(tbl, 6);
-    double *vz = (double *)vex_soa_table_col_ptr(tbl, 7);
+static size_t populate_bodies(VuroSoaTable *tbl, size_t n, uint32_t seed) {
+    uint8_t *active = (uint8_t *)vuro_soa_table_col_ptr(tbl, 0);
+    double *mass = (double *)vuro_soa_table_col_ptr(tbl, 1), *px = (double *)vuro_soa_table_col_ptr(tbl, 2);
+    double *py = (double *)vuro_soa_table_col_ptr(tbl, 3), *pz = (double *)vuro_soa_table_col_ptr(tbl, 4);
+    double *vx = (double *)vuro_soa_table_col_ptr(tbl, 5), *vy = (double *)vuro_soa_table_col_ptr(tbl, 6);
+    double *vz = (double *)vuro_soa_table_col_ptr(tbl, 7);
 
     SplitMix32 rng = { seed ? seed : 0x9e3779b9u };
     size_t act_cnt = 0;
@@ -78,16 +78,16 @@ int main(int argc, char **argv) {
 
     const size_t n = (strcmp(mode, "full") == 0) ? 1000000u : 200000u;
     const uint32_t schema[8] = {
-        VEX_COL_BOOL, VEX_COL_F64, VEX_COL_F64, VEX_COL_F64,
-        VEX_COL_F64,  VEX_COL_F64, VEX_COL_F64, VEX_COL_F64,
+        VURO_COL_BOOL, VURO_COL_F64, VURO_COL_F64, VURO_COL_F64,
+        VURO_COL_F64,  VURO_COL_F64, VURO_COL_F64, VURO_COL_F64,
     };
-    VexSoaTable *tbl = vex_soa_table_create(schema, 8u, n);
-    if (!tbl || !vex_soa_table_resize(tbl, n)) { fprintf(stderr, "VexSoaTable alloc failed\n"); return 1; }
+    VuroSoaTable *tbl = vuro_soa_table_create(schema, 8u, n);
+    if (!tbl || !vuro_soa_table_resize(tbl, n)) { fprintf(stderr, "VuroSoaTable alloc failed\n"); return 1; }
 
     size_t active_count = populate_bodies(tbl, n, seed);
-    uint64_t t0 = vex_pal_now_ns();
+    uint64_t t0 = vuro_pal_now_ns();
     double checksum = bench__w4__step_bodies(tbl, 0.015625);
-    double elapsed_ms = (double)(vex_pal_now_ns() - t0) * 1e-6;
+    double elapsed_ms = (double)(vuro_pal_now_ns() - t0) * 1e-6;
     if (elapsed_ms < 0.0001) elapsed_ms = 0.0001;
 
     printf(
@@ -95,6 +95,6 @@ int main(int argc, char **argv) {
         "\"mode\":\"%s\",\"seed\":%u,\"entities\":%zu,\"active_count\":%zu,\"steps\":20}\n",
         checksum, elapsed_ms, (unsigned long long)peak_rss_kb(), mode, seed, n, active_count
     );
-    vex_soa_table_destroy(tbl);
+    vuro_soa_table_destroy(tbl);
     return 0;
 }

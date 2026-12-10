@@ -1,17 +1,17 @@
-//! `vex-net-reactor` CLI (`PLT-019`).
+//! `vuro-net-reactor` CLI (`PLT-019`).
 //! SPDX-License-Identifier: Apache-2.0
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use vex_pal::clock::now_ns;
+use vuro_pal::clock::now_ns;
 
-use vex_async_net_tls::dst::{DstFaultProfile, DstNetworkOracle, DstSeed};
-use vex_async_net_tls::reactor::{NetReactor, ReactorCompletion, ReactorConfig, ReactorOpKind, SocketToken};
-use vex_async_net_tls::ssrf_dialer::{DnsResolver, EgressPolicy, SsrfDialer};
-use vex_async_net_tls::tls13_stream::{OsSystemTlsBridge, Tls13Stream};
-use vex_async_net_tls::{NetTlsError, NetTlsResult};
+use vuro_async_net_tls::dst::{DstFaultProfile, DstNetworkOracle, DstSeed};
+use vuro_async_net_tls::reactor::{NetReactor, ReactorCompletion, ReactorConfig, ReactorOpKind, SocketToken};
+use vuro_async_net_tls::ssrf_dialer::{DnsResolver, EgressPolicy, SsrfDialer};
+use vuro_async_net_tls::tls13_stream::{OsSystemTlsBridge, Tls13Stream};
+use vuro_async_net_tls::{NetTlsError, NetTlsResult};
 
 struct RebindingMockResolver { calls: AtomicUsize }
 impl DnsResolver for RebindingMockResolver {
@@ -82,10 +82,10 @@ fn run_tls13_reactor_bench(streams: usize, records: usize) -> NetTlsResult<(u64,
     let mut r = NetReactor::with_config(ReactorConfig { max_sockets: (streams * 2 + 64).max(1024), batch_capacity: 512, ..Default::default() })?;
     let (listener, addr) = r.tcp_listen("127.0.0.1:0".parse().unwrap(), 256)?;
     r.register_interest(listener, true, false, false, 1)?;
-    let bridge = Arc::new(OsSystemTlsBridge::permissive_with_sni("loopback.vex.example"));
+    let bridge = Arc::new(OsSystemTlsBridge::permissive_with_sni("loopback.vurolang.example"));
 
     struct Slot { tok: SocketToken, tls: Tls13Stream, is_client: bool, rx: Vec<u8>, exp: usize }
-    let unit = b"VEX-PLT019-TLS13-CHACHA20-POLY1305-AEAD-RECORD-PAYLOAD!";
+    let unit = b"VURO-PLT019-TLS13-CHACHA20-POLY1305-AEAD-RECORD-PAYLOAD!";
     let exp_len = unit.len() * records;
     let mut conns: HashMap<u32, Slot> = HashMap::with_capacity(streams * 2);
     let t0 = now_ns();
@@ -93,7 +93,7 @@ fn run_tls13_reactor_bench(streams: usize, records: usize) -> NetTlsResult<(u64,
     for i in 0..streams {
         let tok = r.tcp_connect_addr(addr, 1000 + i as u64)?;
         r.register_interest(tok, true, true, false, 1000 + i as u64)?;
-        let mut tls = Tls13Stream::new_client("loopback.vex.example", Some(bridge.clone()))?;
+        let mut tls = Tls13Stream::new_client("loopback.vurolang.example", Some(bridge.clone()))?;
         for _ in 0..records { tls.write_plaintext(unit)?; }
         tls.drive_on_reactor(&mut r, tok)?;
         conns.insert(tok.index(), Slot { tok, tls, is_client: true, rx: Vec::with_capacity(exp_len), exp: exp_len });
@@ -179,7 +179,7 @@ fn main() {
                     backend, peak, tls_b, tls_ns as f64 / 1e6, ssrf_n, roots, r1.peer_count, r1.trace_sha256_hex()
                 );
             } else {
-                println!("VEX_ASYNC_NET_TLS_SELF_TEST_OK backend={:?} sockets={} tls13_bytes={} ssrf={} dst_trace={}", backend, peak, tls_b, ssrf_n, r1.trace_sha256_hex());
+                println!("VURO_ASYNC_NET_TLS_SELF_TEST_OK backend={:?} sockets={} tls13_bytes={} ssrf={} dst_trace={}", backend, peak, tls_b, ssrf_n, r1.trace_sha256_hex());
             }
         }
         "dst-replay" => {

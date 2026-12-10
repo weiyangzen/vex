@@ -291,10 +291,10 @@ mod tests {
         assert!(p.set_env_override("SAFE_KEY", "bad\0val").is_err());
 
         p.allow_read_path("/usr/share").expect("valid read path");
-        p.allow_write_path("/tmp/vex_work").expect("valid write path");
-        p.set_env_override("VEX_WORKER_ID", "42").expect("valid env");
+        p.allow_write_path("/tmp/vuro_work").expect("valid write path");
+        p.set_env_override("VURO_WORKER_ID", "42").expect("valid env");
         let env = p.scrubbed_environment().expect("scrubbed env");
-        assert!(env.iter().any(|(k, v)| k == "VEX_WORKER_ID" && v == "42"));
+        assert!(env.iter().any(|(k, v)| k == "VURO_WORKER_ID" && v == "42"));
         assert!(!env.iter().any(|(k, _)| k.starts_with("DYLD_") || k.starts_with("LD_")));
     }
 }

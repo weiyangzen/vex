@@ -1,5 +1,5 @@
 {
-  "schema_version": "vex-web-plug-receipt/v1",
+  "schema_version": "vuro-web-plug-receipt/v1",
   "timestamp_utc": "2026-12-08T04:46:14.110Z",
   "host": {
     "hostname": "sansha-B850-EAGLE-WIFI7-ICE",

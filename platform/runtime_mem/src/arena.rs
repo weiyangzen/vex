@@ -84,7 +84,7 @@ impl Arena {
 
     pub fn with_capacity(initial_bytes: usize) -> Self {
         let first = Slab::new(initial_bytes.max(CACHE_LINE_ALIGN), CACHE_LINE_ALIGN)
-            .expect("failed to allocate initial VEX Arena slab");
+            .expect("failed to allocate initial VURO Arena slab");
         Self { slabs: vec![first], active_slab: 0, total_allocated: 0, epoch: 0 }
     }
 

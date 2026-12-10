@@ -1,19 +1,19 @@
-//! Unit & HIR-Sensitivity Tests for `vex-shader-dogfood`.
+//! Unit & HIR-Sensitivity Tests for `vuro-shader-dogfood`.
 //!
 //! Verifies:
-//! 1. Both real `.vx` shaders (`w7_stencil_vsearch.vx`, `body_step_gpu.vx`) compile through
-//!    `vex-v12` -> `HirV12Program` -> PTX (`sm_86`) + WGSL + binary SPIR-V 1.3 (`.spv`).
+//! 1. Both real `.vuro` shaders (`w7_stencil_vsearch.vuro`, `body_step_gpu.vuro`) compile through
+//!    `vuro-v12` -> `HirV12Program` -> PTX (`sm_86`) + WGSL + binary SPIR-V 1.3 (`.spv`).
 //! 2. Structural SPIR-V 1.3 binary validator catches corruption and verifies entry points,
 //!    `LocalSize`, and embedded `OpConstant` payloads.
 //! 3. HIR-Sensitivity proofs: mutating `@shader(workgroup = N)`, SAXPY alpha, stencil weights,
-//!    predicate thresholds, expressions, and kernel names in `.vx` source propagates directly
+//!    predicate thresholds, expressions, and kernel names in `.vuro` source propagates directly
 //!    into emitted PTX, WGSL, and SPIR-V binaries (proving single-source-of-truth codegen).
 
 use std::fs;
 use std::path::Path;
 
-use vex_shader_dogfood::{
-    compile_vx_shader, ptx_f32_hex, sha256_hex, validate_spirv_binary, KernelKind,
+use vuro_shader_dogfood::{
+    compile_vuro_shader, ptx_f32_hex, sha256_hex, validate_spirv_binary, KernelKind,
     SPIRV_MAGIC, SPIRV_VERSION_1_3,
 };
 
@@ -24,8 +24,8 @@ fn crate_file(rel: &str) -> String {
 
 #[test]
 fn test_compile_w7_stencil_vsearch_vx_all_three_backends() {
-    let src = crate_file("vx_src/w7_stencil_vsearch.vx");
-    let b = compile_vx_shader("vx_src/w7_stencil_vsearch.vx", &src).expect("compile W7 shader");
+    let src = crate_file("vuro_src/w7_stencil_vsearch.vuro");
+    let b = compile_vuro_shader("vuro_src/w7_stencil_vsearch.vuro", &src).expect("compile W7 shader");
 
     assert_eq!(b.ir.module_name, "gpu::w7_stencil_vsearch");
     assert_eq!(b.ir.kernels.len(), 2);
@@ -69,8 +69,8 @@ fn test_compile_w7_stencil_vsearch_vx_all_three_backends() {
 
 #[test]
 fn test_compile_body_step_gpu_vx_all_three_backends() {
-    let src = crate_file("vx_src/body_step_gpu.vx");
-    let b = compile_vx_shader("vx_src/body_step_gpu.vx", &src).expect("compile body_step_gpu");
+    let src = crate_file("vuro_src/body_step_gpu.vuro");
+    let b = compile_vuro_shader("vuro_src/body_step_gpu.vuro", &src).expect("compile body_step_gpu");
 
     assert_eq!(b.ir.module_name, "gpu::body_step_gpu");
     assert_eq!(b.ir.kernels.len(), 1);
@@ -103,7 +103,7 @@ fn test_compile_body_step_gpu_vx_all_three_backends() {
 
 #[test]
 fn test_hir_sensitivity_w7_constants_and_workgroup_propagate_to_ptx_wgsl_spv() {
-    let base_src = crate_file("vx_src/w7_stencil_vsearch.vx");
+    let base_src = crate_file("vuro_src/w7_stencil_vsearch.vuro");
     let mutated_src = base_src
         .replace("@shader(workgroup = 256)", "@shader(workgroup = 128)")
         .replace("let saxpy_alpha: f32 = 0.625f32;", "let saxpy_alpha: f32 = 0.75f32;")
@@ -112,7 +112,7 @@ fn test_hir_sensitivity_w7_constants_and_workgroup_propagate_to_ptx_wgsl_spv() {
         .replace("let stencil_right: f32 = 0.25f32;", "let stencil_right: f32 = 0.125f32;")
         .replace("fn w7_fused_stencil_vsearch(", "fn w7_mutated_fused(");
 
-    let b = compile_vx_shader("mutated_w7.vx", &mutated_src).expect("compile mutated W7");
+    let b = compile_vuro_shader("mutated_w7.vuro", &mutated_src).expect("compile mutated W7");
 
     // PTX must reflect mutated kernel name, workgroup=128, alpha=0.75, weights=0.125/0.75/0.125
     assert!(b.ptx.contains(".visible .entry w7_mutated_fused("));
@@ -139,13 +139,13 @@ fn test_hir_sensitivity_w7_constants_and_workgroup_propagate_to_ptx_wgsl_spv() {
 
 #[test]
 fn test_hir_sensitivity_body_predicate_expression_and_workgroup() {
-    let base_src = crate_file("vx_src/body_step_gpu.vx");
+    let base_src = crate_file("vuro_src/body_step_gpu.vuro");
     let mutated_src = base_src
         .replace("@shader(workgroup = 256)", "@shader(workgroup = 64)")
         .replace("b.mass > 0.0f32", "b.mass > 2.5f32")
         .replace("b.x += b.vx * dt;", "b.x += b.vx * dt * 1.5f32;");
 
-    let b = compile_vx_shader("mutated_body.vx", &mutated_src).expect("compile mutated body");
+    let b = compile_vuro_shader("mutated_body.vuro", &mutated_src).expect("compile mutated body");
 
     assert!(b.ptx.contains(".reqntid 64, 1, 1"));
     assert!(b.ptx.contains(&ptx_f32_hex(2.5f32)));
@@ -172,8 +172,8 @@ fn test_spirv_validator_rejects_corrupt_streams_and_sha256_kat() {
     assert!(validate_spirv_binary(&bad).is_err());
 
     // Tamper a real SPIR-V binary's instruction word count -> must fail
-    let src = crate_file("vx_src/body_step_gpu.vx");
-    let mut spv = compile_vx_shader("body.vx", &src).unwrap().spv;
+    let src = crate_file("vuro_src/body_step_gpu.vuro");
+    let mut spv = compile_vuro_shader("body.vuro", &src).unwrap().spv;
     spv[22] = 0xFF; // corrupt word count of first instruction
     spv[23] = 0xFF;
     assert!(validate_spirv_binary(&spv).is_err());

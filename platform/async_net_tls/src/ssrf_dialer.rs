@@ -2,8 +2,8 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
-use vex_os_sandbox::SandboxPolicy;
-use vex_pal::clock::{fill_random, now_ns};
+use vuro_os_sandbox::SandboxPolicy;
+use vuro_pal::clock::{fill_random, now_ns};
 
 use crate::crypto::{SHA256_LEN, constant_time_eq, hmac_sha256};
 use crate::reactor::{NetReactor, SocketToken};

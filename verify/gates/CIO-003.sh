@@ -5,8 +5,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 EDGE_DIR="$REPO_ROOT/targets/cpu_io/edge_pack"
 GATE_PATH="$REPO_ROOT/verify/gates/CIO-003.sh"
 RECEIPT_LOCAL="$EDGE_DIR/w1_w2_w4_receipt_sansha249.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 SOURCE_REV="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo 'unknown')"
 
 echo "=== [CIO-003] Cold-Start Binary Layout, Dead-Strip Packaging & 1,000-Sandbox RSS Density Gate ==="
@@ -19,7 +19,7 @@ for f in \
   "$EDGE_DIR/src/elf_audit.rs" \
   "$EDGE_DIR/src/builder.rs" \
   "$EDGE_DIR/src/main.rs" \
-  "$EDGE_DIR/c_src/vex_edge_rt.h" \
+  "$EDGE_DIR/c_src/vuro_edge_rt.h" \
   "$EDGE_DIR/c_src/w1_cold_start.c" \
   "$EDGE_DIR/c_src/w2_worker.c" \
   "$EDGE_DIR/c_src/w2_memory_density.c" \
@@ -72,7 +72,7 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 # 5. Local unit/integration tests + local smoke build & Node checksum parity for W1 and W2
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$EDGE_DIR/Cargo.toml" --release -- --nocapture
 RUSTFLAGS="-D warnings" cargo build --manifest-path "$EDGE_DIR/Cargo.toml" --release
-LOCAL_PACKER="$EDGE_DIR/target/release/vex-edge-pack"
+LOCAL_PACKER="$EDGE_DIR/target/release/vuro-edge-pack"
 LOCAL_BINS="$EDGE_DIR/target/edge_bins"
 "$LOCAL_PACKER" pack --repo-root "$REPO_ROOT" --out-dir "$LOCAL_BINS" --skip-w4
 
@@ -117,25 +117,25 @@ NODE_BIN="$HOME/opt/node22/bin/node"
 
 echo "[LINUX] $(uname -srm) | nproc=$(nproc) | $(rustc --version) | $(clang --version | head -n 1) | node $($NODE_BIN --version)"
 
-# Ensure platform staticlibs and `vex` compiler exist for REAL MLIR-20 W4 compilation.
-if [[ ! -f "$PLAT/runtime_mem/target/release/libvex_runtime_mem.a" ]]; then
+# Ensure platform staticlibs and `vuro` compiler exist for REAL MLIR-20 W4 compilation.
+if [[ ! -f "$PLAT/runtime_mem/target/release/libvuro_runtime_mem.a" ]]; then
   cargo build --manifest-path "$PLAT/runtime_mem/Cargo.toml" --release --quiet
 fi
-if [[ ! -f "$PLAT/pal/target/release/libvex_pal.a" ]]; then
+if [[ ! -f "$PLAT/pal/target/release/libvuro_pal.a" ]]; then
   cargo build --manifest-path "$PLAT/pal/Cargo.toml" --release --quiet
 fi
-if [[ ! -x "$PLAT/mlir_backend/target/release/vex" ]]; then
-  cargo build --manifest-path "$PLAT/mlir_backend/Cargo.toml" --release --bin vex --quiet
+if [[ ! -x "$PLAT/mlir_backend/target/release/vuro" ]]; then
+  cargo build --manifest-path "$PLAT/mlir_backend/Cargo.toml" --release --bin vuro --quiet
 fi
 
-# Test and build vex-edge-pack on Linux.
+# Test and build vuro-edge-pack on Linux.
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$EDGE/Cargo.toml" --release -- --nocapture
 RUSTFLAGS="-D warnings" cargo build --manifest-path "$EDGE/Cargo.toml" --release
 
 # Pack stripped W1_cold_start, W2_worker, W2_memory_density, and REAL MLIR-20 W4_ecs_soa.
 rm -rf "$BINS"
 mkdir -p "$BINS"
-"$EDGE/target/release/vex-edge-pack" pack \
+"$EDGE/target/release/vuro-edge-pack" pack \
   --repo-root "$WORK_ROOT" \
   --out-dir "$BINS" \
   --with-w4 \
@@ -148,13 +148,13 @@ readelf -S -W "$BINS/W1_cold_start"
 readelf -S -W "$BINS/W2_worker"
 
 # Quick parity smoke on Linux before full N=7 paired ABBA/BAAB oracle.
-"$EDGE/target/release/vex-edge-pack" verify-parity \
+"$EDGE/target/release/vuro-edge-pack" verify-parity \
   --repo-root "$WORK_ROOT" \
   --bin-dir "$BINS" \
   --node-bin "$NODE_BIN"
 
 # Execute serialized B3_STATS=on paired ABBA/BAAB full oracle (N=7 pairs) under flock.
-flock /tmp/vex_bench.lock python3 "$WORK_ROOT/verify/oracle/runner.py" \
+flock /tmp/vuro_bench.lock python3 "$WORK_ROOT/verify/oracle/runner.py" \
   --compare "$BINS" \
   --workloads W1,W2,W4 \
   --mode full \
@@ -218,12 +218,12 @@ for wid, (req, unit) in targets.items():
     if wid == "W2":
         sec = w.get("secondary_metrics", {})
         if "per_instance_pss_kb" in sec:
-            vp = sec["per_instance_pss_kb"]["vex_candidate"]["mean"]
+            vp = sec["per_instance_pss_kb"]["vuro_candidate"]["mean"]
             np = sec["per_instance_pss_kb"]["v8_node"]["mean"]
-            extra = f" | per-worker PSS: VEX={vp:.1f} KiB vs V8={np:.1f} KiB (1k proj={vp*1000/1024:.1f} MiB)"
+            extra = f" | per-worker PSS: VURO={vp:.1f} KiB vs V8={np:.1f} KiB (1k proj={vp*1000/1024:.1f} MiB)"
     print(
         f"[VERIFIED] {wid}: V8={st['baseline_stats']['mean']:.2f} {unit} -> "
-        f"VEX={st['candidate_stats']['mean']:.2f} {unit} "
+        f"VURO={st['candidate_stats']['mean']:.2f} {unit} "
         f"| Geomean={gm:.3f}x 95% CI=[{ci_lo:.3f}x, {ci_hi:.3f}x] >= {req:.1f}x{extra}"
     )
 PY

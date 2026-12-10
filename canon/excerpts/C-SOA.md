@@ -18,7 +18,7 @@ Nova replaces traditional pointer-graph heaps and NaN-boxing with **homogeneous,
 
 ## How to apply
 
-### Conditions & Governed VEX Rules
+### Conditions & Governed VURO Rules
 1. **Language Spec & Handle Safety (`PLT-002`)**:
    - Define `Handle<T>` as a typed, non-zero 32-bit index (or `(index: u32, gen: u32)` when generational safety is required for `Pool<T>`, reserving `NonZeroU32` niche so `Option<RawIndex<T>>` stays 4 bytes as in `nova_vm/src/heap/indexes.rs:68-70`).
    - Specify `Pool<T>` (generational free-list typed slab) and `Table<T>` (dense columnar SoA slab) as first-class value-owned containers whose handles never carry Rust lifetime parameters `'a`, replacing raw pointer graphs.
@@ -28,9 +28,9 @@ Nova replaces traditional pointer-graph heaps and NaN-boxing with **homogeneous,
    - Apply Nova's **object splitting** principle: keep hot data dense and move optional/cold/overflow attributes (rare metadata, oversized lengths, debug tags) into sentinel-triggered side maps keyed by the 32-bit handle so common instances pay **0 bytes** (`nova_vm/src/heap.rs:73,133-157`, `array_buffer/data.rs:15-57`).
    - Use fixed-size power-of-two slab pools for small variable-length arrays/buffers (`2, 4, 8, 16, ...` as in `ElementArrays`, `nova_vm/src/heap/element_array.rs:91-125,1586-1635`), but tighten size classes above 16 elements to avoid Nova's coarse `2^16 -> 2^24` slack gap.
    - Adopt Nova's 7-byte inline UTF-8 small-string optimization (`SmallString`, `value.rs:115-120`) for native UTF-8 strings (`PLT-004`).
-   - **Intentional VEX Departures**:
-     - Do **not** adopt Nova's tracing/compacting GC (`heap_gc.rs`, `CompactionList`) or dynamic `Value` enum (`value.rs:97-150`): VEX's `dyn_lane=none` keeps scalars strictly unboxed native registers (`i64`/`f64`), and VEX's `Pool<T>/Handle<T>` + Lexical Arena + Perceus FBIP eliminate GC pauses and `O(log S)` handle-shift sweeps completely.
-3. **`VexHIR` Auto-SoA Layout Transform (`PLT-006`)**:
+   - **Intentional VURO Departures**:
+     - Do **not** adopt Nova's tracing/compacting GC (`heap_gc.rs`, `CompactionList`) or dynamic `Value` enum (`value.rs:97-150`): VURO's `dyn_lane=none` keeps scalars strictly unboxed native registers (`i64`/`f64`), and VURO's `Pool<T>/Handle<T>` + Lexical Arena + Perceus FBIP eliminate GC pauses and `O(log S)` handle-shift sweeps completely.
+3. **`VuroHIR` Auto-SoA Layout Transform (`PLT-006`)**:
    - Automatically split homogeneous `Table<Struct>` allocations into single-allocation columnar segments (`SoAVec` model) whenever loops access a strict subset of fields or vectorize with SIMD (`W4`), while respecting Nova's documented cache-line tradeoff (`nova_vm/src/heap/README.md:146-150`): keep tightly co-accessed hot fields grouped if random point lookups dominate.
 4. **SIMD Codecs & 1,000-Sandbox Edge Density (`CIO-002`, `CIO-003`)**:
    - Lay out parsed JSON/HTTP/binary DOM or schema-specialized records in contiguous columnar slabs indexed by 32-bit `NonZeroU32` handles (`CIO-002`) so AVX-512/NEON scans stream linearly without pointer chasing.
@@ -39,7 +39,7 @@ Nova replaces traditional pointer-graph heaps and NaN-boxing with **homogeneous,
 ### Common Misreadings
 - **Misreading**: "Every vector in Nova's `Heap` is already a `SoAVec<T>`." **Correction**: At commit `591bf7ba`, `arrays`, `maps`, `sets`, `finalization_registries`, and GC `CompactionList.shifts` use `SoAVec<T>`, while `objects`, `array_buffers`, `typed_arrays`, and `ecmascript_functions` use homogeneous AoS `Vec<T>` (`nova_vm/src/heap.rs:71-165`, `heap_bits.rs:1345-1347`). Both type segregation (homogeneous arenas) and intra-struct column splitting (`SoAVec`) matter independently.
 - **Misreading**: "SoA is always faster than AoS for every access pattern." **Correction**: Nova's own heap design doc warns that splitting co-accessed fields (e.g., array length vs capacity/pointer) forces loading multiple cache lines in parallel on single-object lookups (`nova_vm/src/heap/README.md:146-150`).
-- **Misreading**: "MPL-2.0 allows copying Nova Rust source files verbatim into an Apache-2.0/MIT VEX crate." **Correction**: MPL-2.0 is file-level copyleft; VEX extracts **architectural patterns and invariants only** (`mode: extracted`), writing all VEX Rust/MLIR code clean-room from scratch.
+- **Misreading**: "MPL-2.0 allows copying Nova Rust source files verbatim into an Apache-2.0/MIT VURO crate." **Correction**: MPL-2.0 is file-level copyleft; VURO extracts **architectural patterns and invariants only** (`mode: extracted`), writing all VURO Rust/MLIR code clean-room from scratch.
 
 ### Compliance Verification
 - Assert `size_of::<RawHandle<T>>() == 4` and `size_of::<Option<RawHandle<T>>>() == 4` (and `size_of::<Handle<T>>() == 8` with 32-bit generation) at compile time in `platform/runtime_mem/` (`PLT-004`).
@@ -61,4 +61,4 @@ Nova replaces traditional pointer-graph heaps and NaN-boxing with **homogeneous,
   - `nova_vm/src/ecmascript/builtins/array_buffer/data.rs:11-105,180-206`
   - `nova_vm/src/ecmascript/builtins/map/data.rs:22-55`
   - `nova_vm/src/ecmascript/types/language/value.rs:56-160,398-401`
-- **Authority scope**: Nova is the premier production Rust implementation proving data-oriented SoA heap segregation, 32-bit `NonZeroU32` handles, and aggressive hot/cold object splitting in a full language runtime; extracting its layout invariants while stripping tracing GC and dynamic tagging directly governs VEX's `PLT-004`, `PLT-006`, `CIO-002`, and `CIO-003`.
+- **Authority scope**: Nova is the premier production Rust implementation proving data-oriented SoA heap segregation, 32-bit `NonZeroU32` handles, and aggressive hot/cold object splitting in a full language runtime; extracting its layout invariants while stripping tracing GC and dynamic tagging directly governs VURO's `PLT-004`, `PLT-006`, `CIO-002`, and `CIO-003`.

@@ -1,26 +1,26 @@
-//! Integration suite for `vex-ffi-wasm` (CIO-004):
-//! C11/Rust ABI layout parity, 1M-element zero-copy column/Table/VexStr/Handle/IO roundtrips,
-//! WIT parser + `.vx`/C11 dual codegen, Canonical ABI fuzz + safety bounds, and real `wasm32` emission.
+//! Integration suite for `vuro-ffi-wasm` (CIO-004):
+//! C11/Rust ABI layout parity, 1M-element zero-copy column/Table/VuroStr/Handle/IO roundtrips,
+//! WIT parser + `.vuro`/C11 dual codegen, Canonical ABI fuzz + safety bounds, and real `wasm32` emission.
 
 use std::ffi::{c_char, c_int, c_void, CString};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use vex_ffi_wasm::c_abi_bridge::{
-    vex_ffi_abi_layout_check, vex_ffi_handle_pack_roundtrip, vex_ffi_io_fixed_slice_roundtrip,
-    vex_ffi_str_validate_zero_copy, VEX_FFI_ERR_INVALID_UTF8, VEX_FFI_ERR_MISALIGNED,
+use vuro_ffi_wasm::c_abi_bridge::{
+    vuro_ffi_abi_layout_check, vuro_ffi_handle_pack_roundtrip, vuro_ffi_io_fixed_slice_roundtrip,
+    vuro_ffi_str_validate_zero_copy, VURO_FFI_ERR_INVALID_UTF8, VURO_FFI_ERR_MISALIGNED,
 };
-use vex_ffi_wasm::{
-    build_minimal_wasm_module, compile_c_to_wasm32, emit_c_abi_header, emit_vex_stubs,
+use vuro_ffi_wasm::{
+    build_minimal_wasm_module, compile_c_to_wasm32, emit_c_abi_header, emit_vuro_stubs,
     find_wasm32_toolchain, flatten_value, lift_from_memory, lower_alloc, lower_to_memory,
-    parse_wit, size_of_type, unflatten_value, validate_vex_syntax, validate_wasm_binary,
-    CanonValue, LinearMemory, TypeRegistry, VexErrorC, VexHandleC, VexSliceF64, VexSliceU8,
-    VexTableView, WasmExportKind, WasmValType, WitType, VEX_SLICE_FLAG_UTF8, WASM_MAGIC,
+    parse_wit, size_of_type, unflatten_value, validate_vuro_syntax, validate_wasm_binary,
+    CanonValue, LinearMemory, TypeRegistry, VuroErrorC, VuroHandleC, VuroSliceF64, VuroSliceU8,
+    VuroTableView, WasmExportKind, WasmValType, WitType, VURO_SLICE_FLAG_UTF8, WASM_MAGIC,
     WASM_VERSION_1,
 };
-use vex_io_runtime::FixedBufferSlab;
-use vex_pal::clock;
-use vex_runtime_mem::{ColType, ColumnSlab, Pool, SoaTable, VexStr, CACHE_LINE_ALIGN};
+use vuro_io_runtime::FixedBufferSlab;
+use vuro_pal::clock;
+use vuro_runtime_mem::{ColType, ColumnSlab, Pool, SoaTable, VuroStr, CACHE_LINE_ALIGN};
 
 extern "C" {
     fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
@@ -34,7 +34,7 @@ impl DynLib {
     fn compile_plugin(tag: &str) -> Self {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let ext = if cfg!(target_os = "macos") { "dylib" } else { "so" };
-        let out = std::env::temp_dir().join(format!("vex_plugin_{}_{tag}.{ext}", std::process::id()));
+        let out = std::env::temp_dir().join(format!("vuro_plugin_{}_{tag}.{ext}", std::process::id()));
         let cc = std::env::var("CC").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| {
             if Path::new("/usr/lib/llvm-20/bin/clang-20").exists() { "/usr/lib/llvm-20/bin/clang-20".into() } else { "clang".into() }
         });
@@ -68,9 +68,9 @@ impl Drop for DynLib {
 #[test]
 fn abi_layout_parity_c11_and_rust() {
     let lib = DynLib::compile_plugin("abi");
-    let report: unsafe extern "C" fn(*mut u64, *mut u64) -> VexErrorC = unsafe { lib.sym("plugin_c_abi_layout_report") };
+    let report: unsafe extern "C" fn(*mut u64, *mut u64) -> VuroErrorC = unsafe { lib.sym("plugin_c_abi_layout_report") };
     let (mut rsz, mut ral, mut csz, mut cal) = ([0u64; 5], [0u64; 5], [0u64; 5], [0u64; 5]);
-    assert!(unsafe { vex_ffi_abi_layout_check(rsz.as_mut_ptr(), ral.as_mut_ptr()) }.is_ok());
+    assert!(unsafe { vuro_ffi_abi_layout_check(rsz.as_mut_ptr(), ral.as_mut_ptr()) }.is_ok());
     assert!(unsafe { report(csz.as_mut_ptr(), cal.as_mut_ptr()) }.is_ok());
     assert_eq!((rsz, ral), (csz, cal));
     assert_eq!((rsz, ral), ([32, 32, 232, 8, 24], [8, 8, 8, 8, 8]));
@@ -79,10 +79,10 @@ fn abi_layout_parity_c11_and_rust() {
 #[test]
 fn zero_copy_1m_column_table_str_handle_and_ns_overhead() {
     let lib = DynLib::compile_plugin("zc1m");
-    let scale_fn: unsafe extern "C" fn(*mut VexSliceF64, f64, f64, *mut f64, *mut usize) -> VexErrorC = unsafe { lib.sym("plugin_scale_f64_inplace") };
-    let table_fn: unsafe extern "C" fn(*mut VexTableView, u32, u32, f64, *mut f64, *mut usize, *mut usize) -> VexErrorC = unsafe { lib.sym("plugin_table_axpy_masked") };
-    let str_fn: unsafe extern "C" fn(*const VexSliceU8, *mut u64, *mut u64, *mut usize) -> VexErrorC = unsafe { lib.sym("plugin_utf8_scan_zero_copy") };
-    let handle_fn: unsafe extern "C" fn(VexHandleC) -> VexHandleC = unsafe { lib.sym("plugin_handle_echo") };
+    let scale_fn: unsafe extern "C" fn(*mut VuroSliceF64, f64, f64, *mut f64, *mut usize) -> VuroErrorC = unsafe { lib.sym("plugin_scale_f64_inplace") };
+    let table_fn: unsafe extern "C" fn(*mut VuroTableView, u32, u32, f64, *mut f64, *mut usize, *mut usize) -> VuroErrorC = unsafe { lib.sym("plugin_table_axpy_masked") };
+    let str_fn: unsafe extern "C" fn(*const VuroSliceU8, *mut u64, *mut u64, *mut usize) -> VuroErrorC = unsafe { lib.sym("plugin_utf8_scan_zero_copy") };
+    let handle_fn: unsafe extern "C" fn(VuroHandleC) -> VuroHandleC = unsafe { lib.sym("plugin_handle_echo") };
     let noop_fn: unsafe extern "C" fn(u64) -> u64 = unsafe { lib.sym("plugin_noop_call") };
 
     // 1. 1M-element 64B-aligned ColumnSlab<f64> zero-copy C mutation (in_ptr == out_ptr)
@@ -90,7 +90,7 @@ fn zero_copy_1m_column_table_str_handle_and_ns_overhead() {
     for (i, slot) in col.as_mut_slice().iter_mut().enumerate() { *slot = (i & 1023) as f64; }
     let in_ptr = col.as_ptr() as usize;
     assert_eq!(in_ptr % CACHE_LINE_ALIGN, 0);
-    let mut view = VexSliceF64::from_column_slab_mut(&mut col);
+    let mut view = VuroSliceF64::from_column_slab_mut(&mut col);
     let (mut c_sum, mut out_ptr) = (0.0f64, 0usize);
     let t0 = clock::now_ns();
     let err = unsafe { scale_fn(&mut view, 2.0, 1.5, &mut c_sum, &mut out_ptr) };
@@ -109,15 +109,15 @@ fn zero_copy_1m_column_table_str_handle_and_ns_overhead() {
         if i % 2 == 1 { tbl.active_mask_mut().clear_bit(i); }
     }
     let (dst_in, src_in) = (tbl.col_ptr_mut(0).unwrap() as usize, tbl.col_ptr_mut(1).unwrap() as usize);
-    let mut tview = VexTableView::from_soa_table(&mut tbl).unwrap();
+    let mut tview = VuroTableView::from_soa_table(&mut tbl).unwrap();
     let (mut tsum, mut dst_out, mut src_out) = (0.0, 0usize, 0usize);
     assert!(unsafe { table_fn(&mut tview, 0, 1, 0.5, &mut tsum, &mut dst_out, &mut src_out) }.is_ok());
     assert_eq!((dst_in, src_in), (dst_out, src_out));
     assert_eq!((tbl.col_slice::<f64>(0).unwrap()[1], tbl.col_slice::<f64>(0).unwrap()[2]), (10.0, 11.0));
 
-    // 3. UTF-8 VexStr zero-copy scan & negative ABI guards
-    let msg = "VEX🚀ZeroCopy-C-ABI-零拷贝";
-    let sview = VexSliceU8::from_vex_str(VexStr::from_str(msg));
+    // 3. UTF-8 VuroStr zero-copy scan & negative ABI guards
+    let msg = "VURO🚀ZeroCopy-C-ABI-零拷贝";
+    let sview = VuroSliceU8::from_vuro_str(VuroStr::from_str(msg));
     let (mut ascii, mut fnv, mut str_out) = (0u64, 0u64, 0usize);
     assert!(unsafe { str_fn(&sview, &mut ascii, &mut fnv, &mut str_out) }.is_ok());
     assert_eq!((str_out, ascii), (msg.as_ptr() as usize, msg.bytes().filter(|&b| b < 0x80).count() as u64));
@@ -125,26 +125,26 @@ fn zero_copy_1m_column_table_str_handle_and_ns_overhead() {
 
     let mut bad_col = view;
     bad_col.ptr = unsafe { (view.ptr as *mut u8).add(8) as *mut f64 };
-    assert_eq!(bad_col.validate().code, VEX_FFI_ERR_MISALIGNED);
+    assert_eq!(bad_col.validate().code, VURO_FFI_ERR_MISALIGNED);
     let bad_utf8 = [0xFFu8, 0xFE, 0x80];
-    let bad_s = VexSliceU8 { ptr: bad_utf8.as_ptr() as *mut u8, len: 3, cap: 3, align_bytes: 1, flags: VEX_SLICE_FLAG_UTF8 };
-    assert_eq!(unsafe { vex_ffi_str_validate_zero_copy(&bad_s, std::ptr::null_mut(), std::ptr::null_mut()) }.code, VEX_FFI_ERR_INVALID_UTF8);
+    let bad_s = VuroSliceU8 { ptr: bad_utf8.as_ptr() as *mut u8, len: 3, cap: 3, align_bytes: 1, flags: VURO_SLICE_FLAG_UTF8 };
+    assert_eq!(unsafe { vuro_ffi_str_validate_zero_copy(&bad_s, std::ptr::null_mut(), std::ptr::null_mut()) }.code, VURO_FFI_ERR_INVALID_UTF8);
 
     // 4. Generational Handle + FixedBufferSlab zero-copy roundtrip
     let mut pool = Pool::<f64>::new();
     let h = pool.alloc(3.14);
-    let hc = VexHandleC::from_handle(h);
+    let hc = VuroHandleC::from_handle(h);
     let mut packed = 0u64;
     assert_eq!(unsafe { handle_fn(hc) }, hc);
-    assert_eq!(unsafe { vex_ffi_handle_pack_roundtrip(h.idx, h.gen, &mut packed) }, hc);
+    assert_eq!(unsafe { vuro_ffi_handle_pack_roundtrip(h.idx, h.gen, &mut packed) }, hc);
     assert_eq!(packed, h.pack_u64());
 
     let mut io_slab = FixedBufferSlab::new(2, 512, true).unwrap();
     let lease = io_slab.acquire().unwrap();
-    let mut io_slice = VexSliceU8::from_io_buffer_lease(&mut io_slab, lease).unwrap();
+    let mut io_slice = VuroSliceU8::from_io_buffer_lease(&mut io_slab, lease).unwrap();
     let mut csum = 0u32;
     assert_eq!((io_slice.ptr as usize) % CACHE_LINE_ALIGN, 0);
-    assert!(unsafe { vex_ffi_io_fixed_slice_roundtrip(&mut io_slice, &mut csum) }.is_ok());
+    assert!(unsafe { vuro_ffi_io_fixed_slice_roundtrip(&mut io_slice, &mut csum) }.is_ok());
     assert!(io_slab.release(lease).is_ok());
 
     // 5. Nanosecond C-ABI boundary overhead check (200k calls)
@@ -157,9 +157,9 @@ fn zero_copy_1m_column_table_str_handle_and_ns_overhead() {
 }
 
 #[test]
-fn wit_parse_and_dual_codegen_vex_and_c_abi() {
+fn wit_parse_and_dual_codegen_vuro_and_c_abi() {
     let wit_src = r#"
-        package vex:analytics@1.0.0;
+        package vuro:analytics@1.0.0;
         interface vector-ops {
             enum err-kind { empty-input, length-mismatch, numeric-overflow }
             record sample-point { id: u64, weight: f32, value: f64, valid: bool, tag: string }
@@ -167,21 +167,21 @@ fn wit_parse_and_dual_codegen_vex_and_c_abi() {
             find-peak: func(samples: list<sample-point>) -> option<sample-point>;
             summarize: func(count: s64, delta: s32, flags: u32) -> string;
         }
-        world vex-worker { export vector-ops; }
+        world vuro-worker { export vector-ops; }
     "#;
     let doc = parse_wit(wit_src).unwrap();
     assert_eq!((doc.package.as_ref().unwrap().version.as_deref(), doc.interfaces.len(), doc.worlds.len()), (Some("1.0.0"), 1, 1));
 
-    let vx = emit_vex_stubs(&doc);
-    let summary = validate_vex_syntax(&vx).expect("emitted .vx failed grammar check");
-    assert_eq!((summary.module_path.as_str(), summary.struct_count, summary.fn_count), ("wit::vex::analytics", 3, 6));
+    let vx = emit_vuro_stubs(&doc);
+    let summary = validate_vuro_syntax(&vx).expect("emitted .vuro failed grammar check");
+    assert_eq!((summary.module_path.as_str(), summary.struct_count, summary.fn_count), ("wit::vuro::analytics", 3, 6));
     assert!(vx.contains("Slice<f64>") && vx.contains("Option<SamplePoint>") && vx.contains("effect(io)"));
 
     let hdr = emit_c_abi_header(&doc);
-    let hdr_path = std::env::temp_dir().join(format!("vex_wit_gen_{}.h", std::process::id()));
-    let tu_path = std::env::temp_dir().join(format!("vex_wit_gen_{}.c", std::process::id()));
+    let hdr_path = std::env::temp_dir().join(format!("vuro_wit_gen_{}.h", std::process::id()));
+    let tu_path = std::env::temp_dir().join(format!("vuro_wit_gen_{}.c", std::process::id()));
     std::fs::write(&hdr_path, &hdr).unwrap();
-    std::fs::write(&tu_path, format!("#include \"{}\"\nint chk(void){{ vex_analytics_sample_point s={{0}}; return (int)s.id; }}\n", hdr_path.file_name().unwrap().to_str().unwrap())).unwrap();
+    std::fs::write(&tu_path, format!("#include \"{}\"\nint chk(void){{ vuro_analytics_sample_point s={{0}}; return (int)s.id; }}\n", hdr_path.file_name().unwrap().to_str().unwrap())).unwrap();
     let cc = if Path::new("/usr/lib/llvm-20/bin/clang-20").exists() { "/usr/lib/llvm-20/bin/clang-20" } else { "clang" };
     let out = Command::new(cc).args(["-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-fsyntax-only", "-I"]).arg(std::env::temp_dir()).arg(&tu_path).output().unwrap();
     let _ = std::fs::remove_file(&hdr_path);
@@ -211,7 +211,7 @@ fn canonical_abi_roundtrip_fuzz_and_bounds_safety() {
     "#).unwrap();
     let reg = TypeRegistry::from_interface(&doc.interfaces[0]);
     let (env_ty, leaf_ty) = (WitType::Named("envelope".into()), WitType::Named("leaf".into()));
-    let utf8_pool = ["", "vex", "VEX🚀零GC", "αβγδεζηθ", "Canonical-ABI-2026-你好世界!"];
+    let utf8_pool = ["", "vuro", "VURO🚀零GC", "αβγδεζηθ", "Canonical-ABI-2026-你好世界!"];
 
     let mut rng = SplitMix64(0xC104_2026_CAFE_BABE);
     for iter in 0..256 {
@@ -262,27 +262,27 @@ fn canonical_abi_roundtrip_fuzz_and_bounds_safety() {
 #[test]
 fn wasm32_binary_emission_and_validator() {
     let synth = build_minimal_wasm_module(&[
-        ("vex_add", vec![WasmValType::I32, WasmValType::I32], vec![WasmValType::I32], vec![0x20, 0x00, 0x20, 0x01, 0x6A]),
-        ("vex_scale", vec![WasmValType::F64, WasmValType::F64], vec![WasmValType::F64], vec![0x20, 0x00, 0x20, 0x01, 0xA2]),
+        ("vuro_add", vec![WasmValType::I32, WasmValType::I32], vec![WasmValType::I32], vec![0x20, 0x00, 0x20, 0x01, 0x6A]),
+        ("vuro_scale", vec![WasmValType::F64, WasmValType::F64], vec![WasmValType::F64], vec![0x20, 0x00, 0x20, 0x01, 0xA2]),
     ]);
     assert_eq!((&synth[0..4], &synth[4..8]), (&WASM_MAGIC[..], &WASM_VERSION_1[..]));
     let parsed = validate_wasm_binary(&synth).unwrap();
-    assert!(parsed.has_export("memory", WasmExportKind::Memory) && parsed.has_export("vex_add", WasmExportKind::Func) && parsed.has_export("vex_scale", WasmExportKind::Func));
+    assert!(parsed.has_export("memory", WasmExportKind::Memory) && parsed.has_export("vuro_add", WasmExportKind::Func) && parsed.has_export("vuro_scale", WasmExportKind::Func));
 
-    let req = std::env::var("VEX_REQUIRE_WASM32").as_deref() == Ok("1");
+    let req = std::env::var("VURO_REQUIRE_WASM32").as_deref() == Ok("1");
     let Some((cc, _)) = find_wasm32_toolchain() else {
-        assert!(!req, "VEX_REQUIRE_WASM32=1 set, but wasm32 clang/wasm-ld unavailable");
-        println!("[INFO] Local host lacks wasm-ld; real wasm32 emission enforced on sansha-249 (VEX_REQUIRE_WASM32=1)");
+        assert!(!req, "VURO_REQUIRE_WASM32=1 set, but wasm32 clang/wasm-ld unavailable");
+        println!("[INFO] Local host lacks wasm-ld; real wasm32 emission enforced on sansha-249 (VURO_REQUIRE_WASM32=1)");
         return;
     };
-    let doc = parse_wit("package vex:wasmkernel@1.0.0; interface math { enum status { ok, invalid } dot-f64: func(a: list<f64>, b: list<f64>) -> f64; classify: func(v: f64) -> status; }").unwrap();
+    let doc = parse_wit("package vuro:wasmkernel@1.0.0; interface math { enum status { ok, invalid } dot-f64: func(a: list<f64>, b: list<f64>) -> f64; classify: func(v: f64) -> status; }").unwrap();
     let tmp = std::env::temp_dir();
-    let hname = format!("vex_w32_wit_{}.h", std::process::id());
-    let (hpath, wpath) = (tmp.join(&hname), tmp.join(format!("vex_w32_kernel_{}.wasm", std::process::id())));
+    let hname = format!("vuro_w32_wit_{}.h", std::process::id());
+    let (hpath, wpath) = (tmp.join(&hname), tmp.join(format!("vuro_w32_kernel_{}.wasm", std::process::id())));
     std::fs::write(&hpath, emit_c_abi_header(&doc)).unwrap();
     let wasm_c = format!(r#"
 #include "{hname}"
-#include "vex_ffi.h"
+#include "vuro_ffi.h"
 static uint8_t heap_buf[65536];
 static uint32_t heap_off = 64u;
 void *cabi_realloc(void *old_ptr, uint32_t old_size, uint32_t align, uint32_t new_size) {{
@@ -291,13 +291,13 @@ void *cabi_realloc(void *old_ptr, uint32_t old_size, uint32_t align, uint32_t ne
     if (p + new_size > sizeof(heap_buf)) return (void *)0;
     heap_off = p + new_size; return &heap_buf[p];
 }}
-double vex_wasmkernel_math_dot_f64(vex_wasmkernel_list_f64 a, vex_wasmkernel_list_f64 b) {{
+double vuro_wasmkernel_math_dot_f64(vuro_wasmkernel_list_f64 a, vuro_wasmkernel_list_f64 b) {{
     uint32_t n = a.len < b.len ? a.len : b.len; double s = 0.0;
     for (uint32_t i = 0u; i < n; ++i) s += a.ptr[i] * b.ptr[i];
     return s;
 }}
-vex_wasmkernel_status vex_wasmkernel_math_classify(double v) {{
-    return (v >= 0.0) ? VEX_WASMKERNEL_STATUS_OK : VEX_WASMKERNEL_STATUS_INVALID;
+vuro_wasmkernel_status vuro_wasmkernel_math_classify(double v) {{
+    return (v >= 0.0) ? VURO_WASMKERNEL_STATUS_OK : VURO_WASMKERNEL_STATUS_INVALID;
 }}
 "#);
     let inc = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("include");
@@ -306,8 +306,8 @@ vex_wasmkernel_status vex_wasmkernel_math_classify(double v) {{
     let _ = std::fs::remove_file(&wpath);
     assert_eq!((&bytes[0..4], &bytes[4..8]), (&WASM_MAGIC[..], &WASM_VERSION_1[..]));
     assert!(m.has_export("memory", WasmExportKind::Memory) && m.has_export("cabi_realloc", WasmExportKind::Func));
-    assert!(m.has_export("vex_wasmkernel_math_dot_f64", WasmExportKind::Func) && m.has_export("vex_wasmkernel_math_classify", WasmExportKind::Func));
-    let sig = m.export_signature("vex_wasmkernel_math_classify").unwrap();
+    assert!(m.has_export("vuro_wasmkernel_math_dot_f64", WasmExportKind::Func) && m.has_export("vuro_wasmkernel_math_classify", WasmExportKind::Func));
+    let sig = m.export_signature("vuro_wasmkernel_math_classify").unwrap();
     assert_eq!((sig.params.as_slice(), sig.results.as_slice()), (&[WasmValType::F64][..], &[WasmValType::I32][..]));
     println!("[OK] Real wasm32 binary emitted via {} ({} bytes, exports={:?})", cc.display(), bytes.len(), m.exported_functions());
 }

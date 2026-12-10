@@ -1,5 +1,5 @@
 {
-  "schema_version": "vex-wave-receipt/v1",
+  "schema_version": "vuro-wave-receipt/v1",
   "wave": "Wave4_M-006_SingleSourceDogfoodAndTranslationValidation",
   "generated_at_utc": "2026-12-08T15:08:13Z",
   "stack_closure": {
@@ -20,15 +20,15 @@
   "formal_certification": {
     "b3elean_stack_cert": "formal/StackCert.lean",
     "b3elean_stack_cert_sha256": "8e420302595400f019e11efb6cd37be6d8bd4e9c34462d7dc88ae58ea3f7cb72",
-    "vex_formal_oracles": [
-      "lean:VexFormal.core_soundness",
-      "lean:VexModel.model_soundness",
-      "lean:VexHirTV.hir_passes_sound"
+    "vuro_formal_oracles": [
+      "lean:VuroFormal.core_soundness",
+      "lean:VuroModel.model_soundness",
+      "lean:VuroHirTV.hir_passes_sound"
     ],
     "theorem_counts": {
-      "VexFormal": 18,
-      "VexModel": 47,
-      "VexHirTV": 37
+      "VuroFormal": 18,
+      "VuroModel": 47,
+      "VuroHirTV": 37
     },
     "total_public_theorems": 102,
     "sorry_count": 0,
@@ -87,8 +87,8 @@
     ],
     "elapsed_speedup_geomean": 513.903338,
     "v8_elapsed_ms_mean": 83.893757,
-    "vex_kernel_ms_mean": 0.120386,
-    "vex_wall_ms_mean": 251.941629,
+    "vuro_kernel_ms_mean": 0.120386,
+    "vuro_wall_ms_mean": 251.941629,
     "v8_wall_ms_mean": 179.751629
   },
   "wave4_dogfood_mig005": {

@@ -1,24 +1,24 @@
 [package]
-name = "vex-async-net-tls"
+name = "vuro-async-net-tls"
 version = "0.1.0"
 edition = "2021"
-description = "VEX production multi-op async network & TLS 1.3 reactor (io_uring/epoll/kqueue/IOCP + TLS 1.3 ChaCha20-Poly1305/HKDF-SHA256 + SSRF-pinned DNS + DST deterministic replay)"
+description = "VURO production multi-op async network & TLS 1.3 reactor (io_uring/epoll/kqueue/IOCP + TLS 1.3 ChaCha20-Poly1305/HKDF-SHA256 + SSRF-pinned DNS + DST deterministic replay)"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_async_net_tls"
+name = "vuro_async_net_tls"
 path = "src/lib.rs"
 crate-type = ["rlib", "staticlib"]
 
 [[bin]]
-name = "vex-net-reactor"
+name = "vuro-net-reactor"
 path = "src/main.rs"
 
 [dependencies]
-vex-pal = { path = "../pal" }
-vex-hardening = { path = "../hardening" }
-vex-host-abi-v2 = { path = "../host_abi_v2" }
-vex-os-sandbox = { path = "../os_sandbox" }
+vuro-pal = { path = "../pal" }
+vuro-hardening = { path = "../hardening" }
+vuro-host-abi-v2 = { path = "../host_abi_v2" }
+vuro-os-sandbox = { path = "../os_sandbox" }
 
 [profile.release]
 opt-level = 3

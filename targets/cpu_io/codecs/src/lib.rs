@@ -1,8 +1,8 @@
-//! VEX Compile-Time Schema-Specialized SIMD JSON/HTTP/Binary Codecs &
-//! GB/s AVX-512/AVX2/NEON UTF-8 + BLAKE3 Scan Pipeline (`vex-codecs`).
+//! VURO Compile-Time Schema-Specialized SIMD JSON/HTTP/Binary Codecs &
+//! GB/s AVX-512/AVX2/NEON UTF-8 + BLAKE3 Scan Pipeline (`vuro-codecs`).
 //!
-//! Zero external crate dependencies; built strictly on `vex-pal`,
-//! `vex-runtime-mem` (64B-aligned bump `Arena`), and `vex-io-runtime`.
+//! Zero external crate dependencies; built strictly on `vuro-pal`,
+//! `vuro-runtime-mem` (64B-aligned bump `Arena`), and `vuro-io-runtime`.
 
 pub mod blake3_simd;
 pub mod json_schema;
@@ -26,7 +26,7 @@ impl fmt::Display for CodecError {
             CodecError::InvalidUtf8(p) => write!(f, "invalid UTF-8 near byte {p}"),
             CodecError::InvalidJson(p) => write!(f, "invalid JSON near byte {p}"),
             CodecError::BufferTooSmall => write!(f, "output buffer too small"),
-            CodecError::InvalidBinaryFrame => write!(f, "invalid VEX binary frame"),
+            CodecError::InvalidBinaryFrame => write!(f, "invalid VURO binary frame"),
             CodecError::InvalidHttp => write!(f, "invalid HTTP/1.1 frame"),
         }
     }
@@ -74,7 +74,7 @@ impl Fnv1a64 {
     pub fn hex(&self) -> String { format!("{:016x}", self.h) }
 }
 
-/// Parsed CLI options for VEX oracle benchmark binaries (`--mode fast|full --seed <u32>`).
+/// Parsed CLI options for VURO oracle benchmark binaries (`--mode fast|full --seed <u32>`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BenchOpts { pub is_full: bool, pub seed: u32 }
 

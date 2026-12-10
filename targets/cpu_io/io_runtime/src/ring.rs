@@ -2,17 +2,17 @@
 //! slab (`FixedBufferSlab`), bounded in-flight `OpPool`, and deferred
 //! non-reentrant `CompletedQueue`.
 //!
-//! Backed by `vex_pal::io_poll::CompletionRing` (native Linux `io_uring`,
+//! Backed by `vuro_pal::io_poll::CompletionRing` (native Linux `io_uring`,
 //! macOS `kqueue`, Windows `IOCP`) or deterministic zero-alloc `SimBackend`.
 
 use std::ptr::NonNull;
 use std::slice;
 
-use vex_pal::clock;
-use vex_pal::io_poll::{CompletionRing, IoBackend, IoCompletion, IoOp, RawFdHandle};
-use vex_runtime_mem::{align_up, Arena};
+use vuro_pal::clock;
+use vuro_pal::io_poll::{CompletionRing, IoBackend, IoCompletion, IoOp, RawFdHandle};
+use vuro_runtime_mem::{align_up, Arena};
 
-use crate::{vex_inv, vex_post, vex_pre, IoError, IoResult, StaticPhase, IO_BUFFER_ALIGN, MAX_POOL_SLOTS};
+use crate::{vuro_inv, vuro_post, vuro_pre, IoError, IoResult, StaticPhase, IO_BUFFER_ALIGN, MAX_POOL_SLOTS};
 
 /// Fixed stack harvest batch size for kernel CQE/kevent reaping (`C-TB` Rule 5).
 pub const HARVEST_BATCH: usize = 64;
@@ -57,7 +57,7 @@ impl Default for ReactorConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BufferLease { pub index: u16, pub generation: u16 }
 
-/// Pre-allocated static slab of 64B-aligned I/O buffers built on `vex_runtime_mem::Arena`.
+/// Pre-allocated static slab of 64B-aligned I/O buffers built on `vuro_runtime_mem::Arena`.
 /// Freezes `.Init -> .Static` at construction; zero heap/arena allocations during steady state.
 pub struct FixedBufferSlab {
     arena: Arena,
@@ -82,8 +82,8 @@ impl FixedBufferSlab {
         let total_bytes = aligned_slot.checked_mul(slot_count).ok_or(IoError::InvalidArgument)?;
         let mut arena = Arena::with_capacity(total_bytes);
         let base = arena.alloc_zeroed(total_bytes, IO_BUFFER_ALIGN)?;
-        vex_post!((base.as_ptr() as usize) % IO_BUFFER_ALIGN == 0, "slab base must be 64B-aligned");
-        vex_post!(arena.slab_count() == 1, "fixed buffer slab must fit in 1 static Arena slab");
+        vuro_post!((base.as_ptr() as usize) % IO_BUFFER_ALIGN == 0, "slab base must be 64B-aligned");
+        vuro_post!(arena.slab_count() == 1, "fixed buffer slab must fit in 1 static Arena slab");
 
         let mut free_bits = [0u64; 4];
         for i in 0..slot_count { free_bits[i >> 6] |= 1u64 << (i & 63); }
@@ -105,11 +105,11 @@ impl FixedBufferSlab {
 
     #[inline]
     pub fn check_invariants(&self) {
-        vex_inv!(self.phase == StaticPhase::Static, "slab must remain frozen in Static phase");
-        vex_inv!(self.arena.slab_count() == 1, "static slab arena unexpectedly grew");
-        vex_inv!(self.leased_count <= self.slot_count, "leased_count exceeds slot_count");
+        vuro_inv!(self.phase == StaticPhase::Static, "slab must remain frozen in Static phase");
+        vuro_inv!(self.arena.slab_count() == 1, "static slab arena unexpectedly grew");
+        vuro_inv!(self.leased_count <= self.slot_count, "leased_count exceeds slot_count");
         let free_ones: usize = self.free_bits.iter().map(|w| w.count_ones() as usize).sum();
-        vex_inv!(free_ones + self.leased_count == self.slot_count, "buffer conservation violated");
+        vuro_inv!(free_ones + self.leased_count == self.slot_count, "buffer conservation violated");
     }
 
     #[inline]
@@ -123,7 +123,7 @@ impl FixedBufferSlab {
                 *word &= !(1u64 << bit);
                 self.leased_count += 1;
                 let lease = BufferLease { index: idx as u16, generation: self.generations[idx] };
-                vex_post!((self.slot_ptr_unchecked(idx) as usize) % IO_BUFFER_ALIGN == 0, "64B alignment");
+                vuro_post!((self.slot_ptr_unchecked(idx) as usize) % IO_BUFFER_ALIGN == 0, "64B alignment");
                 return Ok(lease);
             }
         }
@@ -294,7 +294,7 @@ impl OpPool {
     #[inline]
     fn check_invariants(&self) {
         let free_ones: usize = self.free_bits.iter().map(|w| w.count_ones() as usize).sum();
-        vex_inv!(free_ones + self.active_count == self.capacity, "OpPool conservation violated");
+        vuro_inv!(free_ones + self.active_count == self.capacity, "OpPool conservation violated");
     }
 }
 
@@ -348,7 +348,7 @@ pub trait CompletionBackend {
     fn poll_completions(&mut self, out: &mut [IoCompletion]) -> IoResult<usize>;
 }
 
-/// Production OS backend wrapping `vex_pal::io_poll::CompletionRing`.
+/// Production OS backend wrapping `vuro_pal::io_poll::CompletionRing`.
 pub struct PalBackend { ring: CompletionRing }
 
 impl PalBackend {
@@ -502,7 +502,7 @@ impl<B: CompletionBackend> IoReactor<B> {
     #[inline]
     fn monotonic_now_ns(&mut self) -> u64 {
         let cur = clock::now_ns();
-        vex_inv!(cur >= self.last_clock_ns, "OS monotonic clock regressed");
+        vuro_inv!(cur >= self.last_clock_ns, "OS monotonic clock regressed");
         self.last_clock_ns = cur;
         cur
     }
@@ -525,10 +525,10 @@ impl<B: CompletionBackend> IoReactor<B> {
 
     #[inline]
     pub fn check_invariants(&self) {
-        vex_inv!(self.phase == StaticPhase::Static, "reactor left Static phase");
+        vuro_inv!(self.phase == StaticPhase::Static, "reactor left Static phase");
         self.slab.check_invariants();
         self.ops.check_invariants();
-        vex_inv!(self.completed.len() <= COMPLETED_QUEUE_CAP, "completed queue overflow");
+        vuro_inv!(self.completed.len() <= COMPLETED_QUEUE_CAP, "completed queue overflow");
     }
 
     pub fn submit_nop(&mut self, user_tag: u64) -> IoResult<u16> {
@@ -588,7 +588,7 @@ impl<B: CompletionBackend> IoReactor<B> {
     /// Runs one paced completion tick: harvests CQEs into a fixed stack array, enqueues onto the
     /// deferred `CompletedQueue`, and drains callbacks iteratively within `budget_ns`.
     pub fn tick<F: FnMut(CompletedEvent)>(&mut self, min_complete: u32, budget_ns: u64, on_complete: &mut F) -> IoResult<TickReport> {
-        vex_pre!(self.phase == StaticPhase::Static, "tick requires Static phase");
+        vuro_pre!(self.phase == StaticPhase::Static, "tick requires Static phase");
         let mut report = TickReport::default();
 
         let t_kern_start = self.monotonic_now_ns();
@@ -708,12 +708,12 @@ mod tests {
     fn pal_reactor_zero_copy_file_write_read_roundtrip() {
         use std::fs::OpenOptions;
         use std::os::unix::io::AsRawFd;
-        let path = std::env::temp_dir().join(format!("vex_io_reactor_file_{}_{}.bin", std::process::id(), clock::now_ns()));
+        let path = std::env::temp_dir().join(format!("vuro_io_reactor_file_{}_{}.bin", std::process::id(), clock::now_ns()));
         let file = OpenOptions::new().create(true).truncate(true).read(true).write(true).open(&path).unwrap();
         let fd = file.as_raw_fd() as RawFdHandle;
         let mut reactor = IoReactor::new(ReactorConfig::default()).unwrap();
         let (tx, rx) = (reactor.acquire_buffer().unwrap(), reactor.acquire_buffer().unwrap());
-        let msg = b"VEX-CIO-001-ZERO-COPY-FIXED-SLAB-IO-ROUNDTRIP-2026!";
+        let msg = b"VURO-CIO-001-ZERO-COPY-FIXED-SLAB-IO-ROUNDTRIP-2026!";
         reactor.buffer_slice_mut(tx).unwrap()[..msg.len()].copy_from_slice(msg);
 
         reactor.submit_write(fd, tx, msg.len() as u32, 64, 1001).unwrap();

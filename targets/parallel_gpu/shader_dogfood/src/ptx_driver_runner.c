@@ -1,5 +1,5 @@
 /*
- * Minimal CUDA Driver API Runner for VEX .vx -> PTX (sm_86) Dogfood Shaders.
+ * Minimal CUDA Driver API Runner for VURO .vuro -> PTX (sm_86) Dogfood Shaders.
  * Pure C11 linked ONLY with `-lcuda -lm` (zero nvcc, zero .cu kernels).
  */
 

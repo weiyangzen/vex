@@ -1,4 +1,4 @@
-//! Compiled Lean 4 oracle (`vex_model_oracle --step-stdin`) IPC driver,
+//! Compiled Lean 4 oracle (`vuro_model_oracle --step-stdin`) IPC driver,
 //! coverage obligation ledger, and deterministic SplitMix64 PRNG.
 
 use std::collections::BTreeMap;
@@ -133,7 +133,7 @@ pub struct OracleResponse {
     pub state: JsonVal,
 }
 
-/// Persistent child process wrapping `formal/.lake/build/bin/vex_model_oracle --step-stdin`.
+/// Persistent child process wrapping `formal/.lake/build/bin/vuro_model_oracle --step-stdin`.
 pub struct OracleClient {
     child: Child,
     stdin: BufWriter<ChildStdin>,
@@ -143,7 +143,7 @@ pub struct OracleClient {
 
 impl OracleClient {
     pub fn ensure_built(repo_root: &Path) -> Result<PathBuf, String> {
-        let bin = repo_root.join("formal/.lake/build/bin/vex_model_oracle");
+        let bin = repo_root.join("formal/.lake/build/bin/vuro_model_oracle");
         if bin.is_file() {
             return Ok(bin);
         }
@@ -151,13 +151,13 @@ impl OracleClient {
         let home = std::env::var("HOME").unwrap_or_default();
         let path_env = format!("{home}/.elan/bin:{}", std::env::var("PATH").unwrap_or_default());
         let status = Command::new("lake")
-            .args(["build", "vex_model_oracle"])
+            .args(["build", "vuro_model_oracle"])
             .current_dir(&formal_dir)
             .env("PATH", path_env)
             .status()
-            .map_err(|e| format!("failed to spawn `lake build vex_model_oracle`: {e}"))?;
+            .map_err(|e| format!("failed to spawn `lake build vuro_model_oracle`: {e}"))?;
         if !status.success() {
-            return Err(format!("`lake build vex_model_oracle` exited with {status}"));
+            return Err(format!("`lake build vuro_model_oracle` exited with {status}"));
         }
         if !bin.is_file() {
             return Err(format!("oracle binary still missing at {}", bin.display()));

@@ -1,5 +1,5 @@
 //! Strongly-typed Rust protocol models, host traits, deterministic binary/JSON wire codecs,
-//! and constant-time SHA-256/Ed25519 validators for VEX open WIT specifications.
+//! and constant-time SHA-256/Ed25519 validators for VURO open WIT specifications.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -10,9 +10,9 @@ pub const MAX_WIRE_ITEMS: usize = 16_384;
 pub const MAX_WIRE_STRING_BYTES: usize = 1 << 20;
 pub const MAX_JSON_DEPTH: usize = 32;
 
-const HITL_DOMAIN_TAG: &[u8] = b"VEX-HITL-SIGNED-RECEIPT-V1\0";
-const MANIFEST_HASH_TAG: &[u8] = b"VEX-AGENT-CAPABILITY-MANIFEST-V1\0";
-const MANIFEST_SIG_TAG: &[u8] = b"VEX-AGENT-CAPABILITY-MANIFEST-SIG-V1\0";
+const HITL_DOMAIN_TAG: &[u8] = b"VURO-HITL-SIGNED-RECEIPT-V1\0";
+const MANIFEST_HASH_TAG: &[u8] = b"VURO-AGENT-CAPABILITY-MANIFEST-V1\0";
+const MANIFEST_SIG_TAG: &[u8] = b"VURO-AGENT-CAPABILITY-MANIFEST-SIG-V1\0";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CodecError {

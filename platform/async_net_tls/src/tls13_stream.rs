@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::Arc;
-use vex_pal::clock::fill_random;
+use vuro_pal::clock::fill_random;
 
 use crate::crypto::{
     AEAD_KEY_LEN, AEAD_NONCE_LEN, AEAD_TAG_LEN, SHA256_LEN, Sha256, X25519_LEN,

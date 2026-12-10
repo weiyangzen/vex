@@ -13,7 +13,7 @@
   3. `GetBackingStore()` NEVER returns an empty `shared_ptr`, even after detach — callers MUST inspect `WasDetached()` (`:195-196`); `Data()` is only valid while the buffer or `BackingStore` lives (`:56-57,207-208`).
   4. `NewBackingStore(void*, ...)` transfers exclusive ownership: the raw pointer must NEVER be passed to V8 again (`:402-403,620-621`), and `EmptyDeleter` requires manual free ONLY AFTER `Detach()` (`:118-120`).
   5. `ArrayBuffer::Allocator` methods must be thread-safe and MUST NOT call back into V8 (`:247,258-259`).
-- **VEX Gap Classification**: `GAP-CLOSE-NOW` (`PLT-009`, `CIO-005`: zero-copy `ExternalBufferLease` with detach/resize/immutable/shared/on-heap guards); `GAP-LEAN4-OBLIGATION` (`PLT-008`: `SandboxLease` executable state machine for buffer lifetime, views, and detachment); `GAP-DELEGATE-HOST` (`CIO-005`, `MIG-004`: V8 Sandbox page reservation, GC retry inside `NewBackingStore`, JS object internal fields).
+- **VURO Gap Classification**: `GAP-CLOSE-NOW` (`PLT-009`, `CIO-005`: zero-copy `ExternalBufferLease` with detach/resize/immutable/shared/on-heap guards); `GAP-LEAN4-OBLIGATION` (`PLT-008`: `SandboxLease` executable state machine for buffer lifetime, views, and detachment); `GAP-DELEGATE-HOST` (`CIO-005`, `MIG-004`: V8 Sandbox page reservation, GC retry inside `NewBackingStore`, JS object internal fields).
 
 ## How
 
@@ -33,40 +33,40 @@
 - driver: `SharedArrayBuffer`s and `ArrayBuffer` transfers (`postMessage`, Wasm memory, worker threads, async host I/O) outlive individual JS objects and can be aliased across isolates and embedder threads simultaneously.
 - alternatives: Raw `void*` externalization with manual `Externalize()`/`Free()` ownership handoff (V8's legacy model, crbug.com/v8/9908) — worse: rampant use-after-free and double-free bugs whenever GC, `Detach`, and worker threads raced.
 - tradeoff: Allocates a control block per `BackingStore` with atomic refcount increments on `GetBackingStore()`, and `GetBackingStore()` still returns a non-null empty store after detach, requiring explicit `WasDetached()` checks.
-- significance: Directly dictates VEX's `ExternalBufferLease` (`PLT-009`, `CIO-005`): zero-copy N-API interop MUST hold a pinned lease/refcount for the entire duration of native/async/SIMD access rather than caching raw `Data()` pointers across JS turns.
+- significance: Directly dictates VURO's `ExternalBufferLease` (`PLT-009`, `CIO-005`): zero-copy N-API interop MUST hold a pinned lease/refcount for the entire duration of native/async/SIMD access rather than caching raw `Data()` pointers across JS turns.
 - level: V (`include/v8-array-buffer.h:39-44,189-198,206-210`)
 
 ### On-Heap Small `TypedArray` Optimization Exposed via `HasBuffer()` & `GetContents(storage)`
 - driver: Small TypedArrays (`<= 64 B`, e.g., 3D vectors, UUIDs, small crypto hashes) dominate JS workloads; allocating a separate off-heap `BackingStore` + `JSArrayBuffer` per view multiplies malloc overhead and GC pressure.
 - alternatives: Always allocate an off-heap `ArrayBuffer` for every `TypedArray` — worse: regresses small-array allocation throughput and memory density.
 - tradeoff: Calling `ArrayBufferView::GetBuffer()` lazily allocates and promotes the buffer off-heap (requiring JS execution allowance), whereas zero-allocation embedder reads must pass a `>= 64 B` scratch `std::span` to `GetContents()`.
-- significance: Critical trap for `CIO-005` (`vex-napi`): a naive N-API addon assuming every `TypedArray` has a stable off-heap pointer triggers hidden heap allocations or copies; `ExternalBufferLease` must explicitly classify `OnHeapSmall` vs `OffHeapPinned` views!
+- significance: Critical trap for `CIO-005` (`vuro-napi`): a naive N-API addon assuming every `TypedArray` has a stable off-heap pointer triggers hidden heap allocations or copies; `ExternalBufferLease` must explicitly classify `OnHeapSmall` vs `OffHeapPinned` views!
 - level: V (`include/v8-array-buffer.h:487-512`)
 
 ### Keyed Detachment (`[[ArrayBufferDetachKey]]`) & Immutability Blocking Detach
 - driver: Host APIs (WebAssembly linear memory, WebGPU mapped buffers, N-API pinned buffers) wrap memory in an `ArrayBuffer` whose backing pages must NOT be detached by arbitrary user JS (`structuredClone`/`transfer`), while immutable buffers (ES proposal) forbid mutation and detachment alike.
 - alternatives: Unconditional `Detach()` without keys — worse: lets untrusted JS detach Wasm memory or in-flight DMA/GPU buffers out from under native code, causing UAF or spec violations.
 - tradeoff: Embedders must pass matching keys and check `Maybe<bool>` (`V8_WARN_UNUSED_RESULT`) because `Detach(key)` fails cleanly (`Nothing`) on key mismatch; deprecated keyless `Detach()` remains a footgun.
-- significance: Directly shapes `PLT-008`/`PLT-009` `SandboxLease`: an active VEX native/io_uring/GPU lease acts as an unforgeable detach lock preventing host or guest detachment until the lease is released.
+- significance: Directly shapes `PLT-008`/`PLT-009` `SandboxLease`: an active VURO native/io_uring/GPU lease acts as an unforgeable detach lock preventing host or guest detachment until the lease is released.
 - level: V (`include/v8-array-buffer.h:160-176,425-448`)
 
 ### Custom Unsized `operator delete(void*)` on `BackingStore`
 - driver: `v8::BackingStore` is a zero-field public facade base over the larger internal `v8::internal::BackingStore`; C++14 sized deallocation (`operator delete(void*, size_t)`) would pass `sizeof(v8::BackingStore)` instead of `sizeof(i::BackingStore)` to allocators like tcmalloc/PartitionAlloc, corrupting size-class freelists.
 - alternatives: Virtual destructor on `BackingStore` — worse: injects an 8-byte vtable pointer into every internal `BackingStore` object and adds indirect-call overhead.
 - tradeoff: Requires manual forwarding inside `~BackingStore()` and hiding constructors so callers cannot subclass or stack-allocate `BackingStore`.
-- significance: Reinforces VEX's C-ABI / N-API boundary rule (`CIO-004`, `CIO-005`): never pass C++ polymorphic/opaque inheritance layouts across FFI; expose plain `#[repr(C)]` lease descriptors with explicit destructor function pointers.
+- significance: Reinforces VURO's C-ABI / N-API boundary rule (`CIO-004`, `CIO-005`): never pass C++ polymorphic/opaque inheritance layouts across FFI; expose plain `#[repr(C)]` lease descriptors with explicit destructor function pointers.
 - level: V (`include/v8-array-buffer.h:50-52,98-103,124-129`)
 
 ### Isolate-Free `NewResizableBackingStore` Without GC Retry
 - driver: Embedders (workers, network/media threads) need to allocate resizable backing stores off the JS thread before attaching them to an `Isolate`.
 - alternatives: Requiring an `Isolate*` to reserve virtual address space for resizable buffers — worse: forces main-thread synchronization before background I/O can stage data.
 - tradeoff: Cannot trigger V8 GC on allocation failure and crashes with OOM rather than returning `nullptr`, creating an asymmetry with `NewBackingStore(..., kReturnNull)`.
-- significance: Highlights why VEX (`PLT-004`, `PLT-009`) keeps all buffer/arena reservation fallible and quota-checked independently of VM thread state, avoiding both GC-coupling and fatal OOM crashes.
+- significance: Highlights why VURO (`PLT-004`, `PLT-009`) keeps all buffer/arena reservation fallible and quota-checked independently of VM thread state, avoiding both GC-coupling and fatal OOM crashes.
 - level: V (`include/v8-array-buffer.h:381-395,410-422`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-- **`GAP-CLOSE-NOW` (`PLT-009`, `CIO-005` — Zero-Copy `ExternalBufferLease` Guard)**: Enforce all V8 buffer boundary invariants at the N-API/Wasm boundary: (1) reject detached/OOB buffers before constructing a slice; (2) block write leases on `IsImmutable()` buffers (`include/v8-array-buffer.h:176,182`); (3) require atomic-only operations on `IsShared()` buffers (`:84,158`); (4) forbid raw pointer double-wrapping (`:402-403`) and enforce `EmptyDeleter` detach-before-free (`:118-120`); (5) handle on-heap `<=64 B` views (`HasBuffer() == false`, `:500-512`) without unexpected heap promotion; (6) prevent host/VEX re-entry inside custom allocators (`:258-259`).
+- **`GAP-CLOSE-NOW` (`PLT-009`, `CIO-005` — Zero-Copy `ExternalBufferLease` Guard)**: Enforce all V8 buffer boundary invariants at the N-API/Wasm boundary: (1) reject detached/OOB buffers before constructing a slice; (2) block write leases on `IsImmutable()` buffers (`include/v8-array-buffer.h:176,182`); (3) require atomic-only operations on `IsShared()` buffers (`:84,158`); (4) forbid raw pointer double-wrapping (`:402-403`) and enforce `EmptyDeleter` detach-before-free (`:118-120`); (5) handle on-heap `<=64 B` views (`HasBuffer() == false`, `:500-512`) without unexpected heap promotion; (6) prevent host/VURO re-entry inside custom allocators (`:258-259`).
 - **`GAP-LEAN4-OBLIGATION` (`PLT-008` — `SandboxLease` Buffer Lifetime & Resize/Detach State Machine)**: Formalize executable finite-width transitions over buffer state `{kind: Unshared|Shared, immutable: Bool, resizable: Bool, detachable: Bool, detached: Bool, detach_key: Option Key, len: U32, max_len: U32, active_read_leases: U32, active_write_leases: U32, refcount: U32}` plus derived view `{offset: U32, view_len: U32, auto_length: Bool}` proving:
   1. `len <= max_len <= kMaxByteLength` always; `¬resizable → len == max_len` (`:74-78,223-232`).
   2. `kind == Shared → ¬detachable ∧ ¬detached ∧ ¬immutable` (`:161-176`) and resize is monotonic (`new_len >= len`, grow-only).

@@ -1,11 +1,11 @@
-//! Single-source-of-truth GPU Shader IR extracted directly from `VexHIR v1.2` (`HirV12Program`).
+//! Single-source-of-truth GPU Shader IR extracted directly from `VuroHIR v1.2` (`HirV12Program`).
 //!
 //! All kernel names, workgroup sizes, Auto-SoA columns, scalar constants, loop trip counts,
 //! and update/predicate expressions flow directly from `HirV12Program` into PTX, WGSL, and SPIR-V.
 
 use std::collections::HashMap;
 
-use vex_v12::{
+use vuro_v12::{
     FusedTableLoop, HirV12Expr, HirV12Function, HirV12Param, HirV12Program, HirV12Stmt,
     HirV12Type, ScalarType, SoaTableV12,
 };
@@ -175,7 +175,7 @@ fn eval_const_f64(expr: &HirV12Expr, env: &HashMap<String, f64>) -> Option<f64> 
     match expr {
         HirV12Expr::FloatLit(v) => Some(*v),
         HirV12Expr::Var(n) => env.get(n).copied(),
-        HirV12Expr::Unary { op: vex_v12::UnaryOp::Neg, operand } => {
+        HirV12Expr::Unary { op: vuro_v12::UnaryOp::Neg, operand } => {
             eval_const_f64(operand, env).map(|v| -v)
         }
         _ => None,
@@ -186,7 +186,7 @@ fn eval_const_i64(expr: &HirV12Expr, env: &HashMap<String, i64>) -> Option<i64> 
     match expr {
         HirV12Expr::IntLit(v) => Some(*v as i64),
         HirV12Expr::Var(n) => env.get(n).copied(),
-        HirV12Expr::Unary { op: vex_v12::UnaryOp::Neg, operand } => {
+        HirV12Expr::Unary { op: vuro_v12::UnaryOp::Neg, operand } => {
             eval_const_i64(operand, env).map(|v| -v)
         }
         _ => None,

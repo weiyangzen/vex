@@ -1,6 +1,6 @@
 /*
- * Minimal W4 ECS/SoA Physics Benchmark Harness calling MLIR-compiled VEX `bench__w4__step_bodies`.
- * Uses `libvex_runtime_mem.a` (64-byte aligned `VexSoaTable`) and `libvex_pal.a` (`vex_pal_now_ns`).
+ * Minimal W4 ECS/SoA Physics Benchmark Harness calling MLIR-compiled VURO `bench__w4__step_bodies`.
+ * Uses `libvuro_runtime_mem.a` (64-byte aligned `VuroSoaTable`) and `libvuro_pal.a` (`vuro_pal_now_ns`).
  */
 
 #include <math.h>
@@ -9,13 +9,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "vex_rt.h"
+#include "vuro_rt.h"
 
-/* Exported by libvex_pal.a */
-extern uint64_t vex_pal_now_ns(void);
+/* Exported by libvuro_pal.a */
+extern uint64_t vuro_pal_now_ns(void);
 
-/* Exported by MLIR-compiled platform/mlir_backend/examples/w4_kernel.vx */
-extern double bench__w4__step_bodies(VexSoaTable *bodies, double dt);
+/* Exported by MLIR-compiled platform/mlir_backend/examples/w4_kernel.vuro */
+extern double bench__w4__step_bodies(VuroSoaTable *bodies, double dt);
 
 typedef struct SplitMix32 {
     uint32_t state;
@@ -33,15 +33,15 @@ static inline double rng_next_float(SplitMix32 *r) {
     return (double)(rng_next_u32(r) >> 8) * (1.0 / 16777216.0);
 }
 
-static void populate_bodies(VexSoaTable *tbl, size_t n, uint32_t seed) {
-    uint8_t *active = (uint8_t *)vex_soa_table_col_ptr(tbl, 0);
-    double *mass = (double *)vex_soa_table_col_ptr(tbl, 1);
-    double *px = (double *)vex_soa_table_col_ptr(tbl, 2);
-    double *py = (double *)vex_soa_table_col_ptr(tbl, 3);
-    double *pz = (double *)vex_soa_table_col_ptr(tbl, 4);
-    double *vx = (double *)vex_soa_table_col_ptr(tbl, 5);
-    double *vy = (double *)vex_soa_table_col_ptr(tbl, 6);
-    double *vz = (double *)vex_soa_table_col_ptr(tbl, 7);
+static void populate_bodies(VuroSoaTable *tbl, size_t n, uint32_t seed) {
+    uint8_t *active = (uint8_t *)vuro_soa_table_col_ptr(tbl, 0);
+    double *mass = (double *)vuro_soa_table_col_ptr(tbl, 1);
+    double *px = (double *)vuro_soa_table_col_ptr(tbl, 2);
+    double *py = (double *)vuro_soa_table_col_ptr(tbl, 3);
+    double *pz = (double *)vuro_soa_table_col_ptr(tbl, 4);
+    double *vx = (double *)vuro_soa_table_col_ptr(tbl, 5);
+    double *vy = (double *)vuro_soa_table_col_ptr(tbl, 6);
+    double *vz = (double *)vuro_soa_table_col_ptr(tbl, 7);
 
     SplitMix32 rng = { seed ? seed : 0x9e3779b9u };
     for (size_t i = 0; i < n; i++) {
@@ -75,12 +75,12 @@ int main(int argc, char **argv) {
     }
 
     const uint32_t schema[8] = {
-        VEX_COL_BOOL, VEX_COL_F64, VEX_COL_F64, VEX_COL_F64,
-        VEX_COL_F64,  VEX_COL_F64, VEX_COL_F64, VEX_COL_F64,
+        VURO_COL_BOOL, VURO_COL_F64, VURO_COL_F64, VURO_COL_F64,
+        VURO_COL_F64,  VURO_COL_F64, VURO_COL_F64, VURO_COL_F64,
     };
-    VexSoaTable *tbl = vex_soa_table_create(schema, 8, n);
-    if (!tbl || !vex_soa_table_resize(tbl, n)) {
-        fprintf(stderr, "failed to allocate VexSoaTable of %zu bodies\n", n);
+    VuroSoaTable *tbl = vuro_soa_table_create(schema, 8, n);
+    if (!tbl || !vuro_soa_table_resize(tbl, n)) {
+        fprintf(stderr, "failed to allocate VuroSoaTable of %zu bodies\n", n);
         return 1;
     }
 
@@ -90,9 +90,9 @@ int main(int argc, char **argv) {
 
     for (int r = 0; r < runs; r++) {
         populate_bodies(tbl, n, seed);
-        uint64_t t0 = vex_pal_now_ns();
+        uint64_t t0 = vuro_pal_now_ns();
         checksum = bench__w4__step_bodies(tbl, dt);
-        uint64_t t1 = vex_pal_now_ns();
+        uint64_t t1 = vuro_pal_now_ns();
         double ms = (double)(t1 - t0) * 1e-6;
         if (ms < best_ms) best_ms = ms;
     }
@@ -100,11 +100,11 @@ int main(int argc, char **argv) {
     double v8_ref_ms = (n == 1000000) ? 156.92 : 33.13;
     double speedup = v8_ref_ms / best_ms;
     printf(
-        "{\"workload\":\"W4_VEX_MLIR\",\"entities\":%zu,\"seed\":%u,\"steps\":20,"
+        "{\"workload\":\"W4_VURO_MLIR\",\"entities\":%zu,\"seed\":%u,\"steps\":20,"
         "\"checksum\":%.15f,\"elapsed_ms\":%.4f,\"v8_ref_ms\":%.2f,\"speedup_vs_v8\":%.2f}\n",
         n, seed, checksum, best_ms, v8_ref_ms, speedup
     );
 
-    vex_soa_table_destroy(tbl);
+    vuro_soa_table_destroy(tbl);
     return 0;
 }

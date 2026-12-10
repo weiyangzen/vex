@@ -3,31 +3,31 @@
 version = 4
 
 [[package]]
-name = "vex-formal-mbt"
+name = "vuro-formal-mbt"
 version = "0.1.0"
 dependencies = [
- "vex-hardening",
- "vex-io-runtime",
- "vex-pal",
- "vex-runtime-mem",
+ "vuro-hardening",
+ "vuro-io-runtime",
+ "vuro-pal",
+ "vuro-runtime-mem",
 ]
 
 [[package]]
-name = "vex-hardening"
+name = "vuro-hardening"
 version = "0.1.0"
 
 [[package]]
-name = "vex-io-runtime"
+name = "vuro-io-runtime"
 version = "0.1.0"
 dependencies = [
- "vex-pal",
- "vex-runtime-mem",
+ "vuro-pal",
+ "vuro-runtime-mem",
 ]
 
 [[package]]
-name = "vex-pal"
+name = "vuro-pal"
 version = "0.1.0"
 
 [[package]]
-name = "vex-runtime-mem"
+name = "vuro-runtime-mem"
 version = "0.1.0"

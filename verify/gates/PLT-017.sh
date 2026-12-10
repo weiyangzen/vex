@@ -4,12 +4,12 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SBX_DIR="$REPO_ROOT/platform/os_sandbox"
 GATE_PATH="$REPO_ROOT/verify/gates/PLT-017.sh"
-HEADER="$SBX_DIR/include/vex_os_sandbox.h"
+HEADER="$SBX_DIR/include/vuro_os_sandbox.h"
 C_TEST="$SBX_DIR/tests/c_abi_smoke.c"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_PLT017_ROOT:-vex-work-plt017}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_PLT017_ROOT:-vuro-work-plt017}"
 
-echo "=== [PLT-017] VEX Real OS-Level Sandbox Substrate Gate ==="
+echo "=== [PLT-017] VURO Real OS-Level Sandbox Substrate Gate ==="
 
 # 1. Verify all required deliverables exist and are non-empty
 for f in \
@@ -77,7 +77,7 @@ for forbidden_sec in ("[dev-dependencies]", "[build-dependencies]"):
         raise SystemExit(f"FAIL: {forbidden_sec} forbidden in Cargo.toml")
 
 deps_block = cargo_toml.split("[dependencies]", 1)[1].split("[", 1)[0]
-allowed_dep_re = re.compile(r'^vex-(pal|hardening)\s*=\s*\{\s*path\s*=\s*"\.\./(pal|hardening)"\s*\}$')
+allowed_dep_re = re.compile(r'^vuro-(pal|hardening)\s*=\s*\{\s*path\s*=\s*"\.\./(pal|hardening)"\s*\}$')
 for raw_line in deps_block.splitlines():
     line = raw_line.strip()
     if not line or line.startswith("#"):
@@ -105,26 +105,26 @@ echo "[INFO] Host: $(uname -s) $(uname -m) | $(rustc --version)"
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$SBX_DIR/Cargo.toml" --release -- --nocapture
 RUSTFLAGS="-D warnings" cargo build --manifest-path "$SBX_DIR/Cargo.toml" --release
 
-STATIC_LIB="$SBX_DIR/target/release/libvex_os_sandbox.a"
-SANDBOX_BIN="$SBX_DIR/target/release/vex-sandbox-run"
+STATIC_LIB="$SBX_DIR/target/release/libvuro_os_sandbox.a"
+SANDBOX_BIN="$SBX_DIR/target/release/vuro-sandbox-run"
 test -f "$STATIC_LIB"
 test -x "$SANDBOX_BIN"
 
 NM_SYMS="$(nm -g "$STATIC_LIB" 2>/dev/null || true)"
 for sym in \
-  vex_sandbox_policy_create_strict \
-  vex_sandbox_policy_destroy \
-  vex_sandbox_policy_allow_read \
-  vex_sandbox_policy_allow_write \
-  vex_sandbox_policy_set_network \
-  vex_sandbox_policy_set_limits \
-  vex_sandbox_compile_macos_sbpl \
-  vex_sandbox_emit_appcontainer_manifest \
-  vex_sandbox_exec \
-  vex_wasm_cage_create \
-  vex_wasm_cage_grow \
-  vex_wasm_cage_write \
-  vex_wasm_cage_read; do
+  vuro_sandbox_policy_create_strict \
+  vuro_sandbox_policy_destroy \
+  vuro_sandbox_policy_allow_read \
+  vuro_sandbox_policy_allow_write \
+  vuro_sandbox_policy_set_network \
+  vuro_sandbox_policy_set_limits \
+  vuro_sandbox_compile_macos_sbpl \
+  vuro_sandbox_emit_appcontainer_manifest \
+  vuro_sandbox_exec \
+  vuro_wasm_cage_create \
+  vuro_wasm_cage_grow \
+  vuro_wasm_cage_write \
+  vuro_wasm_cage_read; do
   if ! grep -Fq "$sym" <<< "$NM_SYMS"; then
     echo "FAIL: $STATIC_LIB missing C-ABI symbol '$sym'" >&2
     exit 1
@@ -154,9 +154,9 @@ fi
 "$SANDBOX_BIN" --test-benign-compute
 
 # 7. Direct CLI process-isolation & policy emitter checks
-TMP_DIR="$(mktemp -d /tmp/vex_plt017_gate_XXXXXX)"
-trap 'rm -rf "$TMP_DIR" /tmp/vex_sandbox_escape_probe' EXIT
-rm -f /tmp/vex_sandbox_escape_probe
+TMP_DIR="$(mktemp -d /tmp/vuro_plt017_gate_XXXXXX)"
+trap 'rm -rf "$TMP_DIR" /tmp/vuro_sandbox_escape_probe' EXIT
+rm -f /tmp/vuro_sandbox_escape_probe
 
 SBPL_OUT="$("$SANDBOX_BIN" --emit-sbpl /usr/bin/true)"
 grep -Fq "(version 1)" <<< "$SBPL_OUT"
@@ -164,7 +164,7 @@ grep -Fq "(deny default)" <<< "$SBPL_OUT"
 grep -Fq "(deny network*)" <<< "$SBPL_OUT"
 grep -Fq "(deny file-write*)" <<< "$SBPL_OUT"
 
-AC_OUT="$("$SANDBOX_BIN" --emit-appcontainer Vex.Gate.Worker)"
+AC_OUT="$("$SANDBOX_BIN" --emit-appcontainer Vuro.Gate.Worker)"
 grep -Fq "S-1-15-2-" <<< "$AC_OUT"
 
 # Direct hostile TCP connect (1.1.1.1:80) inside OS-sandboxed child MUST fail non-zero
@@ -177,17 +177,17 @@ if [[ "$NET_RC" -eq 0 ]] || ! grep -Fq "KERNEL_BLOCKED_NET" "$TMP_DIR/net.err"; 
   exit 1
 fi
 
-# Direct hostile write (/tmp/vex_sandbox_escape_probe) MUST fail and leave zero file on disk
+# Direct hostile write (/tmp/vuro_sandbox_escape_probe) MUST fail and leave zero file on disk
 set +e
 "$SANDBOX_BIN" -- "$SANDBOX_BIN" --payload-fs >/dev/null 2>"$TMP_DIR/fs.err"
 FS_RC=$?
 set -e
-if [[ "$FS_RC" -eq 0 ]] || [[ -e /tmp/vex_sandbox_escape_probe ]] || ! grep -Fq "KERNEL_BLOCKED_FS" "$TMP_DIR/fs.err"; then
-  echo "FAIL: hostile filesystem write to /tmp/vex_sandbox_escape_probe escaped (rc=$FS_RC)" >&2
+if [[ "$FS_RC" -eq 0 ]] || [[ -e /tmp/vuro_sandbox_escape_probe ]] || ! grep -Fq "KERNEL_BLOCKED_FS" "$TMP_DIR/fs.err"; then
+  echo "FAIL: hostile filesystem write to /tmp/vuro_sandbox_escape_probe escaped (rc=$FS_RC)" >&2
   exit 1
 fi
 
-# Allowlisted directory write MUST succeed while /tmp/vex_sandbox_escape_probe remains blocked
+# Allowlisted directory write MUST succeed while /tmp/vuro_sandbox_escape_probe remains blocked
 mkdir -p "$TMP_DIR/allowed"
 "$SANDBOX_BIN" --allow-write "$TMP_DIR/allowed" -- "$SANDBOX_BIN" --payload-fs "$TMP_DIR/allowed/ok.txt" >/dev/null
 test -f "$TMP_DIR/allowed/ok.txt"
@@ -199,7 +199,7 @@ grep -Fq '"signal":9' <<< "$SPIN_JSON"
 
 # Direct pure sandboxed compute MUST exit 0 with deterministic digest
 COMP_OUT="$("$SANDBOX_BIN" -- "$SANDBOX_BIN" --payload-compute)"
-grep -Fq "VEX_SANDBOX_COMPUTE_OK digest=0x" <<< "$COMP_OUT"
+grep -Fq "VURO_SANDBOX_COMPUTE_OK digest=0x" <<< "$COMP_OUT"
 echo "[OK] Direct OS-sandboxed CLI enforcement (TCP deny, FS deny/allowlist, SIGKILL timeout, pure compute) verified"
 
 # 8. Native Linux x86_64 kernel verification (Landlock + seccomp-bpf + NO_NEW_PRIVS + RLIMIT_AS)
@@ -221,11 +221,11 @@ if [[ "$(uname -s)" != "Linux" ]] && ssh -o BatchMode=yes -o ConnectTimeout=5 "$
     \"\$CC_REM\" -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
       -I \"\$W/include\" \
       \"\$W/tests/c_abi_smoke.c\" \
-      \"\$W/target/release/libvex_os_sandbox.a\" \
+      \"\$W/target/release/libvuro_os_sandbox.a\" \
       -luring -lpthread -ldl -lm \
       -o \"\$W/target/release/c_abi_smoke\"
     \"\$W/target/release/c_abi_smoke\"
-    BIN=\"\$W/target/release/vex-sandbox-run\"
+    BIN=\"\$W/target/release/vuro-sandbox-run\"
     \"\$BIN\" --test-hostile-net
     \"\$BIN\" --test-hostile-fs
     \"\$BIN\" --test-hostile-spin

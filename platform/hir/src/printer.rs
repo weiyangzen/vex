@@ -1,4 +1,4 @@
-//! Deterministic textual `VexHIR` printer (`dump_hir`).
+//! Deterministic textual `VuroHIR` printer (`dump_hir`).
 
 use std::fmt::Write;
 
@@ -11,7 +11,7 @@ use crate::ir::{
 /// Prints an entire `HirProgram` into a byte-deterministic textual IR string.
 pub fn dump_hir(hir: &HirProgram) -> String {
     let mut out = String::with_capacity(4096);
-    writeln!(out, "// VexHIR v1.0 Program").unwrap();
+    writeln!(out, "// VuroHIR v1.0 Program").unwrap();
     writeln!(
         out,
         "// stats: fns={} soa_tables={} fused={} temp_elided={} folded={} reuse_tokens={} rc_elided={} simd={} mc={} gpu={}",

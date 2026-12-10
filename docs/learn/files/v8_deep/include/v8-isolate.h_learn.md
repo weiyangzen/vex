@@ -13,7 +13,7 @@
   3. While an exception is scheduled (`ThrowException`), invoking any JS operation is illegal (`:1171-1175`).
   4. `TerminateExecution`/`CancelTerminateExecution`/`RequestInterrupt`/`MemoryPressureNotification` are lock-free/cross-thread safe, but `InterruptCallback` MUST NOT re-enter the interrupted `Isolate` (`:878-880,1301-1302,1327-1328,1337-1338`).
   5. Shared JS objects cannot cross `IsolateGroup` boundaries (`:222-223`), and `SetInSandboxAllocator` must run before the first `Isolate` in a group (`:273-276`).
-- **VEX Gap Classification**: `GAP-CLOSE-NOW` (`PLT-009`: per-sandbox OOM quota, cooperative `StackGuard` termination/interrupts, re-entrancy guards); `GAP-LEAN4-OBLIGATION` (`PLT-008`: `SandboxLease` & `VexCoreSem` lifecycle/termination/re-entrancy state machines); `GAP-DELEGATE-HOST` (`CIO-005`/`MIG-004`: `IsolateGroup` 4 GiB cage, `CppHeap`, `UseCounterFeature`, `JitCodeEventHandler`, `Intl`/ETW/ShadowRealm).
+- **VURO Gap Classification**: `GAP-CLOSE-NOW` (`PLT-009`: per-sandbox OOM quota, cooperative `StackGuard` termination/interrupts, re-entrancy guards); `GAP-LEAN4-OBLIGATION` (`PLT-008`: `SandboxLease` & `VuroCoreSem` lifecycle/termination/re-entrancy state machines); `GAP-DELEGATE-HOST` (`CIO-005`/`MIG-004`: `IsolateGroup` 4 GiB cage, `CppHeap`, `UseCounterFeature`, `JitCodeEventHandler`, `Intl`/ETW/ShadowRealm).
 
 ## How
 
@@ -34,41 +34,41 @@
 - driver: Embedders (Blink, Node) must attach per-isolate metadata (`SetData`), bind an `IsolateGroup`, or initialize a `SnapshotCreator` before heap/snapshot deserialization begins, while preserving ABI opacity across V8 versions.
 - alternatives: Public C++ constructor/destructor exposing `Isolate` fields — worse: breaks binary compatibility on every internal layout change and forbids embedder slot setup prior to bootstrap callbacks.
 - tradeoff: Embedders face a multi-state lifecycle (`Allocated` -> `Initialized` -> `Entered` -> `Deinitialized` -> `Freed`) where calling most APIs before `Initialize` or disposing while `IsInUse()` is illegal.
-- significance: Mirrors VEX's `SandboxLease` lifecycle (`PLT-008`/`PLT-009`), proving that initialization, active-entry refcounting, and teardown must be modeled as explicit checked state transitions rather than ad-hoc booleans.
+- significance: Mirrors VURO's `SandboxLease` lifecycle (`PLT-008`/`PLT-009`), proving that initialization, active-entry refcounting, and teardown must be modeled as explicit checked state transitions rather than ad-hoc booleans.
 - level: V (`include/v8-isolate.h:719-756,933-952,1913-1922`)
 
 ### Lock-Free Cross-Thread Termination & Interrupts Over Cooperative Polling Alone
 - driver: Untrusted or runaway guest scripts/loops in multi-tenant hosts (browsers, edge workers) must be halted by watchdog threads without waiting for the stuck thread to release `Locker`.
 - alternatives: Requiring `Locker` acquisition before signaling termination or relying on OS thread killing (`pthread_cancel`) — worse: `Locker` deadlocks against an infinite loop, and killing threads corrupts shared allocator/heap locks.
 - tradeoff: Termination installs an uncatchable exception that must propagate through every nested JS/C++ frame until explicitly cleared by `CancelTerminateExecution`, and `InterruptCallback` cannot re-enter the isolate.
-- significance: Directly mandates `PLT-009`'s atomic `StackGuard` loop watchdog and `PLT-008`'s termination-propagation obligations so VEX sandboxes halt infinite loops deterministically without corrupting host state.
+- significance: Directly mandates `PLT-009`'s atomic `StackGuard` loop watchdog and `PLT-008`'s termination-propagation obligations so VURO sandboxes halt infinite loops deterministically without corrupting host state.
 - level: V (`include/v8-isolate.h:1297-1340`)
 
 ### Three-Tier `DisallowJavascriptExecutionScope` & Asymmetric Entry/Completion Hooks
 - driver: Re-entrant JS invocation during GC, DOM mutation, or buffer detachment violates host structural invariants, while nested API calls would trigger O(depth) redundant microtask/cleanup flushes if completion callbacks fired at every level.
 - alternatives: Single boolean "in-JS" flag or firing completion hooks on every nested exit — worse: cannot differentiate fatal invariant violations (`CRASH`) from recoverable script errors (`THROW`) and breaks nested re-entrancy cleanup ordering.
 - tradeoff: Requires stack-scoped state restoration across 3 independent disallow flags (`assert`/`throws`/`dump`) plus explicit call-depth tracking in `ThreadLocalTop`.
-- significance: Guides VEX's N-API bridge (`CIO-005`) and `VexCoreSem` (`PLT-008`): host-to-VEX and VEX-to-host re-entrancy must enforce explicit capability scopes and outermost-exit flush semantics.
+- significance: Guides VURO's N-API bridge (`CIO-005`) and `VuroCoreSem` (`PLT-008`): host-to-VURO and VURO-to-host re-entrancy must enforce explicit capability scopes and outermost-exit flush semantics.
 - level: V (`include/v8-isolate.h:404-468,1378-1403`)
 
 ### Fatal-by-Default OOM With Soft `NearHeapLimitCallback` Escape Hatch
 - driver: In a tracing GC with arbitrary JIT/heap allocation sites, propagating fallible OOM errors through every bytecode/stub would add pervasive branches and risk half-initialized heap corruption.
-- alternatives: Fallible `Result<T, Oom>` at every allocation site (as in Rust/VEX arenas) — worse for a dynamic JIT VM with thousands of allocation sites, though far safer for multi-tenant process density.
+- alternatives: Fallible `Result<T, Oom>` at every allocation site (as in Rust/VURO arenas) — worse for a dynamic JIT VM with thousands of allocation sites, though far safer for multi-tenant process density.
 - tradeoff: Unless `NearHeapLimitCallback` raises the limit or terminates the script in time, a single isolate OOM kills the entire host process (`FatalProcessOutOfMemory`), leaving `IsDead() == true`.
-- significance: Exposes a premier VEX advantage and `GAP-CLOSE-NOW` (`PLT-009`): because VEX uses explicit `Arena`/`Pool<T>` allocations without a tracing GC, per-sandbox byte quotas can return deterministic non-fatal `OomQuotaExceeded` errors without crashing sibling sandboxes in `W2` (1,000-instance density).
+- significance: Exposes a premier VURO advantage and `GAP-CLOSE-NOW` (`PLT-009`): because VURO uses explicit `Arena`/`Pool<T>` allocations without a tracing GC, per-sandbox byte quotas can return deterministic non-fatal `OomQuotaExceeded` errors without crashing sibling sandboxes in `W2` (1,000-instance density).
 - level: V (`include/v8-isolate.h:75-79,115-119,1711-1735,1786-1790`)
 
 ### `IsolateGroup` Cage Isolation & `array_buffer_allocator_shared`
 - driver: 32-bit pointer compression caps a single cage at 4 GiB, and `BackingStore` objects can outlive the `Isolate` that allocated them (e.g., transferred to worker threads or host I/O queues).
 - alternatives: Single global 4 GiB cage and raw `ArrayBuffer::Allocator*` pointers — worse: caps process-wide JS heap at 4 GiB and causes use-after-free when a surviving `BackingStore` calls `allocator->Free()` after `Isolate::Dispose()`.
 - tradeoff: Forbids sharing JS objects across `IsolateGroup`s and adds atomic refcount traffic on `shared_ptr<Allocator>` / `IsolateGroup`.
-- significance: Directly informs `PLT-009`/`CIO-005` `ExternalBufferLease`: any VEX buffer exported to or borrowed from a host must pin its owning allocator/arena epoch until all external leases drop.
+- significance: Directly informs `PLT-009`/`CIO-005` `ExternalBufferLease`: any VURO buffer exported to or borrowed from a host must pin its owning allocator/arena epoch until all external leases drop.
 - level: V (`include/v8-isolate.h:203-224,342-352`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-- **`GAP-CLOSE-NOW` (`PLT-009` — Per-Sandbox Non-Fatal OOM Quota)**: Implement hard byte-accounting quotas on VEX `Arena`/`Pool<T>` with a soft high-water callback (analogous to `NearHeapLimitCallback` at `include/v8-isolate.h:1715`) that fails closed with a catchable `OomQuotaExceeded` trap instead of process-fatal `FatalProcessOutOfMemory` (`:79,119`), marking breached sandboxes `Dead` (`:1790`) while keeping sibling sandboxes intact.
+- **`GAP-CLOSE-NOW` (`PLT-009` — Per-Sandbox Non-Fatal OOM Quota)**: Implement hard byte-accounting quotas on VURO `Arena`/`Pool<T>` with a soft high-water callback (analogous to `NearHeapLimitCallback` at `include/v8-isolate.h:1715`) that fails closed with a catchable `OomQuotaExceeded` trap instead of process-fatal `FatalProcessOutOfMemory` (`:79,119`), marking breached sandboxes `Dead` (`:1790`) while keeping sibling sandboxes intact.
 - **`GAP-CLOSE-NOW` (`PLT-009` — Cooperative `StackGuard` Loop Watchdog & Cross-Thread Interrupts)**: Mirror `TerminateExecution`/`CancelTerminateExecution`/`RequestInterrupt`/`SetStackLimit` (`include/v8-isolate.h:1304-1340,1650`) with an atomic single-word `StackGuard` check at loop backedges and function prologues, strictly prohibiting interrupt callbacks from re-entering the active sandbox.
-- **`GAP-CLOSE-NOW` (`PLT-009`, `CIO-005` — Re-Entrancy Capability Guard)**: Provide RAII `DisallowReentryScope` (`Crash` / `ReturnErr`) and `CallDepth` tracking mirroring `DisallowJavascriptExecutionScope` (`:404-421`) and `AddCallCompletedCallback` (`:1393-1398`) so N-API callbacks cannot mutate borrowed VEX pools re-entrantly or flush finalizers mid-call.
+- **`GAP-CLOSE-NOW` (`PLT-009`, `CIO-005` — Re-Entrancy Capability Guard)**: Provide RAII `DisallowReentryScope` (`Crash` / `ReturnErr`) and `CallDepth` tracking mirroring `DisallowJavascriptExecutionScope` (`:404-421`) and `AddCallCompletedCallback` (`:1393-1398`) so N-API callbacks cannot mutate borrowed VURO pools re-entrantly or flush finalizers mid-call.
 - **`GAP-LEAN4-OBLIGATION` (`PLT-008` — `SandboxLease` Isolate Lifecycle & Termination State Machine)**: Formalize executable finite-width transitions over `{Allocated, Initialized, Active(enter_depth, call_depth, disallow_mask), Terminating(enter_depth, call_depth), Dead, Deinitialized, Freed}` proving: (1) `Deinitialize`/`Dispose` requires `enter_depth == 0` (`:934-942`); (2) `Exit` requires `enter_depth > 0` (`:929`); (3) `Terminating` blocks new guest calls until `CancelTerminate` or `call_depth == 0` unwind (`:1320-1330`); (4) `Dead` is absorbing until teardown (`:1787-1790`); (5) nested `Disallow`/`Allow` scopes restore exact prior bitmasks (`:404-442`).
-- **`GAP-DELEGATE-HOST` (`CIO-005`, `MIG-004`)**: `IsolateGroup` 4 GiB pointer-compression cage (`:203-224`), `CppHeap` Oilpan integration (`:378,1284`), `UseCounterFeature` Chrome telemetry (`:487-689`), `JitCodeEventHandler`/`ETW` (`:865-873,1638`), `Intl`/timezone caches (`:1873-1906`), and `ShadowRealm` (`:837`) are delegated to the host runtime or deleted by VEX's zero-GC AOT design.
+- **`GAP-DELEGATE-HOST` (`CIO-005`, `MIG-004`)**: `IsolateGroup` 4 GiB pointer-compression cage (`:203-224`), `CppHeap` Oilpan integration (`:378,1284`), `UseCounterFeature` Chrome telemetry (`:487-689`), `JitCodeEventHandler`/`ETW` (`:865-873,1638`), `Intl`/timezone caches (`:1873-1906`), and `ShadowRealm` (`:837`) are delegated to the host runtime or deleted by VURO's zero-GC AOT design.

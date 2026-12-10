@@ -1,15 +1,15 @@
-//! W5: Parsing / UTF-8 / BLAKE3 Pipeline — Native VEX GB/s AVX-512/AVX2/NEON
+//! W5: Parsing / UTF-8 / BLAKE3 Pipeline — Native VURO GB/s AVX-512/AVX2/NEON
 //! L1-cache-tiled UTF-8 log validation, tokenization, field extraction, and multi-chunk BLAKE3.
 //! Bit-exact checksum parity with `benchmarks/v8/W5_utf8_hash.mjs`.
 
 use std::slice;
 use std::time::Instant;
 
-use vex_codecs::{
+use vuro_codecs::{
     blake3_hex, peak_rss_kb, scan_utf8_log_range, BenchOpts, Blake3Hasher, SplitMix32,
     Utf8ScanState,
 };
-use vex_runtime_mem::Arena;
+use vuro_runtime_mem::Arena;
 
 const LEVELS: [&str; 4] = ["INFO", "WARN", "ERROR", "DEBUG"];
 const SVCS: [&str; 6] = ["api-gw", "auth", "ledger", "search", "edge", "worker"];

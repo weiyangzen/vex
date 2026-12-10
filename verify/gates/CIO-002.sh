@@ -7,11 +7,11 @@ IO_DIR="$REPO_ROOT/targets/cpu_io/io_runtime"
 PAL_DIR="$REPO_ROOT/platform/pal"
 MEM_DIR="$REPO_ROOT/platform/runtime_mem"
 RECEIPT_LOCAL="$CODECS_DIR/w3_w5_receipt_sansha249.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 SOURCE_REV="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo 'unknown')"
 
-echo "=== [CIO-002] VEX SIMD JSON/HTTP/Binary Codecs & UTF-8 + BLAKE3 Pipeline Gate ==="
+echo "=== [CIO-002] VURO SIMD JSON/HTTP/Binary Codecs & UTF-8 + BLAKE3 Pipeline Gate ==="
 
 # 1. Verify required crate modules, binaries, and tests exist
 for f in \
@@ -28,7 +28,7 @@ for f in \
     exit 1
   fi
 done
-echo "[OK] All required vex-codecs modules, binaries, and tests present"
+echo "[OK] All required vuro-codecs modules, binaries, and tests present"
 
 # 2. Boundary Law check inside targets/cpu_io/codecs/
 for forbidden in "targets/parallel_gpu" "targets/migrate"; do
@@ -169,11 +169,11 @@ for wid, req in targets.items():
     sec = w.get("secondary_metrics", {})
     extra = ""
     if "rps" in sec:
-        extra = f" | VEX RPS={sec['rps']['vex_candidate']['mean']:.1f} (V8={sec['rps']['v8_node']['mean']:.1f})"
+        extra = f" | VURO RPS={sec['rps']['vuro_candidate']['mean']:.1f} (V8={sec['rps']['v8_node']['mean']:.1f})"
     elif "throughput_mb_s" in sec:
-        extra = f" | VEX MiB/s={sec['throughput_mb_s']['vex_candidate']['mean']:.1f} (V8={sec['throughput_mb_s']['v8_node']['mean']:.1f})"
+        extra = f" | VURO MiB/s={sec['throughput_mb_s']['vuro_candidate']['mean']:.1f} (V8={sec['throughput_mb_s']['v8_node']['mean']:.1f})"
     print(
-        f"[VERIFIED] {wid}: V8={st['baseline_stats']['mean']:.2f}ms -> VEX={st['candidate_stats']['mean']:.2f}ms "
+        f"[VERIFIED] {wid}: V8={st['baseline_stats']['mean']:.2f}ms -> VURO={st['candidate_stats']['mean']:.2f}ms "
         f"| Geomean={gm:.3f}x 95% CI=[{ci_lo:.3f}x, {ci_hi:.3f}x] >= {req:.1f}x{extra}"
     )
 PY

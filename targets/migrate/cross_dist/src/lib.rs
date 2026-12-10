@@ -1,6 +1,6 @@
-//! VEX 9950X3D2 Single-Host Cross-OS Release Matrix (`vex-cross-dist`).
+//! VURO 9950X3D2 Single-Host Cross-OS Release Matrix (`vuro-cross-dist`).
 //!
-//! Compiles real `.vx` sources through `vex-frontend` -> `vex-hir` -> `vex-mlir-backend`
+//! Compiles real `.vuro` sources through `vuro-frontend` -> `vuro-hir` -> `vuro-mlir-backend`
 //! -> `mlir-opt-20` -> `mlir-translate-20` -> `clang-20` across all 8 OS/arch targets
 //! declared in `platform/pal/targets.toml`, verifies every emitted binary format header
 //! via `llvm-readobj-20`, links native Linux ELF (`ld.lld-20`) and standalone WebAssembly

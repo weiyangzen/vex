@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use vex_diff_fuzz::{
+use vuro_diff_fuzz::{
     check_f64_parity, check_int_parity, discover_node, generate_case, generate_suite,
     run_case_structural, run_suite, ProgramFamily, RunnerConfig, RunnerMode, SplitMix64,
     DEFAULT_F64_REL_TOL,
 };
-use vex_mlir_backend::Toolchain;
+use vuro_mlir_backend::Toolchain;
 
 #[test]
 fn test_splitmix64_determinism_and_family_coverage() {
@@ -82,7 +82,7 @@ fn test_strict_parity_tolerance_oracle() {
 }
 
 #[test]
-fn test_60_seed_ts_to_vex_hir_mlir_structural_fuzz() {
+fn test_60_seed_ts_to_vuro_hir_mlir_structural_fuzz() {
     let cases = generate_suite(1, 60);
     let cfg = RunnerConfig {
         mode: RunnerMode::Structural,
@@ -104,7 +104,7 @@ fn test_60_seed_ts_to_vex_hir_mlir_structural_fuzz() {
     assert!(total_soa_promos >= 30, "expected >= 30 Table<T> SoA promotions, got {total_soa_promos}");
 
     let json = receipt.to_json();
-    assert!(json.contains("\"schema_version\": \"vex-diff-fuzz-receipt/v1\""));
+    assert!(json.contains("\"schema_version\": \"vuro-diff-fuzz-receipt/v1\""));
     assert!(json.contains("\"total_cases\": 60"));
     assert!(json.contains("\"passed_cases\": 60"));
     assert!(json.contains("\"mismatch_count\": 0"));
@@ -120,15 +120,15 @@ fn test_single_seed_representative_families_structural() {
         let case = generate_case(seed);
         let info = run_case_structural(&case)
             .unwrap_or_else(|e| panic!("seed {seed} ({}) failed: {e}", case.variant));
-        assert!(info.vex_source.contains("module fuzz::seed_"));
+        assert!(info.vuro_source.contains("module fuzz::seed_"));
         assert!(info.mlir_bytes > 0);
     }
 }
 
 #[test]
-fn test_native_v8_vs_vex_elf_differential_smoke() {
+fn test_native_v8_vs_vuro_elf_differential_smoke() {
     if Toolchain::discover().is_err() || discover_node().is_none() {
-        println!("[SKIP] native V8 vs VEX ELF test requires mlir-opt-20 + clang-20 + node v22");
+        println!("[SKIP] native V8 vs VURO ELF test requires mlir-opt-20 + clang-20 + node v22");
         return;
     }
     // Exercise 12 seeds spanning all 4 families & boundary edge cases natively.
@@ -164,7 +164,7 @@ fn test_native_v8_vs_vex_elf_differential_smoke() {
     );
 }
 
-fn failing_errors(receipt: &vex_diff_fuzz::FuzzReceipt) -> Vec<(u64, String)> {
+fn failing_errors(receipt: &vuro_diff_fuzz::FuzzReceipt) -> Vec<(u64, String)> {
     receipt
         .outcomes
         .iter()

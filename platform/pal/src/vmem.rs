@@ -9,13 +9,13 @@ use std::sync::OnceLock;
 
 use crate::{PalError, PalResult};
 
-/// Hardware cache line alignment used across VEX SoA slabs and synchronization primitives.
+/// Hardware cache line alignment used across VURO SoA slabs and synchronization primitives.
 pub const CACHE_LINE_SIZE: usize = 64;
 
 /// Default transparent hugepage granularity (2 MiB).
 pub const HUGE_PAGE_SIZE: usize = 2 * 1024 * 1024;
 
-const ALLOC_MAGIC: u64 = 0x5645_5850_414C_564Du64; // "VEXPALVM"
+const ALLOC_MAGIC: u64 = 0x5655_524F_5041_4C56u64; // "VUROPALV"
 const HEADER_STRIDE: usize = CACHE_LINE_SIZE;
 
 #[repr(C, align(64))]

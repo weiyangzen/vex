@@ -1,10 +1,10 @@
-//! Pure-Rust dynamic loader (`dlopen`/`dlsym`/`dlclose`) for `.vx`-compiled FaaS handlers.
+//! Pure-Rust dynamic loader (`dlopen`/`dlsym`/`dlclose`) for `.vuro`-compiled FaaS handlers.
 
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int, c_void};
 use std::path::Path;
 
-use vex_hardening::VexStackGuard;
+use vuro_hardening::VuroStackGuard;
 
 #[cfg(target_os = "macos")]
 const RTLD_NOW_LOCAL: c_int = 0x2 | 0x4;
@@ -26,7 +26,7 @@ pub type EdgeInvokeGuardedFn = unsafe extern "C" fn(
     max_depth: u64,
     seed_lo: u64,
     seed_hi: u64,
-    guard: *const VexStackGuard,
+    guard: *const VuroStackGuard,
     spin_dos: i32,
     out_digest: *mut u64,
 ) -> i32;
@@ -37,7 +37,7 @@ pub type FaasInvokeFn = unsafe extern "C" fn(
     resp_cap: usize,
 ) -> i32;
 
-/// RAII handle to a `dlopen`-loaded `.vx`-compiled shared library.
+/// RAII handle to a `dlopen`-loaded `.vuro`-compiled shared library.
 pub struct LoadedEdgeHandler {
     handle: *mut c_void,
     invoke_guarded: EdgeInvokeGuardedFn,
@@ -45,7 +45,7 @@ pub struct LoadedEdgeHandler {
 }
 
 // The loaded native handler holds only immutable code pointers and invokes
-// pure/guarded `.vx` functions with caller-owned per-tenant state.
+// pure/guarded `.vuro` functions with caller-owned per-tenant state.
 unsafe impl Send for LoadedEdgeHandler {}
 unsafe impl Sync for LoadedEdgeHandler {}
 
@@ -58,11 +58,11 @@ impl LoadedEdgeHandler {
             return Err(format!("dlopen({}) failed: {}", lib_path.display(), last_dlerror()));
         }
 
-        let sym_guarded = resolve_symbol(handle, "vex_edge_invoke_guarded").map_err(|e| {
+        let sym_guarded = resolve_symbol(handle, "vuro_edge_invoke_guarded").map_err(|e| {
             unsafe { dlclose(handle) };
             e
         })?;
-        let sym_faas = resolve_symbol(handle, "vex_faas_invoke").map_err(|e| {
+        let sym_faas = resolve_symbol(handle, "vuro_faas_invoke").map_err(|e| {
             unsafe { dlclose(handle) };
             e
         })?;
@@ -72,14 +72,14 @@ impl LoadedEdgeHandler {
         Ok(Self { handle, invoke_guarded, faas_invoke })
     }
 
-    /// Invokes the `.vx`-compiled handler under a caller-owned `VexStackGuard`.
+    /// Invokes the `.vuro`-compiled handler under a caller-owned `VuroStackGuard`.
     pub fn invoke_guarded(
         &self,
         payload: &[u8],
         max_depth: u64,
         seed_lo: u64,
         seed_hi: u64,
-        guard: &VexStackGuard,
+        guard: &VuroStackGuard,
         spin_dos: bool,
     ) -> Result<u64, i32> {
         let mut digest: u64 = 0;
@@ -91,7 +91,7 @@ impl LoadedEdgeHandler {
                 max_depth,
                 seed_lo,
                 seed_hi,
-                guard as *const VexStackGuard,
+                guard as *const VuroStackGuard,
                 if spin_dos { 1 } else { 0 },
                 &mut digest as *mut u64,
             )
@@ -99,7 +99,7 @@ impl LoadedEdgeHandler {
         if rc == 0 { Ok(digest) } else { Err(rc) }
     }
 
-    /// Calls the `vex-c11` `TargetKind::Faas` generated `vex_faas_invoke` entrypoint.
+    /// Calls the `vuro-c11` `TargetKind::Faas` generated `vuro_faas_invoke` entrypoint.
     pub fn call_faas_smoke(&self, req_json: &str) -> Result<String, i32> {
         let c_req = CString::new(req_json).map_err(|_| -2i32)?;
         let mut buf = vec![0u8; 256];

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Node v22 V8 JavaScript + Real WebAssembly 3-way semantic differential oracle (PLT-010).
-// Compiles a genuine WebAssembly binary in-process and evaluates the identical 45 VexCoreSem vectors.
+// Compiles a genuine WebAssembly binary in-process and evaluates the identical 45 VuroCoreSem vectors.
 
 function u64ToF64(u) {
   const buf = new ArrayBuffer(8);

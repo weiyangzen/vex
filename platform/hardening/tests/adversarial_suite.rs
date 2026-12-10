@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use vex_hardening::*;
+use vuro_hardening::*;
 
 #[test]
 fn g01_cage_and_g04_quota_concurrent_hard_limit_invariant() {
@@ -68,7 +68,7 @@ fn g02_finite_u32_handle_wraparound_and_host_zap() {
 
 #[test]
 fn g03_g06_stack_guard_reentry_and_non_swallowable_termination() {
-    let guard = VexStackGuard::with_redzone(0x10_0000, 0x10000, 0x2000);
+    let guard = VuroStackGuard::with_redzone(0x10_0000, 0x10000, 0x2000);
     assert_eq!(guard.real_limit(), 0x10_2000);
     assert_eq!(guard.poll_watchdog(InterruptLevel::AnyEffect, 0x10_2000), PollAction::StackOverflow);
     assert_eq!(guard.poll_watchdog(InterruptLevel::AnyEffect, 0x10_8000), PollAction::Continue);
@@ -180,6 +180,6 @@ fn g08_g09_g10_g11_adversarial_numerics_json_futex_and_hash() {
     // G11: Non-zero sentinel + seeded collision separation.
     let h_a = SeededHasher::with_seed(1, 2);
     let h_b = SeededHasher::with_seed(3, 4);
-    assert_ne!(h_a.hash_str("vex"), h_b.hash_str("vex"));
+    assert_ne!(h_a.hash_str("vuro"), h_b.hash_str("vuro"));
     assert_ne!(h_a.hash_str(""), 0);
 }

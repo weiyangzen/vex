@@ -395,7 +395,7 @@ mod tests {
         let val = CanonValue::Record(vec![
             ("active".into(), CanonValue::Bool(true)),
             ("id".into(), CanonValue::U64(0x1122_3344_5566_7788)),
-            ("label".into(), CanonValue::String("VEX🚀Wasm".into())),
+            ("label".into(), CanonValue::String("VURO🚀Wasm".into())),
         ]);
         let addr = lower_alloc(&mut mem, &reg, &ty, &val).unwrap();
         assert_eq!(lift_from_memory(&mem, &reg, &ty, addr).unwrap(), val);

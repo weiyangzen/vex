@@ -104,7 +104,7 @@ impl<T> Pool<T> {
             self.live_count += 1;
             return Handle::new(idx, slot.gen);
         }
-        assert!(self.slots.len() < (u32::MAX as usize), "VEX Pool index space exhausted");
+        assert!(self.slots.len() < (u32::MAX as usize), "VURO Pool index space exhausted");
         let idx = self.slots.len() as u32;
         self.slots.push(Slot { gen: 0, occupied: true, value: MaybeUninit::new(value) });
         self.live_count += 1;

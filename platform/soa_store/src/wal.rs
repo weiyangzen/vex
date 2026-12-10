@@ -6,16 +6,16 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{fence, Ordering};
 
-use vex_runtime_mem::align_up;
+use vuro_runtime_mem::align_up;
 
 use crate::crc32c::{crc32c, crc32c_update};
-use crate::mmap_seg::{MmapSegment, VEX_SEG_HEADER_BYTES};
+use crate::mmap_seg::{MmapSegment, VURO_SEG_HEADER_BYTES};
 use crate::{ColKind, ColumnSpec, SoaError};
 
 pub const SEG_KIND_WAL: u16 = 0x574C; // "WL"
 pub const WAL_FRAME_MAGIC: u32 = 0x5657_414C; // "VWAL"
 pub const WAL_FRAME_HDR_BYTES: usize = 32;
-pub const CHECKPOINT_MAGIC: u64 = 0x5645_585F_434B_5054; // "VEX_CKPT"
+pub const CHECKPOINT_MAGIC: u64 = 0x5655_524F_434B_5054; // "VUROCKPT"
 pub const CHECKPOINT_META_BYTES: usize = 128;
 pub const MAX_SCHEMA_COLS: usize = 32;
 
@@ -171,7 +171,7 @@ pub struct WalSegment {
 impl WalSegment {
     pub fn open(dir: &Path, initial_lsn: u64) -> Result<Self, SoaError> {
         let path = dir.join("store.wal");
-        let seg = MmapSegment::open_or_create(&path, SEG_KIND_WAL, 1, 65_536 - VEX_SEG_HEADER_BYTES)?;
+        let seg = MmapSegment::open_or_create(&path, SEG_KIND_WAL, 1, 65_536 - VURO_SEG_HEADER_BYTES)?;
         Ok(Self { seg, next_lsn: initial_lsn + 1, path })
     }
 

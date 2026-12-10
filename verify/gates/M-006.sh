@@ -25,7 +25,7 @@ python3 "$B3_EXEC/render_stack_gantt.py" "$REPO_ROOT/blueprint_stack.json" --rep
 # 2. Emit persistent Lean 4 kernel certificate formal/StackCert.lean (34 nodes, 83 edges) and audit axioms
 B3ELEAN_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/b3ehive/b3elean"
 B3ELEAN_EXE="$B3ELEAN_CACHE/.lake/build/bin/b3elean"
-TMP_DIR="$(mktemp -d /tmp/vex_wave4_closure_XXXXXX)"
+TMP_DIR="$(mktemp -d /tmp/vuro_wave4_closure_XXXXXX)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 TMP_IR="$TMP_DIR/ir.json"
 TMP_CERT_AUDIT="$TMP_DIR/cert_audit.txt"
@@ -37,32 +37,32 @@ python3 "$B3_EXEC/validate_blueprint_stack.py" export-ir "$REPO_ROOT/blueprint_s
 grep -Eq "'cert_stack_certified' (does not depend on any axioms|depends on axioms: \[(propext|Classical\.choice|Quot\.sound|, )*\])" "$TMP_CERT_AUDIT"
 echo "[OK] Persistent Lean 4 StackCert.lean emitted & kernel-verified for 34/34 stack ($CERT_OUT)"
 
-# 3. Re-run ALL THREE Lean 4 soundness oracles (VexFormal + VexModel + VexHirTV = 102 public theorems, 0 sorry)
+# 3. Re-run ALL THREE Lean 4 soundness oracles (VuroFormal + VuroModel + VuroHirTV = 102 public theorems, 0 sorry)
 "$REPO_ROOT/verify/gates/PLT-002.sh"
 "$REPO_ROOT/verify/gates/PLT-008.sh"
 "$REPO_ROOT/verify/gates/PLT-013.sh"
 
-# 4. Run live end-to-end vex-v12 -> Lean 4 vex_hir_tv witness validation across ALL 7 Wave 4 dogfooded .vx programs
-VEX_V12_BIN="$REPO_ROOT/platform/vex_v12/target/release/vex-v12"
-TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vex_hir_tv"
-if [[ ! -x "$VEX_V12_BIN" ]]; then
-  cargo build --manifest-path "$REPO_ROOT/platform/vex_v12/Cargo.toml" --release --bin vex-v12
+# 4. Run live end-to-end vuro-v12 -> Lean 4 vuro_hir_tv witness validation across ALL 7 Wave 4 dogfooded .vuro programs
+VURO_V12_BIN="$REPO_ROOT/platform/vuro_v12/target/release/vuro-v12"
+TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vuro_hir_tv"
+if [[ ! -x "$VURO_V12_BIN" ]]; then
+  cargo build --manifest-path "$REPO_ROOT/platform/vuro_v12/Cargo.toml" --release --bin vuro-v12
 fi
 DOGFOOD_VX=(
-  "platform/c11_backend/examples/hello_physics.vx"
-  "targets/cpu_io/napi_plug/vx_src/w4_bodies.vx"
-  "targets/cpu_io/napi_plug/vx_src/w5_scan_hash.vx"
-  "targets/cpu_io/napi_plug/vx_src/w3_json_edge.vx"
-  "targets/parallel_gpu/shader_dogfood/vx_src/w7_stencil_vsearch.vx"
-  "targets/parallel_gpu/shader_dogfood/vx_src/body_step_gpu.vx"
-  "targets/migrate/web_demo/scene_grid.vx"
+  "platform/c11_backend/examples/hello_physics.vuro"
+  "targets/cpu_io/napi_plug/vuro_src/w4_bodies.vuro"
+  "targets/cpu_io/napi_plug/vuro_src/w5_scan_hash.vuro"
+  "targets/cpu_io/napi_plug/vuro_src/w3_json_edge.vuro"
+  "targets/parallel_gpu/shader_dogfood/vuro_src/w7_stencil_vsearch.vuro"
+  "targets/parallel_gpu/shader_dogfood/vuro_src/body_step_gpu.vuro"
+  "targets/migrate/web_demo/scene_grid.vuro"
 )
 TV_TOTAL=0
 for rel in "${DOGFOOD_VX[@]}"; do
-  stem="$(basename "$rel" .vx)"
+  stem="$(basename "$rel" .vuro)"
   wdir="$TMP_DIR/w_$stem"
   mkdir -p "$wdir"
-  "$VEX_V12_BIN" emit-witness "$REPO_ROOT/$rel" --out-dir "$wdir" >/dev/null
+  "$VURO_V12_BIN" emit-witness "$REPO_ROOT/$rel" --out-dir "$wdir" >/dev/null
   for wfile in "$wdir"/*.json; do
     out="$("$TV_BIN" --check "$wfile")"
     echo "  $rel -> $(basename "$wfile"): $out"
@@ -70,7 +70,7 @@ for rel in "${DOGFOOD_VX[@]}"; do
     TV_TOTAL=$((TV_TOTAL + 1))
   done
 done
-echo "[OK] Live Lean 4 vex_hir_tv verified $TV_TOTAL/$TV_TOTAL witnesses across ${#DOGFOOD_VX[@]} dogfooded .vx programs"
+echo "[OK] Live Lean 4 vuro_hir_tv verified $TV_TOTAL/$TV_TOTAL witnesses across ${#DOGFOOD_VX[@]} dogfooded .vuro programs"
 
 # 5. Audit 34/34 [x] closure, frozen oracle_contract_sha256, zero external crates, Wave 4 receipts, and emit wave4_receipt.json
 python3 - "$REPO_ROOT" "$TMP_IR" "$OUT_RECEIPT" "$CERT_OUT" "$TV_TOTAL" <<'PY'
@@ -96,8 +96,8 @@ contract_sha = hashlib.sha256((root / "docs/oracle_contract.md").read_bytes()).h
 assert contract_sha == EXPECTED_CONTRACT_SHA, f"oracle_contract.md SHA drift: {contract_sha}"
 
 # Constitution ratified doc
-constitution = root / "vexlang/ARCHITECTURE_CONSTITUTION.md"
-assert constitution.is_file() and constitution.stat().st_size > 1000, "Missing vexlang/ARCHITECTURE_CONSTITUTION.md"
+constitution = root / "vurolang/ARCHITECTURE_CONSTITUTION.md"
+assert constitution.is_file() and constitution.stat().st_size > 1000, "Missing vurolang/ARCHITECTURE_CONSTITUTION.md"
 
 # Audit ZERO external crates.io dependencies across every Cargo.toml in the repo
 cargo_files = sorted(
@@ -118,7 +118,7 @@ for cf in cargo_files:
 
 # Audit exact Lean 4 public theorem count across formal/Proofs (must be 102, 0 sorry, 0 axiom, 0 native_decide)
 proof_files = sorted((root / "formal/Proofs").rglob("*.lean"))
-theorem_counts = {"VexFormal": 0, "VexModel": 0, "VexHirTV": 0}
+theorem_counts = {"VuroFormal": 0, "VuroModel": 0, "VuroHirTV": 0}
 for pf in proof_files:
     rel = pf.relative_to(root / "formal/Proofs").as_posix()
     txt = pf.read_text(encoding="utf-8")
@@ -126,16 +126,16 @@ for pf in proof_files:
     assert not re.search(r"^\s*axiom\b", txt, re.M), f"Forbidden axiom in {rel}"
     assert not re.search(r"\bnative_decide\b", txt), f"Forbidden native_decide in {rel}"
     cnt = len(re.findall(r"^(?:theorem|lemma)\s+", txt, re.M))
-    if rel.startswith("VexHirTV"):
-        theorem_counts["VexHirTV"] += cnt
-    elif rel.startswith("VexModel"):
-        theorem_counts["VexModel"] += cnt
+    if rel.startswith("VuroHirTV"):
+        theorem_counts["VuroHirTV"] += cnt
+    elif rel.startswith("VuroModel"):
+        theorem_counts["VuroModel"] += cnt
     else:
-        theorem_counts["VexFormal"] += cnt
+        theorem_counts["VuroFormal"] += cnt
 total_theorems = sum(theorem_counts.values())
-assert theorem_counts["VexFormal"] == 18, f"Expected 18 VexFormal theorems, got {theorem_counts}"
-assert theorem_counts["VexModel"] == 47, f"Expected 47 VexModel theorems, got {theorem_counts}"
-assert theorem_counts["VexHirTV"] == 37, f"Expected 37 VexHirTV theorems, got {theorem_counts}"
+assert theorem_counts["VuroFormal"] == 18, f"Expected 18 VuroFormal theorems, got {theorem_counts}"
+assert theorem_counts["VuroModel"] == 47, f"Expected 47 VuroModel theorems, got {theorem_counts}"
+assert theorem_counts["VuroHirTV"] == 37, f"Expected 37 VuroHirTV theorems, got {theorem_counts}"
 assert total_theorems == 102, f"Expected 102 total Lean 4 theorems, got {total_theorems}"
 
 # Required Wave 2, 3, and 4 receipts
@@ -177,7 +177,7 @@ assert r_mig["memory_grow_epoch_guard_passed"] is True
 assert r_mig["nodes"] == 10000 and r_mig["speedup_geomean"] >= 3.0
 
 # Count core LOC across platform/ + formal/ + targets/ + verify/ (excluding target/, .lake/, dist/, Cargo.lock, *.json)
-exts = {".rs", ".c", ".h", ".lean", ".vx", ".mjs", ".ts", ".html", ".sh", ".py", ".toml"}
+exts = {".rs", ".c", ".h", ".lean", ".vuro", ".mjs", ".ts", ".html", ".sh", ".py", ".toml"}
 skip_dirs = {"target", ".lake", "dist", "node_modules", ".git"}
 loc_by_area = {}
 for area in ("platform", "formal", "targets", "verify"):
@@ -198,7 +198,7 @@ m006_gate_loc = len((root / "verify/gates/M-006.sh").read_text(encoding="utf-8")
 assert m006_gate_loc < 1500, f"M-006.sh LOC exceeded budget: {m006_gate_loc}"
 
 wave4 = {
-    "schema_version": "vex-wave-receipt/v1",
+    "schema_version": "vuro-wave-receipt/v1",
     "wave": "Wave4_M-006_SingleSourceDogfoodAndTranslationValidation",
     "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "stack_closure": {"accepted": 34, "submitted": 0, "open": 0, "edges": 83},
@@ -209,10 +209,10 @@ wave4 = {
     "formal_certification": {
         "b3elean_stack_cert": "formal/StackCert.lean",
         "b3elean_stack_cert_sha256": hashlib.sha256(cert_path.read_bytes()).hexdigest(),
-        "vex_formal_oracles": [
-            "lean:VexFormal.core_soundness",
-            "lean:VexModel.model_soundness",
-            "lean:VexHirTV.hir_passes_sound",
+        "vuro_formal_oracles": [
+            "lean:VuroFormal.core_soundness",
+            "lean:VuroModel.model_soundness",
+            "lean:VuroHirTV.hir_passes_sound",
         ],
         "theorem_counts": theorem_counts,
         "total_public_theorems": total_theorems,
@@ -253,8 +253,8 @@ wave4 = {
         "kernel_speedup_ci95": r_gpu["kernel_speedup_ci95"],
         "elapsed_speedup_geomean": r_gpu["elapsed_speedup_geomean"],
         "v8_elapsed_ms_mean": r_gpu["v8_elapsed_ms"]["mean"],
-        "vex_kernel_ms_mean": r_gpu["vex_kernel_ms"]["mean"],
-        "vex_wall_ms_mean": r_gpu["vex_wall_ms"]["mean"],
+        "vuro_kernel_ms_mean": r_gpu["vuro_kernel_ms"]["mean"],
+        "vuro_wall_ms_mean": r_gpu["vuro_wall_ms"]["mean"],
         "v8_wall_ms_mean": r_gpu["v8_wall_ms"]["mean"],
     },
     "wave4_dogfood_mig005": {
@@ -279,9 +279,9 @@ print(f"[OK] Wrote Wave 4 closure receipt: {out_path}")
 print(f"     Stack: 34/34 accepted, 83 edges | Cargo manifests audited (0 external crates): {len(cargo_files)}")
 print(f"     Core LOC: {total_core_loc:,} ({loc_by_area})")
 print(f"     Lean 4 Theorems: {total_theorems} ({theorem_counts}), 0 sorry, live TV: {live_tv_total}/{live_tv_total} PASS")
-print(f"     CIO-006 (.vx->.node): W4={r_cio['w4_speedup_geomean']:.2f}x W5(Node)={r_cio['w5_node_speedup_geomean']:.2f}x W5(Bun)={r_cio['w5_bun_speedup_geomean']:.2f}x W3={r_cio['w3_speedup_geomean']:.2f}x | Edge 100-tenant PSS={r_cio['density_100_pss_mib']:.2f} MiB")
-print(f"     GPU-004 (.vx->PTX):   kernel={r_gpu['kernel_speedup_geomean']:.2f}x elapsed={r_gpu['elapsed_speedup_geomean']:.2f}x max_rel_err={r_gpu['max_rel_err']:.2e} argmax=exact")
-print(f"     MIG-005 (.vx->Wasm):  10k nodes={r_mig['speedup_geomean']:.2f}x wasm={r_mig['bundle']['wasm_bytes']}B CRC32={r_mig['wasm_crc32']}")
+print(f"     CIO-006 (.vuro->.node): W4={r_cio['w4_speedup_geomean']:.2f}x W5(Node)={r_cio['w5_node_speedup_geomean']:.2f}x W5(Bun)={r_cio['w5_bun_speedup_geomean']:.2f}x W3={r_cio['w3_speedup_geomean']:.2f}x | Edge 100-tenant PSS={r_cio['density_100_pss_mib']:.2f} MiB")
+print(f"     GPU-004 (.vuro->PTX):   kernel={r_gpu['kernel_speedup_geomean']:.2f}x elapsed={r_gpu['elapsed_speedup_geomean']:.2f}x max_rel_err={r_gpu['max_rel_err']:.2e} argmax=exact")
+print(f"     MIG-005 (.vuro->Wasm):  10k nodes={r_mig['speedup_geomean']:.2f}x wasm={r_mig['bundle']['wasm_bytes']}B CRC32={r_mig['wasm_crc32']}")
 PY
 
 echo "=== [M-006] Wave 4 34/34 Closure PASS ==="

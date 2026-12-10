@@ -79,7 +79,7 @@ fn match_keyword(bytes: &[u8]) -> TokenKind {
 #[inline] fn is_ident_start(b: u8) -> bool { b.is_ascii_alphabetic() || b == b'_' }
 #[inline] fn is_ident_continue(b: u8) -> bool { b.is_ascii_alphanumeric() || b == b'_' }
 
-/// Zero-copy byte-slice lexer for VEX v1.
+/// Zero-copy byte-slice lexer for VURO v1.
 pub struct Lexer<'a> {
     file_id: u32,
     bytes: &'a [u8],
@@ -150,8 +150,8 @@ impl<'a> Lexer<'a> {
                     let step = if b < 0x80 { 1 } else if b < 0xE0 { 2 } else if b < 0xF0 { 3 } else { 4 };
                     self.pos = (self.pos + step).min(len);
                     diags.push(Diagnostic::err(
-                        "VEX1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col),
-                        format!("unexpected character byte 0x{:02x}", b), "vex_spec_v1#lexical",
+                        "VURO1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col),
+                        format!("unexpected character byte 0x{:02x}", b), "vuro_spec_v1#lexical",
                     ));
                     continue;
                 }
@@ -199,7 +199,7 @@ impl<'a> Lexer<'a> {
                         }
                         if depth > 0 {
                             diags.push(
-                                Diagnostic::err("VEX1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "unterminated block comment", "vex_spec_v1#lexical")
+                                Diagnostic::err("VURO1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "unterminated block comment", "vuro_spec_v1#lexical")
                                     .with_fix(FixHint::note("Close all nested `/* ... */` block comments.", Confidence::Placeholders, Some("/* comment */"))),
                             );
                         }
@@ -223,7 +223,7 @@ impl<'a> Lexer<'a> {
                     let d = self.pos;
                     while self.pos < len && (self.bytes[self.pos].is_ascii_hexdigit() || self.bytes[self.pos] == b'_') { self.pos += 1; }
                     if self.pos == d {
-                        diags.push(Diagnostic::err("VEX1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "hex literal requires at least one hex digit after `0x`", "vex_spec_v1#lexical"));
+                        diags.push(Diagnostic::err("VURO1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "hex literal requires at least one hex digit after `0x`", "vuro_spec_v1#lexical"));
                     }
                     self.lex_numeric_suffix(start, line, col, false, diags);
                     return TokenKind::IntLit;
@@ -233,7 +233,7 @@ impl<'a> Lexer<'a> {
                     let d = self.pos;
                     while self.pos < len && matches!(self.bytes[self.pos], b'0' | b'1' | b'_') { self.pos += 1; }
                     if self.pos == d {
-                        diags.push(Diagnostic::err("VEX1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "binary literal requires at least one binary digit after `0b`", "vex_spec_v1#lexical"));
+                        diags.push(Diagnostic::err("VURO1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "binary literal requires at least one binary digit after `0b`", "vuro_spec_v1#lexical"));
                     }
                     self.lex_numeric_suffix(start, line, col, false, diags);
                     return TokenKind::IntLit;
@@ -253,7 +253,7 @@ impl<'a> Lexer<'a> {
                 let e = self.pos;
                 while self.pos < len && (self.bytes[self.pos].is_ascii_digit() || self.bytes[self.pos] == b'_') { self.pos += 1; }
                 if self.pos == e {
-                    diags.push(Diagnostic::err("VEX1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "floating-point exponent requires at least one digit", "vex_spec_v1#lexical"));
+                    diags.push(Diagnostic::err("VURO1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "floating-point exponent requires at least one digit", "vuro_spec_v1#lexical"));
                 }
             }
         }
@@ -271,9 +271,9 @@ impl<'a> Lexer<'a> {
             if !ok {
                 let expected = if is_float { "f32 or f64" } else { "i32, i64, u32, or u64" };
                 diags.push(Diagnostic::err(
-                    "VEX1004", Span::new(self.file_id, lit_start as u32, self.pos as u32, line, col),
+                    "VURO1004", Span::new(self.file_id, lit_start as u32, self.pos as u32, line, col),
                     format!("invalid numeric suffix `{}`; expected {}", std::str::from_utf8(suf).unwrap_or("?"), expected),
-                    "vex_spec_v1#lexical",
+                    "vuro_spec_v1#lexical",
                 ));
             }
         }
@@ -295,7 +295,7 @@ impl<'a> Lexer<'a> {
                             let h = self.pos;
                             while self.pos < len && self.bytes[self.pos].is_ascii_hexdigit() { self.pos += 1; }
                             if self.pos == h || self.pos >= len || self.bytes[self.pos] != b'}' {
-                                diags.push(Diagnostic::err("VEX1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "malformed unicode escape; expected `\\u{HEX}`", "vex_spec_v1#lexical"));
+                                diags.push(Diagnostic::err("VURO1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "malformed unicode escape; expected `\\u{HEX}`", "vuro_spec_v1#lexical"));
                             } else {
                                 self.pos += 1;
                             }
@@ -303,7 +303,7 @@ impl<'a> Lexer<'a> {
                         other => {
                             let esc = self.pos;
                             self.pos += 1;
-                            diags.push(Diagnostic::err("VEX1004", Span::new(self.file_id, (esc - 1) as u32, self.pos as u32, self.line, (esc - self.line_start) as u32), format!("unknown string escape `\\{}`", other as char), "vex_spec_v1#lexical"));
+                            diags.push(Diagnostic::err("VURO1004", Span::new(self.file_id, (esc - 1) as u32, self.pos as u32, self.line, (esc - self.line_start) as u32), format!("unknown string escape `\\{}`", other as char), "vuro_spec_v1#lexical"));
                         }
                     }
                 }
@@ -311,6 +311,6 @@ impl<'a> Lexer<'a> {
                 _ => self.pos += 1,
             }
         }
-        diags.push(Diagnostic::err("VEX1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "unterminated string literal", "vex_spec_v1#lexical"));
+        diags.push(Diagnostic::err("VURO1004", Span::new(self.file_id, start as u32, self.pos as u32, line, col), "unterminated string literal", "vuro_spec_v1#lexical"));
     }
 }

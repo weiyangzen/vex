@@ -1,5 +1,5 @@
 {
-  "schema_version": "vex-gpu004-dogfood-receipt/v1",
+  "schema_version": "vuro-gpu004-dogfood-receipt/v1",
   "timestamp_utc": "2026-12-08T14:20:05.755581+00:00",
   "source_rev": "c4c23b079029167d50abeff8fc2d2cecf752522f",
   "hostname": "sansha-B850-EAGLE-WIFI7-ICE",
@@ -42,7 +42,7 @@
       84.510404
     ]
   },
-  "vex_kernel_ms": {
+  "vuro_kernel_ms": {
     "n": 7,
     "mean": 0.120386,
     "median": 0.1208,
@@ -54,7 +54,7 @@
       0.123496
     ]
   },
-  "vex_elapsed_ms": {
+  "vuro_elapsed_ms": {
     "n": 7,
     "mean": 0.163486,
     "median": 0.1583,
@@ -78,7 +78,7 @@
       181.163794
     ]
   },
-  "vex_wall_ms": {
+  "vuro_wall_ms": {
     "n": 7,
     "mean": 251.941629,
     "median": 248.6039,
@@ -139,7 +139,7 @@
       "stencil_passes": 4,
       "proc_wall_ms": 179.8422
     },
-    "vex_ptx": {
+    "vuro_ptx": {
       "checksum": 436.062744,
       "elapsed_ms": 0.1592,
       "kernel_ms": 0.1188,
@@ -182,7 +182,7 @@
         "stencil_passes": 4,
         "proc_wall_ms": 178.955
       },
-      "vex_ptx": {
+      "vuro_ptx": {
         "checksum": 665.936096,
         "elapsed_ms": 0.162,
         "kernel_ms": 0.126,
@@ -228,7 +228,7 @@
         "stencil_passes": 4,
         "proc_wall_ms": 177.7106
       },
-      "vex_ptx": {
+      "vuro_ptx": {
         "checksum": 535.522827,
         "elapsed_ms": 0.1576,
         "kernel_ms": 0.1229,
@@ -274,7 +274,7 @@
         "stencil_passes": 4,
         "proc_wall_ms": 178.6787
       },
-      "vex_ptx": {
+      "vuro_ptx": {
         "checksum": 525.093567,
         "elapsed_ms": 0.168,
         "kernel_ms": 0.1188,
@@ -320,7 +320,7 @@
         "stencil_passes": 4,
         "proc_wall_ms": 181.6672
       },
-      "vex_ptx": {
+      "vuro_ptx": {
         "checksum": 536.549194,
         "elapsed_ms": 0.1583,
         "kernel_ms": 0.1167,
@@ -366,7 +366,7 @@
         "stencil_passes": 4,
         "proc_wall_ms": 181.0139
       },
-      "vex_ptx": {
+      "vuro_ptx": {
         "checksum": 501.636139,
         "elapsed_ms": 0.184,
         "kernel_ms": 0.1208,
@@ -412,7 +412,7 @@
         "stencil_passes": 4,
         "proc_wall_ms": 178.9986
       },
-      "vex_ptx": {
+      "vuro_ptx": {
         "checksum": 565.851562,
         "elapsed_ms": 0.1578,
         "kernel_ms": 0.1167,
@@ -458,7 +458,7 @@
         "stencil_passes": 4,
         "proc_wall_ms": 181.2374
       },
-      "vex_ptx": {
+      "vuro_ptx": {
         "checksum": 499.344666,
         "elapsed_ms": 0.1567,
         "kernel_ms": 0.1208,

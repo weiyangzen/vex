@@ -1,6 +1,6 @@
-//! VEX Unified Heterogeneous GPU Offload Backend (`vex-gpu-offload`).
+//! VURO Unified Heterogeneous GPU Offload Backend (`vuro-gpu-offload`).
 //!
-//! Lowers `effect(pure)` `GpuOffloadEligible` kernels from `vex_frontend` -> `vex_hir`
+//! Lowers `effect(pure)` `GpuOffloadEligible` kernels from `vuro_frontend` -> `vuro_hir`
 //! into a single target-neutral GPU IR and MLIR 20.1.2 `gpu.module`, then emits:
 //! - **NVIDIA CUDA NVVM/PTX (`sm_86`)** via `mlir-opt-20` + `mlir-translate-20` + `llc-20`
 //! - **Vulkan SPIR-V (`.spv`, `0x07230203`)** via `mlir-opt-20 --convert-gpu-to-spirv` and standalone pure-Rust builder
@@ -25,11 +25,11 @@ pub use shader_emit::{
     SpirvHeader, SPIRV_MAGIC, SPIRV_VERSION_1_3,
 };
 
-use vex_frontend::{compile_workspace, CompileConfig};
-use vex_hir::{compile_to_hir_with_config, HirConfig, HirProgram};
-use vex_mlir_backend::emit_gpu_mlir;
+use vuro_frontend::{compile_workspace, CompileConfig};
+use vuro_hir::{compile_to_hir_with_config, HirConfig, HirProgram};
+use vuro_mlir_backend::emit_gpu_mlir;
 
-/// Complete multi-target GPU compilation output generated from a single VEX source module.
+/// Complete multi-target GPU compilation output generated from a single VURO source module.
 #[derive(Debug, Clone)]
 pub struct GpuCompileBundle {
     pub module_ir: GpuModuleIr,
@@ -42,9 +42,9 @@ pub struct GpuCompileBundle {
     pub cuda_src: String,
 }
 
-/// Compiles VEX source code through `vex-frontend` -> `vex-hir` -> `vex-gpu-offload`
+/// Compiles VURO source code through `vuro-frontend` -> `vuro-hir` -> `vuro-gpu-offload`
 /// and produces all unified cross-OS GPU artifacts (MLIR GPU, SPIR-V, Metal MSL, DX12 HLSL, CUDA).
-pub fn compile_vex_source_to_gpu_bundle(
+pub fn compile_vuro_source_to_gpu_bundle(
     filename: &str,
     source: &str,
 ) -> Result<(HirProgram, GpuCompileBundle), String> {

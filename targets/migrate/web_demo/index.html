@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VEX v1.2 Zero-LLVM Wasm32 — 10,000-Node Reactive Grid</title>
+<title>VURO v1.2 Zero-LLVM Wasm32 — 10,000-Node Reactive Grid</title>
 <style>
   :root { --bg: #0c0f17; --panel: #151b28; --ink: #e8eefc; --muted: #8b99b5; --accent: #ff7a3d; --ok: #3ad29f; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -26,14 +26,14 @@
 </head>
 <body>
 <header>
-  <h1>VEX v1.2 Pure-Rust Wasm32 &middot; 10,000-Node SoA Reactive Grid</h1>
+  <h1>VURO v1.2 Pure-Rust Wasm32 &middot; 10,000-Node SoA Reactive Grid</h1>
   <span class="badge" id="statusBadge">loading scene_grid.wasm…</span>
 </header>
 
 <section class="stage">
   <canvas id="gridCanvas" width="100" height="100"></canvas>
   <aside class="hud">
-    <div class="row"><span class="label">Engine</span><span class="val" id="hudMode">VEX Wasm32 (SoA)</span></div>
+    <div class="row"><span class="label">Engine</span><span class="val" id="hudMode">VURO Wasm32 (SoA)</span></div>
     <div class="row"><span class="label">Grid Nodes</span><span class="val">10,000 (100 &times; 100)</span></div>
     <div class="row"><span class="label">Frame Time</span><span class="val" id="hudFrameMs">0.00 ms</span></div>
     <div class="row"><span class="label">Wasm vs JS Speedup</span><span class="val" id="hudSpeedup">—</span></div>
@@ -45,7 +45,7 @@
       <input id="dtSlider" type="range" min="4" max="32" step="1" value="16">
     </label>
     <div class="controls">
-      <button id="btnWasm" class="active">Wasm32 (.vx)</button>
+      <button id="btnWasm" class="active">Wasm32 (.vuro)</button>
       <button id="btnJs">JS Object-VDOM</button>
       <button id="btnGrow">memory.grow(+4)</button>
       <button id="btnReset">Reset</button>
@@ -123,24 +123,24 @@ function stepJsState(st, frame) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-const vex = await instantiateSceneGrid();
-let cells = vex.vex_table_new_GridCell(10000);
-let pixels = vex.vex_buf_new_u32(10000);
-const crcLut = vex.vex_buf_new_u32(256);
-vex.init_crc32_table(crcLut);
-vex.init_scene_grid(cells, pixels, 100);
-let pixBind = vex.bindBuffer('u32', pixels);
+const vuro = await instantiateSceneGrid();
+let cells = vuro.vuro_table_new_GridCell(10000);
+let pixels = vuro.vuro_buf_new_u32(10000);
+const crcLut = vuro.vuro_buf_new_u32(256);
+vuro.init_crc32_table(crcLut);
+vuro.init_scene_grid(cells, pixels, 100);
+let pixBind = vuro.bindBuffer('u32', pixels);
 let jsState = makeJsState();
 let mode = 'wasm', frame = 0, emaWasm = 0, emaJs = 0;
 
-el('statusBadge').textContent = `Wasm32 ready · name=${vex.nameSectionBytes}B`;
+el('statusBadge').textContent = `Wasm32 ready · name=${vuro.nameSectionBytes}B`;
 
 canvas.addEventListener('pointermove', (ev) => {
   const rect = canvas.getBoundingClientRect();
   const bx = Math.max(0, Math.min(100, ((ev.clientX - rect.left) / rect.width) * 100));
   const by = Math.max(0, Math.min(100, ((ev.clientY - rect.top) / rect.height) * 100));
-  vex.vex_set_signal_brush_x(bx);
-  vex.vex_set_signal_brush_y(by);
+  vuro.vuro_set_signal_brush_x(bx);
+  vuro.vuro_set_signal_brush_y(by);
   jsState.bx = Math.fround(bx);
   jsState.by = Math.fround(by);
   el('hudBrush').textContent = `${bx.toFixed(1)}, ${by.toFixed(1)}`;
@@ -149,19 +149,19 @@ canvas.addEventListener('pointermove', (ev) => {
 el('dtSlider').addEventListener('input', (ev) => {
   const v = Number(ev.target.value);
   el('dtVal').textContent = String(v);
-  vex.vex_set_signal_dt_ms(v);
+  vuro.vuro_set_signal_dt_ms(v);
   jsState.dtMs = v;
 });
 
-el('btnWasm').onclick = () => { mode = 'wasm'; el('btnWasm').classList.add('active'); el('btnJs').classList.remove('active'); el('hudMode').textContent = 'VEX Wasm32 (SoA)'; };
+el('btnWasm').onclick = () => { mode = 'wasm'; el('btnWasm').classList.add('active'); el('btnJs').classList.remove('active'); el('hudMode').textContent = 'VURO Wasm32 (SoA)'; };
 el('btnJs').onclick = () => { mode = 'js'; el('btnJs').classList.add('active'); el('btnWasm').classList.remove('active'); el('hudMode').textContent = 'JS Object-VDOM'; };
-el('btnGrow').onclick = () => { const r = vex.growMemory(4); el('hudMem').textContent = `${r.pages} pages / epoch ${r.epoch}`; };
+el('btnGrow').onclick = () => { const r = vuro.growMemory(4); el('hudMem').textContent = `${r.pages} pages / epoch ${r.epoch}`; };
 el('btnReset').onclick = () => {
   pixBind.release();
-  cells = vex.vex_table_new_GridCell(10000);
-  pixels = vex.vex_buf_new_u32(10000);
-  vex.init_scene_grid(cells, pixels, 100);
-  pixBind = vex.bindBuffer('u32', pixels);
+  cells = vuro.vuro_table_new_GridCell(10000);
+  pixels = vuro.vuro_buf_new_u32(10000);
+  vuro.init_scene_grid(cells, pixels, 100);
+  pixBind = vuro.bindBuffer('u32', pixels);
   jsState = makeJsState();
   frame = 0;
 };
@@ -170,7 +170,7 @@ function tick() {
   const t0 = performance.now();
   let crc;
   if (mode === 'wasm') {
-    crc = vex.step_scene_grid(cells, pixels, crcLut, frame);
+    crc = vuro.step_scene_grid(cells, pixels, crcLut, frame);
     const ms = performance.now() - t0;
     emaWasm = emaWasm ? emaWasm * 0.9 + ms * 0.1 : ms;
     imgData.data.set(pixBind.bytesClamped);
@@ -184,8 +184,8 @@ function tick() {
   }
   ctx.putImageData(imgData, 0, 0);
   el('hudCrc').textContent = '0x' + (crc >>> 0).toString(16).padStart(8, '0');
-  el('hudDerived').textContent = `${vex.vex_get_derived_decay().toFixed(4)} / ${vex.vex_get_derived_brush_power().toFixed(3)}`;
-  el('hudMem').textContent = `${vex.memoryPages()} pages / epoch ${vex.guard.epoch}`;
+  el('hudDerived').textContent = `${vuro.vuro_get_derived_decay().toFixed(4)} / ${vuro.vuro_get_derived_brush_power().toFixed(3)}`;
+  el('hudMem').textContent = `${vuro.memoryPages()} pages / epoch ${vuro.guard.epoch}`;
   if (emaWasm > 0 && emaJs > 0) el('hudSpeedup').textContent = `${(emaJs / emaWasm).toFixed(2)}x`;
   frame += 1;
   requestAnimationFrame(tick);

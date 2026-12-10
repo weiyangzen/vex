@@ -1,5 +1,5 @@
 {
-  "schema_version": "vex-oracle-receipt/v1",
+  "schema_version": "vuro-oracle-receipt/v1",
   "b3_stats": "on",
   "timestamp_utc": "2026-12-07T19:10:35.653468+00:00",
   "run_kind": "compare",
@@ -10,7 +10,7 @@
   "base_seed": 1337,
   "w1_runs_per_trial": 200,
   "arm_a": "v8_node",
-  "arm_b": "vex_candidate",
+  "arm_b": "vuro_candidate",
   "identity": {
     "source_rev": "84cb2e3d87ffac4bcc1f00bd54b03b54dd503716",
     "source_dirty": false,
@@ -42,7 +42,7 @@
       "rel_tol": 1e-05,
       "contract_target_speedup": 150.0,
       "arm_a": "v8_node",
-      "arm_b": "vex_candidate",
+      "arm_b": "vuro_candidate",
       "schedule": "ABBAABBAABBAAB",
       "warmups_excluded": 1,
       "stats": {
@@ -123,7 +123,7 @@
               84.062638
             ]
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "n": 7,
             "mean": 0.145771,
             "median": 0.1452,
@@ -149,7 +149,7 @@
               179.324142
             ]
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "n": 7,
             "mean": 191.6907,
             "median": 192.8133,
@@ -175,7 +175,7 @@
               211487.329921
             ]
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "n": 7,
             "mean": 109784.0,
             "median": 109788.0,
@@ -204,7 +204,7 @@
             "rss_kb": 211412.0,
             "argmax": 88066
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "ok": true,
             "seed": 2346,
             "identity_hash": "b527663449040780c1836f4c59a1b093ad91753e572b2eb9a20d8c955458b79c",
@@ -233,7 +233,7 @@
             "rss_kb": 211452.0,
             "argmax": 137360
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "ok": true,
             "seed": 1337,
             "identity_hash": "b527663449040780c1836f4c59a1b093ad91753e572b2eb9a20d8c955458b79c",
@@ -262,7 +262,7 @@
             "rss_kb": 211420.0,
             "argmax": 124244
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "ok": true,
             "seed": 9256,
             "identity_hash": "b527663449040780c1836f4c59a1b093ad91753e572b2eb9a20d8c955458b79c",
@@ -291,7 +291,7 @@
             "rss_kb": 211512.0,
             "argmax": 34033
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "ok": true,
             "seed": 17175,
             "identity_hash": "b527663449040780c1836f4c59a1b093ad91753e572b2eb9a20d8c955458b79c",
@@ -320,7 +320,7 @@
             "rss_kb": 211476.0,
             "argmax": 129907
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "ok": true,
             "seed": 25094,
             "identity_hash": "b527663449040780c1836f4c59a1b093ad91753e572b2eb9a20d8c955458b79c",
@@ -349,7 +349,7 @@
             "rss_kb": 211432.0,
             "argmax": 60663
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "ok": true,
             "seed": 33013,
             "identity_hash": "b527663449040780c1836f4c59a1b093ad91753e572b2eb9a20d8c955458b79c",
@@ -378,7 +378,7 @@
             "rss_kb": 211448.0,
             "argmax": 151520
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "ok": true,
             "seed": 40932,
             "identity_hash": "b527663449040780c1836f4c59a1b093ad91753e572b2eb9a20d8c955458b79c",
@@ -407,7 +407,7 @@
             "rss_kb": 211472.0,
             "argmax": 26239
           },
-          "vex_candidate": {
+          "vuro_candidate": {
             "ok": true,
             "seed": 48851,
             "identity_hash": "b527663449040780c1836f4c59a1b093ad91753e572b2eb9a20d8c955458b79c",

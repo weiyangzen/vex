@@ -5,9 +5,9 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MBT_DIR="$REPO_ROOT/verify/formal_mbt"
 GATE_PATH="$REPO_ROOT/verify/gates/PLT-010.sh"
 RECEIPT_PATH="$MBT_DIR/mbt_coverage_receipt.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_MBT="${VEX_REMOTE_MBT_DIR:-vex-work/verify/formal_mbt}"
-REMOTE_HARD="${VEX_REMOTE_HARDENING_DIR:-vex-work/platform/hardening}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_MBT="${VURO_REMOTE_MBT_DIR:-vuro-work/verify/formal_mbt}"
+REMOTE_HARD="${VURO_REMOTE_HARDENING_DIR:-vuro-work/platform/hardening}"
 
 echo "=== [PLT-010] Lean 4-Guided Lock-Step MBT, 3-Way Diff & Sanitizer Hardening Gate ==="
 
@@ -24,7 +24,7 @@ for f in \
   "$MBT_DIR/src/m4_sandbox.rs" \
   "$MBT_DIR/src/m5_core_sem.rs" \
   "$MBT_DIR/src/diff3.rs" \
-  "$MBT_DIR/diff3/vex_core_sem.mlir" \
+  "$MBT_DIR/diff3/vuro_core_sem.mlir" \
   "$MBT_DIR/diff3/diff3_native.c" \
   "$MBT_DIR/diff3/node_wasm_oracle.mjs" \
   "$MBT_DIR/sanitizers/sanitizer_harness.c"; do
@@ -49,7 +49,7 @@ for raw in deps.splitlines():
     assert m and m.group(1).startswith("../../"), f"forbidden external dependency: {line}"
     assert "version" not in line, f"crates.io version spec forbidden: {line}"
     seen.append(line.split("=", 1)[0].strip())
-assert len(seen) >= 3, f"expected local VEX crate path deps, found {seen}"
+assert len(seen) >= 3, f"expected local VURO crate path deps, found {seen}"
 print(f"[OK] Zero external crates.io deps verified (local path deps only: {', '.join(seen)})")
 PY
 
@@ -67,11 +67,11 @@ if ! rustc --version >/dev/null 2>&1 || ! cargo --version >/dev/null 2>&1; then
 fi
 echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version) | node $(node -v)"
 
-# 4. Ensure compiled Lean 4 vex_model_oracle binary exists.
-ORACLE_BIN="$REPO_ROOT/formal/.lake/build/bin/vex_model_oracle"
+# 4. Ensure compiled Lean 4 vuro_model_oracle binary exists.
+ORACLE_BIN="$REPO_ROOT/formal/.lake/build/bin/vuro_model_oracle"
 if [[ ! -x "$ORACLE_BIN" ]]; then
-  echo "[INFO] Building Lean 4 vex_model_oracle..."
-  (cd "$REPO_ROOT/formal" && lake build vex_model_oracle)
+  echo "[INFO] Building Lean 4 vuro_model_oracle..."
+  (cd "$REPO_ROOT/formal" && lake build vuro_model_oracle)
 fi
 test -x "$ORACLE_BIN"
 echo "[OK] Lean 4 oracle binary ready: $ORACLE_BIN"
@@ -106,33 +106,33 @@ if ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&1;
     export PATH=\"\$HOME/.cargo/bin:/usr/lib/llvm-20/bin:\$PATH\"
     MBT=\"\$HOME/$REMOTE_MBT\"
     HARD=\"\$HOME/$REMOTE_HARD\"
-    LIB=\"\$HARD/target/release/libvex_hardening.a\"
+    LIB=\"\$HARD/target/release/libvuro_hardening.a\"
     if [[ ! -f \"\$LIB\" ]]; then
-      echo \"[REMOTE] Building libvex_hardening.a on sansha-249...\" >&2
+      echo \"[REMOTE] Building libvuro_hardening.a on sansha-249...\" >&2
       cargo build --manifest-path \"\$HARD/Cargo.toml\" --release --quiet
     fi
     test -f \"\$LIB\"
     mkdir -p \"\$MBT/build_linux\"
 
     # (a) Real MLIR-20 -> LLVM IR -> Clang-20 Native ELF 3-way diff binary
-    /usr/lib/llvm-20/bin/mlir-opt \"\$MBT/diff3/vex_core_sem.mlir\" \
+    /usr/lib/llvm-20/bin/mlir-opt \"\$MBT/diff3/vuro_core_sem.mlir\" \
       --convert-scf-to-cf \
       --convert-arith-to-llvm \
       --convert-cf-to-llvm \
       --finalize-memref-to-llvm \
       --convert-func-to-llvm \
       --reconcile-unrealized-casts \
-      -o \"\$MBT/build_linux/vex_core_sem.llvm.mlir\"
+      -o \"\$MBT/build_linux/vuro_core_sem.llvm.mlir\"
     /usr/lib/llvm-20/bin/mlir-translate --mlir-to-llvmir \
-      \"\$MBT/build_linux/vex_core_sem.llvm.mlir\" \
-      -o \"\$MBT/build_linux/vex_core_sem.ll\"
+      \"\$MBT/build_linux/vuro_core_sem.llvm.mlir\" \
+      -o \"\$MBT/build_linux/vuro_core_sem.ll\"
     /usr/lib/llvm-20/bin/clang-20 -O2 -Wno-override-module -c \
-      \"\$MBT/build_linux/vex_core_sem.ll\" \
-      -o \"\$MBT/build_linux/vex_core_sem.o\"
+      \"\$MBT/build_linux/vuro_core_sem.ll\" \
+      -o \"\$MBT/build_linux/vuro_core_sem.o\"
     /usr/lib/llvm-20/bin/clang-20 -std=c11 -O2 -Wall -Wextra -Werror \
       -I \"\$HARD/include\" \
       \"\$MBT/diff3/diff3_native.c\" \
-      \"\$MBT/build_linux/vex_core_sem.o\" \
+      \"\$MBT/build_linux/vuro_core_sem.o\" \
       \"\$LIB\" \
       -lpthread -ldl -lm \
       -o \"\$MBT/build_linux/diff3_mlir_elf\"
@@ -152,10 +152,10 @@ if ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&1;
 
     # (c) Select Clang with installed compiler-rt sanitizer runtime (prefer clang-20, fallback clang-18)
     SAN_CC=\"/usr/lib/llvm-20/bin/clang-20\"
-    if ! printf \"int main(void){return 0;}\\n\" | \"\$SAN_CC\" -x c - -fsanitize=address,undefined -o /tmp/vex_san_probe_\$\$ 2>/dev/null; then
+    if ! printf \"int main(void){return 0;}\\n\" | \"\$SAN_CC\" -x c - -fsanitize=address,undefined -o /tmp/vuro_san_probe_\$\$ 2>/dev/null; then
       SAN_CC=\"\$(command -v clang-18 || command -v clang)\"
     fi
-    rm -f /tmp/vex_san_probe_\$\$
+    rm -f /tmp/vuro_san_probe_\$\$
     echo \"[REMOTE] Sanitizer compiler: \$(\$SAN_CC --version | head -n 1)\"
 
     # (d) ASan + LSan + UBSan
@@ -222,7 +222,7 @@ assert doc["three_way_diff_mlir20_elf_verified"] is True
 assert doc["delta_shrinker_verified"] is True
 assert doc["asan_ubsan_sansha249"] == "PASS", doc["asan_ubsan_sansha249"]
 assert doc["tsan_sansha249"] == "PASS", doc["tsan_sansha249"]
-assert set(doc["per_machine"].keys()) == {"PoolU32", "PerceusI32", "IoReactor", "SandboxLease", "VexCoreSem"}
+assert set(doc["per_machine"].keys()) == {"PoolU32", "PerceusI32", "IoReactor", "SandboxLease", "VuroCoreSem"}
 for m, st in doc["per_machine"].items():
     assert st["reachable_hit"] == st["reachable_total"], f"{m}: {st}"
     assert st["unreachable_triggered"] == 0, f"{m}: {st}"

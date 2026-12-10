@@ -1,10 +1,10 @@
-//! Unit & integration tests for `vex-edge-pack` (`CIO-003`).
+//! Unit & integration tests for `vuro-edge-pack` (`CIO-003`).
 
 use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use vex_edge_pack::{pack_edge_binaries, parse_binary_bytes, verify_node_parity, BinaryFormat, PackConfig};
+use vuro_edge_pack::{pack_edge_binaries, parse_binary_bytes, verify_node_parity, BinaryFormat, PackConfig};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
@@ -74,7 +74,7 @@ fn elf64_parser_detects_stripped_static_and_rejects_bloat() {
 #[test]
 fn pack_and_verify_w1_w2_exact_parity_with_node() {
     let root = repo_root();
-    let out_dir = env::temp_dir().join(format!("vex_edge_pack_test_{}", std::process::id()));
+    let out_dir = env::temp_dir().join(format!("vuro_edge_pack_test_{}", std::process::id()));
     let _ = fs::remove_dir_all(&out_dir);
 
     let report = pack_edge_binaries(&PackConfig::default_for(root.clone(), out_dir.clone(), false)).unwrap();
@@ -88,7 +88,7 @@ fn pack_and_verify_w1_w2_exact_parity_with_node() {
     if let Some(node) = resolve_node() {
         let bench = root.join("benchmarks/v8");
         let w1 = verify_node_parity(&node, &bench, &out_dir.join("W1_cold_start"), "W1", "W1_cold_start.mjs", "full", 1337, &[]).unwrap();
-        assert!(w1.matched && w1.vex_checksum == "b4cb12da51b854bd", "W1 mismatch: {w1:?}");
+        assert!(w1.matched && w1.vuro_checksum == "b4cb12da51b854bd", "W1 mismatch: {w1:?}");
 
         let w1_404 = verify_node_parity(&node, &bench, &out_dir.join("W1_cold_start"), "W1", "W1_cold_start.mjs", "fast", 777, &["--route", "/api/v2/unknown?limit=0"]).unwrap();
         assert!(w1_404.matched, "W1 404 mismatch: {w1_404:?}");

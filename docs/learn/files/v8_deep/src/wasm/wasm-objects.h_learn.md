@@ -1,7 +1,7 @@
 # `src/wasm/wasm-objects.h` — Learn Note (`depth=why`)
 
 - **Upstream**: `https://github.com/v8/v8` @ `b280bda3e54ee506b401232b0e874aa23267fe8c` (`2,266` LOC; verified against `wasm-objects.cc`, `wasm-constants.h`, `wasm-limits.h`)
-- **Governs VEX**: `M-004`, `PLT-008` (`SandboxLease`), `PLT-009` (`ExternalBufferLease`), `CIO-004`, `MIG-004` (`vex-web` V8 live verification)
+- **Governs VURO**: `M-004`, `PLT-008` (`SandboxLease`), `PLT-009` (`ExternalBufferLease`), `CIO-004`, `MIG-004` (`vuro-web` V8 live verification)
 
 ## What
 
@@ -27,35 +27,35 @@
 - driver: V8 Heap Sandbox security—assuming an attacker can corrupt arbitrary in-sandbox JS heap memory, raw code pointers, linear-memory base/size bounds, and indirect dispatch targets must be unreachable from in-sandbox writes.
 - alternatives: Storing `memory0_start`, `memory0_size`, `jump_table_start`, and indirect function pointers directly on `WasmInstanceObject` / `WasmTableObject` — worse: a single in-sandbox memory corruption overwrites linear-memory bounds or hijacks indirect call targets into arbitrary native code execution.
 - tradeoff: Adds a `TrustedPointerTable` indirection when crossing from JS wrappers into Wasm, duplicates table state across `WasmTableObject::entries_` and `WasmDispatchTable`, and requires explicit `unsafe_type()` warnings on untrusted fields (`:260-263`).
-- significance: Proves that any host runtime exposing linear memory and indirect dispatch to untrusted code must keep base/size/dispatch descriptors immutable or out-of-band; directly guides VEX's `SandboxLease` (`PLT-008`) and `MIG-004` host-memory guards.
+- significance: Proves that any host runtime exposing linear memory and indirect dispatch to untrusted code must keep base/size/dispatch descriptors immutable or out-of-band; directly guides VURO's `SandboxLease` (`PLT-008`) and `MIG-004` host-memory guards.
 - level: V (`src/wasm/wasm-objects.h:260-266,577-580,666-686,846-880,957-1003`)
 
 ### Separating Non-Shared Weak-List `UpdateInstances` from Shared In-Place Atomic `BackingStore` Lengths
 - driver: Linear-memory performance vs thread-safe growth semantics across `WebAssembly.Memory({shared: false|true})`.
 - alternatives: Making every linear memory read its size atomically via an extra pointer indirection, or updating all sharing instances under a stop-the-world lock on shared `memory.grow` — worse: atomic indirection penalizes every non-shared bounds check on platforms without trap-handler guard regions, while STW updates across worker threads break concurrent shared-memory scalability.
 - tradeoff: `WasmTrustedInstanceData` must maintain two distinct representations in `memory0_size_or_address` (`size_t` value vs `std::atomic<size_t>*` address), track a weak `instances_` list for unshared memories, and pin shared `BackingStore`s via `shared_memory_backing_stores`.
-- significance: Clarifies the exact runtime invariants VEX's `vex-web` (`MIG-004`) encounters in browsers: non-shared memories can move/detach on growth, whereas shared memories (`SharedArrayBuffer`) require COOP/COEP headers and atomic length reads.
+- significance: Clarifies the exact runtime invariants VURO's `vuro-web` (`MIG-004`) encounters in browsers: non-shared memories can move/detach on growth, whereas shared memories (`SharedArrayBuffer`) require COOP/COEP headers and atomic length reads.
 - level: V (`src/wasm/wasm-objects.h:405-413,433-436,490-492,625-642,782-790`)
 
 ### Detaching Non-Resizable `ArrayBuffer`s and Blocking Unshared Growth During API Interrupts
 - driver: Preventing Use-After-Free (UAF) across both JS typed-array views and JIT-compiled Wasm loops caching `memory0_start`/`memory0_size`.
 - alternatives: Keeping old non-resizable `JSArrayBuffer` views attached after `memory.grow` relocation, or allowing debugger/inspector API interrupts to grow unshared Wasm memory mid-loop — worse: both leave live pointers/bounds referencing freed or undersized backing memory (`wasm-objects.cc:1018-1027`).
 - tradeoff: Every non-shared `memory.grow` invalidates all existing JS `TypedArray` views over non-resizable `memory.buffer` (requiring JS glue to re-acquire `new Uint8Array(memory.buffer)`), and debugger-initiated growth fails with `-1`.
-- significance: Directly surfaces the #1 footgun for `MIG-004` (`vex-web` zero-copy linear memory guards): cached JS/WebGPU views over VEX Wasm linear memory become detached silently on `memory.grow` unless guarded by an active lease or epoch refresh.
+- significance: Directly surfaces the #1 footgun for `MIG-004` (`vuro-web` zero-copy linear memory guards): cached JS/WebGPU views over VURO Wasm linear memory become detached silently on `memory.grow` unless guarded by an active lease or epoch refresh.
 - level: V (`src/wasm/wasm-objects.h:427-436,474-478`, `src/wasm/wasm-objects.cc:1015-1027,1079-1086`)
 
 ### 64 KiB Inaccessible `WasmNull` Guard Page and 31-Bit `WasmTypeInfo` Slot Bitmask
 - driver: Eliminating branch overhead on WasmGC null checks and avoiding off-heap hash/canonicalizer lookups during GC marking of small structs.
 - alternatives: Emitting explicit `cmp ref, null; je trap` before every struct field load and consulting `TypeCanonicalizer::LookupStruct` during GC — worse: inflates code size and branch pressure on hot field loops, and stalls GC marking with off-heap pointer chasing.
 - tradeoff: Consumes 64 KiB of virtual address space in static roots for `WasmNull` (forcing a variable-size map `BodyDescriptor`) and falls back to slow scanning when a struct has a tagged field at slot `>= 31`.
-- significance: Illustrates how V8 trades virtual-address guard regions and compact inline bitmasks to recover hardware speed from dynamic GC layouts—whereas VEX avoids nullable heap references and GC tracing altogether via value structs and `Pool<T>/Handle<T>` (`PLT-004`).
+- significance: Illustrates how V8 trades virtual-address guard regions and compact inline bitmasks to recover hardware speed from dynamic GC layouts—whereas VURO avoids nullable heap references and GC tracing altogether via value structs and `Pool<T>/Handle<T>` (`PLT-004`).
 - level: V (`src/wasm/wasm-objects.h:1726-1732,2182-2208`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-1. **64 KiB Page Growth & Zero-Copy `ArrayBuffer` Detachment Guard (`MIG-004`, `PLT-009`)**: `vex-web` (`.mjs`/`.d.ts`) exposes VEX `Table<T>` / `Arena` slabs in Wasm linear memory to JS and WebGPU (`queue.writeBuffer`). Because V8 detaches non-resizable `JSArrayBuffer`s on non-shared `memory.grow` (`wasm-objects.cc:1083`), `vex-web` MUST wrap every leased JS `TypedArray` in a guarded `ExternalBufferLease` that either (a) forbids `memory.grow` while `active_leases > 0` (returning `-1`/error like V8's API-interrupt UAF guard) or (b) validates a monotonic `memory_epoch` / `view.buffer === memory.buffer` before every read/write and re-binds on growth.
-2. **Wasm32 Page-Limit Arithmetic & Trap-Free Bounds Validation (`MIG-004`, `PLT-009`)**: VEX's Wasm allocator and `vex-web` host glue must enforce 64 KiB page granularity (`size % 65536 == 0`), cap growth at `min(declared_max, 65536)` via overflow-safe `delta <= max_pages - cur_pages`, and validate all slice accesses `(base + offset + len) <= byte_length` in `u64` arithmetic so `u32` wraparound (`kWasmMaxHeapOffset`) cannot bypass linear-memory bounds checks.
-3. **JS<->Wasm Interop ABI & Marshaling Contract (`MIG-004`, `CIO-004`)**: VEX's auto-generated `.mjs`/`.d.ts` bindings must enforce deterministic marshaling across V8's `WasmExportedFunction` boundary—specifically UTF-8 string length/pointer slices without UTF-16 copying regressions, explicit `i64` <-> `BigInt` typing, canonical trap-to-`Error` translation, and pinned fixed-signature exports so V8 tiers up out of the generic wrapper (`wrapper_budget_`).
+1. **64 KiB Page Growth & Zero-Copy `ArrayBuffer` Detachment Guard (`MIG-004`, `PLT-009`)**: `vuro-web` (`.mjs`/`.d.ts`) exposes VURO `Table<T>` / `Arena` slabs in Wasm linear memory to JS and WebGPU (`queue.writeBuffer`). Because V8 detaches non-resizable `JSArrayBuffer`s on non-shared `memory.grow` (`wasm-objects.cc:1083`), `vuro-web` MUST wrap every leased JS `TypedArray` in a guarded `ExternalBufferLease` that either (a) forbids `memory.grow` while `active_leases > 0` (returning `-1`/error like V8's API-interrupt UAF guard) or (b) validates a monotonic `memory_epoch` / `view.buffer === memory.buffer` before every read/write and re-binds on growth.
+2. **Wasm32 Page-Limit Arithmetic & Trap-Free Bounds Validation (`MIG-004`, `PLT-009`)**: VURO's Wasm allocator and `vuro-web` host glue must enforce 64 KiB page granularity (`size % 65536 == 0`), cap growth at `min(declared_max, 65536)` via overflow-safe `delta <= max_pages - cur_pages`, and validate all slice accesses `(base + offset + len) <= byte_length` in `u64` arithmetic so `u32` wraparound (`kWasmMaxHeapOffset`) cannot bypass linear-memory bounds checks.
+3. **JS<->Wasm Interop ABI & Marshaling Contract (`MIG-004`, `CIO-004`)**: VURO's auto-generated `.mjs`/`.d.ts` bindings must enforce deterministic marshaling across V8's `WasmExportedFunction` boundary—specifically UTF-8 string length/pointer slices without UTF-16 copying regressions, explicit `i64` <-> `BigInt` typing, canonical trap-to-`Error` translation, and pinned fixed-signature exports so V8 tiers up out of the generic wrapper (`wrapper_budget_`).
 4. **Lean 4 Obligations (`formal/Specs/Models/SandboxLease.lean` in `PLT-008`)**:
    - `wasm_page_grow_no_overflow`: Prove `cur ≤ max ∧ max ≤ 65536 → (delta ≤ max - cur ↔ cur + delta ≤ max ∧ (cur + delta) * 65536 ≤ 4294967296)`.
    - `external_buffer_lease_uaf_free`: Prove in `SandboxLease` that `memory_grow` with `delta > 0` either fails without mutating backing state when `active_leases > 0`, or increments `epoch` so every prior `Lease(e < epoch)` fails `validate_lease` deterministically (zero stale-view access).

@@ -1,15 +1,15 @@
 [package]
-name = "vex-edge-pack"
+name = "vuro-edge-pack"
 version = "0.1.0"
 edition = "2021"
-description = "VEX Cold-Start Binary Layout Optimizer, Dead-Strip Static Packer, and ELF/Mach-O Density Auditor (CIO-003)"
+description = "VURO Cold-Start Binary Layout Optimizer, Dead-Strip Static Packer, and ELF/Mach-O Density Auditor (CIO-003)"
 
 [lib]
-name = "vex_edge_pack"
+name = "vuro_edge_pack"
 path = "src/lib.rs"
 
 [[bin]]
-name = "vex-edge-pack"
+name = "vuro-edge-pack"
 path = "src/main.rs"
 
 [dependencies]

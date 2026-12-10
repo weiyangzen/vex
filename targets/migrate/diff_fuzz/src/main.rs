@@ -1,16 +1,16 @@
-//! CLI entry point for `vex-diff-fuzz` (Automated V8 vs VEX MLIR-20 Differential Fuzzer).
+//! CLI entry point for `vuro-diff-fuzz` (Automated V8 vs VURO MLIR-20 Differential Fuzzer).
 
 use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use vex_diff_fuzz::{
+use vuro_diff_fuzz::{
     generate_suite, run_suite, RunnerConfig, RunnerMode, DEFAULT_F64_REL_TOL,
 };
 
 fn usage() -> &'static str {
-    "Usage: vex-diff-fuzz [OPTIONS]\n\
+    "Usage: vuro-diff-fuzz [OPTIONS]\n\
      \x20 --seeds <N>           Number of randomized TS/JS programs to fuzz (default: 60)\n\
      \x20 --start-seed <S>      Starting SplitMix64 seed (default: 1)\n\
      \x20 --mode <auto|native|structural>  Execution mode (default: auto)\n\
@@ -139,7 +139,7 @@ fn main() -> ExitCode {
     if receipt.speedup.compute_cases > 0 {
         let sp = &receipt.speedup;
         println!(
-            "DIFF_FUZZ_SPEEDUP compute_cases={} median={:.2}x geomean={:.2}x mean={:.2}x min={:.2}x max={:.2}x total_v8_ms={:.2} total_vex_ms={:.2}",
+            "DIFF_FUZZ_SPEEDUP compute_cases={} median={:.2}x geomean={:.2}x mean={:.2}x min={:.2}x max={:.2}x total_v8_ms={:.2} total_vuro_ms={:.2}",
             sp.compute_cases,
             sp.median_speedup,
             sp.geomean_speedup,
@@ -147,7 +147,7 @@ fn main() -> ExitCode {
             sp.min_speedup,
             sp.max_speedup,
             sp.total_v8_ms,
-            sp.total_vex_ms
+            sp.total_vuro_ms
         );
         for (fam, gm) in &receipt.family_geomean_speedup {
             println!("  family={fam} geomean_speedup={gm:.2}x");

@@ -38,7 +38,7 @@ pub struct LineColRange {
     pub byte_end: u32,
 }
 
-/// Single VEX source file with lazy line-offset table (zero cost on diagnostic-free builds).
+/// Single VURO source file with lazy line-offset table (zero cost on diagnostic-free builds).
 #[derive(Debug)]
 pub struct SourceFile {
     pub id: u32,

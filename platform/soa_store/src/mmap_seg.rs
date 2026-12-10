@@ -13,14 +13,14 @@ use std::ptr::{self, NonNull};
 use std::slice;
 use std::sync::atomic::{fence, AtomicI32, Ordering};
 
-use vex_host_abi_v2::os_page_size;
-use vex_runtime_mem::perceus::RC_STICKY_THRESHOLD;
-use vex_runtime_mem::{align_up, PerceusHeader, CACHE_LINE_ALIGN};
+use vuro_host_abi_v2::os_page_size;
+use vuro_runtime_mem::perceus::RC_STICKY_THRESHOLD;
+use vuro_runtime_mem::{align_up, PerceusHeader, CACHE_LINE_ALIGN};
 
 use crate::SoaError;
 
-pub const VEX_SEG_MAGIC: u64 = 0x5645_585F_5345_4731; // "VEX_SEG1"
-pub const VEX_SEG_HEADER_BYTES: usize = 64;
+pub const VURO_SEG_MAGIC: u64 = 0x5655_524F_5345_4731; // "VUROSEG1"
+pub const VURO_SEG_HEADER_BYTES: usize = 64;
 
 /// Base 32-bit Perceus sticky refcount word (`i32::MIN == -2_147_483_648 == 0x8000_0000`).
 /// Every valid 30-bit state `0..=0x3FFF_FFFF` ORed into `PERCEUS_STICKY_BASE` remains
@@ -63,7 +63,7 @@ pub struct MmapSegmentHeader {
 }
 
 const _: () = {
-    assert!(size_of::<MmapSegmentHeader>() == VEX_SEG_HEADER_BYTES);
+    assert!(size_of::<MmapSegmentHeader>() == VURO_SEG_HEADER_BYTES);
     assert!(align_of::<MmapSegmentHeader>() == CACHE_LINE_ALIGN);
     assert!(offset_of!(MmapSegmentHeader, perceus) == 48);
 };
@@ -217,8 +217,8 @@ impl MmapSegment {
             .len() as usize;
 
         let page = os_page_size();
-        let is_new = existing_len < VEX_SEG_HEADER_BYTES;
-        let needed_bytes = VEX_SEG_HEADER_BYTES
+        let is_new = existing_len < VURO_SEG_HEADER_BYTES;
+        let needed_bytes = VURO_SEG_HEADER_BYTES
             .checked_add(min_cap_elems.max(64).checked_mul(elem_size).ok_or(SoaError::CapacityOverflow)?)
             .ok_or(SoaError::CapacityOverflow)?;
         let target_len = if is_new {
@@ -238,12 +238,12 @@ impl MmapSegment {
             file, path: path.to_path_buf(), base, mapped_len: target_len,
             disk_len_on_open: existing_len, elem_size, seg_kind,
         };
-        let max_cap = (target_len - VEX_SEG_HEADER_BYTES) / elem_size;
+        let max_cap = (target_len - VURO_SEG_HEADER_BYTES) / elem_size;
         if is_new {
             seg.init_header(max_cap);
         } else {
             let hdr = seg.header_mut();
-            if hdr.magic != VEX_SEG_MAGIC || hdr.elem_size as usize != elem_size || hdr.seg_kind != seg_kind {
+            if hdr.magic != VURO_SEG_MAGIC || hdr.elem_size as usize != elem_size || hdr.seg_kind != seg_kind {
                 return Err(SoaError::CorruptHeader("segment magic, kind, or elem_size mismatch"));
             }
             hdr.cap_elems = max_cap as u64;
@@ -258,7 +258,7 @@ impl MmapSegment {
         let payload_sz = (cap_elems.saturating_mul(self.elem_size)).min(u32::MAX as usize) as u32;
         unsafe {
             (self.base.as_ptr() as *mut MmapSegmentHeader).write(MmapSegmentHeader {
-                magic: VEX_SEG_MAGIC, seg_kind: self.seg_kind, version: 1, elem_size: self.elem_size as u32,
+                magic: VURO_SEG_MAGIC, seg_kind: self.seg_kind, version: 1, elem_size: self.elem_size as u32,
                 len_elems: 0, cap_elems: cap_elems as u64, checkpoint_lsn: 0, data_crc32c: 0, flags: 0,
                 perceus: PerceusHeader {
                     rc: AtomicI32::new(PERCEUS_STICKY_BASE), tag: self.seg_kind, scan_fsize: 0,
@@ -274,11 +274,11 @@ impl MmapSegment {
     #[inline] pub fn cap_elems(&self) -> usize { self.header().cap_elems as usize }
     #[inline] pub fn elem_size(&self) -> usize { self.elem_size }
     #[inline] pub fn path(&self) -> &Path { &self.path }
-    #[inline] pub fn disk_payload_bytes_on_open(&self) -> usize { self.disk_len_on_open.saturating_sub(VEX_SEG_HEADER_BYTES) }
+    #[inline] pub fn disk_payload_bytes_on_open(&self) -> usize { self.disk_len_on_open.saturating_sub(VURO_SEG_HEADER_BYTES) }
 
     #[inline]
     pub fn payload_ptr<T>(&self) -> NonNull<T> {
-        unsafe { NonNull::new_unchecked(self.base.as_ptr().add(VEX_SEG_HEADER_BYTES) as *mut T) }
+        unsafe { NonNull::new_unchecked(self.base.as_ptr().add(VURO_SEG_HEADER_BYTES) as *mut T) }
     }
 
     #[inline]
@@ -296,18 +296,18 @@ impl MmapSegment {
 
     #[inline]
     pub fn full_capacity_bytes_mut(&mut self) -> &mut [u8] {
-        unsafe { slice::from_raw_parts_mut(self.payload_ptr::<u8>().as_ptr(), self.mapped_len - VEX_SEG_HEADER_BYTES) }
+        unsafe { slice::from_raw_parts_mut(self.payload_ptr::<u8>().as_ptr(), self.mapped_len - VURO_SEG_HEADER_BYTES) }
     }
 
     #[inline]
     pub fn full_capacity_bytes(&self) -> &[u8] {
-        unsafe { slice::from_raw_parts(self.payload_ptr::<u8>().as_ptr(), self.mapped_len - VEX_SEG_HEADER_BYTES) }
+        unsafe { slice::from_raw_parts(self.payload_ptr::<u8>().as_ptr(), self.mapped_len - VURO_SEG_HEADER_BYTES) }
     }
 
     pub fn ensure_capacity(&mut self, needed_elems: usize) -> Result<(), SoaError> {
         if needed_elems <= self.cap_elems() { return Ok(()); }
         let grown_elems = self.cap_elems().saturating_mul(2).max(needed_elems).max(64);
-        let raw_bytes = VEX_SEG_HEADER_BYTES
+        let raw_bytes = VURO_SEG_HEADER_BYTES
             .checked_add(grown_elems.checked_mul(self.elem_size).ok_or(SoaError::CapacityOverflow)?)
             .ok_or(SoaError::CapacityOverflow)?;
         let new_mapped_len = align_up(raw_bytes, os_page_size()).ok_or(SoaError::CapacityOverflow)?;
@@ -322,7 +322,7 @@ impl MmapSegment {
         self.mapped_len = new_mapped_len;
         let _ = unsafe { munmap(old_base.as_ptr() as *mut c_void, old_len) };
 
-        let new_cap = (new_mapped_len - VEX_SEG_HEADER_BYTES) / esz;
+        let new_cap = (new_mapped_len - VURO_SEG_HEADER_BYTES) / esz;
         let hdr = self.header_mut();
         hdr.cap_elems = new_cap as u64;
         hdr.perceus.payload_size = (new_cap.saturating_mul(esz)).min(u32::MAX as usize) as u32;
@@ -343,7 +343,7 @@ impl MmapSegment {
     }
 
     pub fn sync_durable(&self) -> Result<(), SoaError> {
-        let sync_bytes = VEX_SEG_HEADER_BYTES.saturating_add(self.len_elems().saturating_mul(self.elem_size)).min(self.mapped_len);
+        let sync_bytes = VURO_SEG_HEADER_BYTES.saturating_add(self.len_elems().saturating_mul(self.elem_size)).min(self.mapped_len);
         let aligned_sync = align_up(sync_bytes.max(1), os_page_size()).unwrap_or(self.mapped_len).min(self.mapped_len);
         if unsafe { msync(self.base.as_ptr() as *mut c_void, aligned_sync, MS_SYNC) } != 0 {
             return Err(os_err("msync(MS_SYNC)"));

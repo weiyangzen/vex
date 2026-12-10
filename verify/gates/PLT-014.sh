@@ -2,12 +2,12 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-CRATE_DIR="$REPO_ROOT/platform/vex_v13_bytes"
+CRATE_DIR="$REPO_ROOT/platform/vuro_v13_bytes"
 GATE_PATH="$REPO_ROOT/verify/gates/PLT-014.sh"
-VX_KERNEL="$CRATE_DIR/vx_src/byte_scanner.vx"
-TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vex_hir_tv"
+VX_KERNEL="$CRATE_DIR/vuro_src/byte_scanner.vuro"
+TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vuro_hir_tv"
 
-echo "=== [PLT-014] Vex v1.3 Streaming ByteCursor & Zero-Copy SIMD Protocol Scanners Gate ==="
+echo "=== [PLT-014] Vuro v1.3 Streaming ByteCursor & Zero-Copy SIMD Protocol Scanners Gate ==="
 
 # 0. Toolchain activation (Apple Silicon / Linux)
 export PATH="$HOME/.elan/bin:$HOME/.cargo/bin:$HOME/.nvm/versions/node/v22.14.0/bin:$PATH"
@@ -21,7 +21,7 @@ echo "[INFO] Host: $(uname -s) $(uname -m) | $(rustc --version)"
 for req in \
   "$CRATE_DIR/Cargo.toml" \
   "$VX_KERNEL" \
-  "$CRATE_DIR/include/vex_v13_bytes.h" \
+  "$CRATE_DIR/include/vuro_v13_bytes.h" \
   "$CRATE_DIR/tests/c_abi_smoke.c" \
   "$CRATE_DIR/src/lib.rs" \
   "$CRATE_DIR/src/simd.rs" \
@@ -31,7 +31,7 @@ for req in \
   "$CRATE_DIR/src/rfc2047.rs" \
   "$CRATE_DIR/src/utf8.rs" \
   "$CRATE_DIR/src/c_abi.rs" \
-  "$CRATE_DIR/src/vx_bridge.rs" \
+  "$CRATE_DIR/src/vuro_bridge.rs" \
   "$CRATE_DIR/src/bench_corpus.rs" \
   "$CRATE_DIR/src/main.rs"; do
   if [[ ! -s "$req" ]]; then
@@ -39,7 +39,7 @@ for req in \
     exit 1
   fi
 done
-echo "[OK] All required Rust, .vx, and C11 files present"
+echo "[OK] All required Rust, .vuro, and C11 files present"
 
 # 2. Boundary Law & Zero Proprietary Reference audit across owned_paths (hex-encoded patterns avoid self-match)
 python3 - "$CRATE_DIR" "$GATE_PATH" <<'PY'
@@ -81,7 +81,7 @@ python3 - "$CRATE_DIR/Cargo.toml" <<'PY'
 import pathlib, re, sys
 
 txt = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-assert 'name = "vex-v13-bytes"' in txt, "Cargo.toml must declare name = \"vex-v13-bytes\""
+assert 'name = "vuro-v13-bytes"' in txt, "Cargo.toml must declare name = \"vuro-v13-bytes\""
 assert 'license = "Apache-2.0"' in txt, "Cargo.toml must declare license = \"Apache-2.0\""
 
 for sec in ("dev-dependencies", "build-dependencies"):
@@ -89,7 +89,7 @@ for sec in ("dev-dependencies", "build-dependencies"):
 
 m = re.search(r"^\[dependencies\]\s*$([\s\S]*?)(?=^\[|\Z)", txt, re.M)
 assert m is not None, "missing [dependencies] section"
-allowed = {"../vex_v12", "../c11_backend", "../hardening"}
+allowed = {"../vuro_v12", "../c11_backend", "../hardening"}
 seen = set()
 for raw in m.group(1).splitlines():
     line = raw.strip()
@@ -101,7 +101,7 @@ for raw in m.group(1).splitlines():
     seen.add(pm.group(1))
 
 assert seen == allowed, f"expected exact path deps {sorted(allowed)}, got {sorted(seen)}"
-print("[OK] Zero external crates.io dependencies verified (only ../vex_v12, ../c11_backend, ../hardening)")
+print("[OK] Zero external crates.io dependencies verified (only ../vuro_v12, ../c11_backend, ../hardening)")
 PY
 
 # 4. Total LOC budget check (< 4200 LOC across owned_paths excluding target/ and Cargo.lock)
@@ -132,20 +132,20 @@ PY
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$CRATE_DIR/Cargo.toml" --release -- --nocapture
 RUSTFLAGS="-D warnings" cargo build --manifest-path "$CRATE_DIR/Cargo.toml" --release
 
-BENCH_BIN="$CRATE_DIR/target/release/vex-bytes-bench"
-STATIC_LIB="$CRATE_DIR/target/release/libvex_v13_bytes.a"
+BENCH_BIN="$CRATE_DIR/target/release/vuro-bytes-bench"
+STATIC_LIB="$CRATE_DIR/target/release/libvuro_v13_bytes.a"
 test -x "$BENCH_BIN"
 test -f "$STATIC_LIB"
 
 # 6. Verify exported C-ABI symbols and run strict ISO C11 smoke + adversarial test
 NM_OUT="$(nm -g "$STATIC_LIB" 2>/dev/null || true)"
 for sym in \
-  vex_bytes_find_crlf \
-  vex_bytes_find_delimiter \
-  vex_bytes_scan_headers \
-  vex_bytes_scan_mime \
-  vex_bytes_decode_rfc2047 \
-  vex_bytes_validate_utf8; do
+  vuro_bytes_find_crlf \
+  vuro_bytes_find_delimiter \
+  vuro_bytes_scan_headers \
+  vuro_bytes_scan_mime \
+  vuro_bytes_decode_rfc2047 \
+  vuro_bytes_validate_utf8; do
   if ! grep -Fq "$sym" <<< "$NM_OUT"; then
     echo "FAIL: missing C-ABI symbol '$sym' in $STATIC_LIB" >&2
     exit 1
@@ -164,38 +164,38 @@ CC_BIN="${CC:-cc}"
   -o "$TMP_DIR/c_abi_smoke"
 "$TMP_DIR/c_abi_smoke"
 
-# 7. Compile vx_src/byte_scanner.vx via platform/c11_backend & validate witnesses via Lean 4 vex_hir_tv
-VEX_V12_BIN="$REPO_ROOT/platform/vex_v12/target/release/vex-v12"
-VEX_CLI_BIN="$REPO_ROOT/platform/c11_backend/target/release/vex"
-if [[ ! -x "$VEX_V12_BIN" ]]; then
-  RUSTFLAGS="-D warnings" cargo build --manifest-path "$REPO_ROOT/platform/vex_v12/Cargo.toml" --release
+# 7. Compile vuro_src/byte_scanner.vuro via platform/c11_backend & validate witnesses via Lean 4 vuro_hir_tv
+VURO_V12_BIN="$REPO_ROOT/platform/vuro_v12/target/release/vuro-v12"
+VURO_CLI_BIN="$REPO_ROOT/platform/c11_backend/target/release/vuro"
+if [[ ! -x "$VURO_V12_BIN" ]]; then
+  RUSTFLAGS="-D warnings" cargo build --manifest-path "$REPO_ROOT/platform/vuro_v12/Cargo.toml" --release
 fi
-if [[ ! -x "$VEX_CLI_BIN" ]]; then
+if [[ ! -x "$VURO_CLI_BIN" ]]; then
   RUSTFLAGS="-D warnings" cargo build --manifest-path "$REPO_ROOT/platform/c11_backend/Cargo.toml" --release
 fi
 if [[ ! -x "$TV_BIN" ]]; then
-  (cd "$REPO_ROOT/formal" && lake build vex_hir_tv)
+  (cd "$REPO_ROOT/formal" && lake build vuro_hir_tv)
 fi
 
 for tgt in c11 native napi faas; do
-  "$VEX_CLI_BIN" emit-c11 "$VX_KERNEL" --target "$tgt" -o "$TMP_DIR/byte_scanner_${tgt}.c"
+  "$VURO_CLI_BIN" emit-c11 "$VX_KERNEL" --target "$tgt" -o "$TMP_DIR/byte_scanner_${tgt}.c"
   "$CC_BIN" -std=c11 -O2 -Wall -Wextra -Werror -ffp-contract=off -fno-math-errno \
     -c "$TMP_DIR/byte_scanner_${tgt}.c" -o "$TMP_DIR/byte_scanner_${tgt}.o"
 done
 
-"$VEX_CLI_BIN" build "$VX_KERNEL" -o "$TMP_DIR/byte_scanner_bin" --backend c11 --target native --emit-witness "$TMP_DIR/witness"
+"$VURO_CLI_BIN" build "$VX_KERNEL" -o "$TMP_DIR/byte_scanner_bin" --backend c11 --target native --emit-witness "$TMP_DIR/witness"
 VX_OUT="$("$TMP_DIR/byte_scanner_bin")"
-echo "[INFO] Native compiled byte_scanner.vx output: $VX_OUT"
+echo "[INFO] Native compiled byte_scanner.vuro output: $VX_OUT"
 test "$VX_OUT" = "2199023256431"
 
-"$VEX_V12_BIN" emit-witness "$VX_KERNEL" --out-dir "$TMP_DIR/witness_v12"
+"$VURO_V12_BIN" emit-witness "$VX_KERNEL" --out-dir "$TMP_DIR/witness_v12"
 for kind in deforestation auto_soa perceus_30bit; do
   wfile="$TMP_DIR/witness_v12/${kind}.json"
   test -s "$wfile"
   tv_out="$("$TV_BIN" --check "$wfile")"
   echo "  [Lean4 TV] $tv_out"
   if [[ "$tv_out" != TV_PASS:* ]]; then
-    echo "FAIL: Lean 4 vex_hir_tv did not return TV_PASS for $wfile: $tv_out" >&2
+    echo "FAIL: Lean 4 vuro_hir_tv did not return TV_PASS for $wfile: $tv_out" >&2
     exit 1
   fi
 done

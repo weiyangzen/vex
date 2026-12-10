@@ -3,48 +3,48 @@
 version = 4
 
 [[package]]
-name = "vex-diff-fuzz"
+name = "vuro-diff-fuzz"
 version = "0.1.0"
 dependencies = [
- "vex-frontend",
- "vex-hir",
- "vex-mlir-backend",
- "vex-ts-migrate",
+ "vuro-frontend",
+ "vuro-hir",
+ "vuro-mlir-backend",
+ "vuro-ts-migrate",
 ]
 
 [[package]]
-name = "vex-frontend"
+name = "vuro-frontend"
 version = "0.1.0"
 
 [[package]]
-name = "vex-hir"
+name = "vuro-hir"
 version = "0.1.0"
 dependencies = [
- "vex-frontend",
- "vex-runtime-mem",
+ "vuro-frontend",
+ "vuro-runtime-mem",
 ]
 
 [[package]]
-name = "vex-mlir-backend"
+name = "vuro-mlir-backend"
 version = "0.1.0"
 dependencies = [
- "vex-frontend",
- "vex-hir",
- "vex-pal",
- "vex-runtime-mem",
+ "vuro-frontend",
+ "vuro-hir",
+ "vuro-pal",
+ "vuro-runtime-mem",
 ]
 
 [[package]]
-name = "vex-pal"
+name = "vuro-pal"
 version = "0.1.0"
 
 [[package]]
-name = "vex-runtime-mem"
+name = "vuro-runtime-mem"
 version = "0.1.0"
 
 [[package]]
-name = "vex-ts-migrate"
+name = "vuro-ts-migrate"
 version = "0.1.0"
 dependencies = [
- "vex-frontend",
+ "vuro-frontend",
 ]

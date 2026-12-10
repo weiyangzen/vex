@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR CC0-1.0
-// VEX Open Protocol IDL: Agent Capability Manifest (WASI Component Model WIT)
+// VURO Open Protocol IDL: Agent Capability Manifest (WASI Component Model WIT)
 
-package vex:agent-capability-manifest@0.1.0;
+package vuro:agent-capability-manifest@0.1.0;
 
 interface capability {
     /// Privilege separation role in a Dual/Multi-LLM capability architecture.

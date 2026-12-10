@@ -40,7 +40,7 @@ for wid, req in targets.items():
     gms.append(gm)
     summary[wid] = {
         "v8_mean": st["baseline_stats"]["mean"],
-        "vex_mean": st["candidate_stats"]["mean"],
+        "vuro_mean": st["candidate_stats"]["mean"],
         "geomean_speedup": gm,
         "ci95": [ci_lo, ci_hi],
         "target_min": req,
@@ -68,7 +68,7 @@ summary["W8"] = {
 
 wave1_gm = math.exp(sum(math.log(x) for x in gms) / len(gms))
 receipt = {
-    "schema_version": "vex-wave-receipt/v1",
+    "schema_version": "vuro-wave-receipt/v1",
     "wave": "Wave1_M-002",
     "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "oracle_contract_sha256": contract_sha,

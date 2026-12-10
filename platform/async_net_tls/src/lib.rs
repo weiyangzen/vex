@@ -1,4 +1,4 @@
-//! VEX Production Multi-Op Async Network & TLS 1.3 Reactor (`vex-async-net-tls`, `PLT-019`).
+//! VURO Production Multi-Op Async Network & TLS 1.3 Reactor (`vuro-async-net-tls`, `PLT-019`).
 //! SPDX-License-Identifier: Apache-2.0
 
 pub mod c_abi;

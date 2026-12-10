@@ -1,13 +1,13 @@
-//! Contiguous Turboshaft-inspired `VexHIR` data model (`C-V8`, `C-SOA`, `C-MLIR`).
+//! Contiguous Turboshaft-inspired `VuroHIR` data model (`C-V8`, `C-SOA`, `C-MLIR`).
 //!
 //! All operations, blocks, and locals live in dense vectors addressed by 32-bit
 //! handles (`OpId`, `BlockId`, `LocalId`) with bit-packed 32-bit `OpEffects` and
 //! structured `FusedColumnLoop` / `CountedLoop` ops ready for MLIR emission.
 
-use vex_frontend::Effect;
-use vex_runtime_mem::{ColType, CACHE_LINE_ALIGN};
+use vuro_frontend::Effect;
+use vuro_runtime_mem::{ColType, CACHE_LINE_ALIGN};
 
-/// Required 64-byte cache-line / AVX-512 alignment for SoA columns (`vex-runtime-mem`).
+/// Required 64-byte cache-line / AVX-512 alignment for SoA columns (`vuro-runtime-mem`).
 pub const SOA_COL_ALIGN: u32 = CACHE_LINE_ALIGN as u32;
 /// Sentinel bit distinguishing primitive `Pool<T>`/`Handle<T>` elements from struct IDs.
 pub const PRIM_TAG_MASK: u32 = 0x8000_0000;
@@ -90,10 +90,10 @@ const _: () = {
     assert!(core::mem::size_of::<HirFnId>() == 4);
     assert!(core::mem::size_of::<OpEffects>() == 4);
     assert!(SOA_COL_ALIGN == 64);
-    assert!(core::mem::size_of::<vex_runtime_mem::PerceusHeader>() == 16);
+    assert!(core::mem::size_of::<vuro_runtime_mem::PerceusHeader>() == 16);
 };
 
-/// Explicit `VexHIR` semantic type system (zero dynamic tags, zero GC pointers).
+/// Explicit `VuroHIR` semantic type system (zero dynamic tags, zero GC pointers).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum HirType {
     I32, I64, U32, U64, F32, F64, Bool, Str, Void,
@@ -303,7 +303,7 @@ pub struct PipelineChain {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallOperand { pub val: OpId, pub inout_local: Option<LocalId>, pub inout_field: Option<u32> }
 
-/// Core `VexHIR` operation variants stored in dense `Vec<HirOpNode>` arenas.
+/// Core `VuroHIR` operation variants stored in dense `Vec<HirOpNode>` arenas.
 #[derive(Debug, Clone)]
 pub enum HirOp {
     ConstInt { bits: u64, ty: HirType },

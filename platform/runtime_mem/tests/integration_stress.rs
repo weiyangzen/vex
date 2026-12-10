@@ -1,14 +1,14 @@
 //! Comprehensive integration, alignment, ABA stress, Perceus 0-alloc FBIP,
-//! and SoA vs AoS memory footprint verification tests for `vex-runtime-mem`.
+//! and SoA vs AoS memory footprint verification tests for `vuro-runtime-mem`.
 
 use std::mem::size_of;
 use std::time::Instant;
 
-use vex_runtime_mem::c_abi;
-use vex_runtime_mem::table::{masked_axpy_f64, masked_sum_f64};
-use vex_runtime_mem::{
+use vuro_runtime_mem::c_abi;
+use vuro_runtime_mem::table::{masked_axpy_f64, masked_sum_f64};
+use vuro_runtime_mem::{
     ActiveMask, Arena, ColType, ColumnSlab, Handle, PerceusList, PerceusStats, PerceusTree, Pool,
-    SmallString, SoaTable, StringInterner, VexStr, CACHE_LINE_ALIGN,
+    SmallString, SoaTable, StringInterner, VuroStr, CACHE_LINE_ALIGN,
 };
 
 #[test]
@@ -67,20 +67,20 @@ fn verify_64_byte_alignment_across_all_slabs_and_columns() {
 
     // 4. Standalone C-ABI column allocators.
     unsafe {
-        let pf32 = c_abi::vex_soa_alloc_col_f32(1024);
-        let pf64 = c_abi::vex_soa_alloc_col_f64(1024);
-        let pi64 = c_abi::vex_soa_alloc_col_i64(1024);
-        let pu8 = c_abi::vex_soa_alloc_col_u8(1024);
+        let pf32 = c_abi::vuro_soa_alloc_col_f32(1024);
+        let pf64 = c_abi::vuro_soa_alloc_col_f64(1024);
+        let pi64 = c_abi::vuro_soa_alloc_col_i64(1024);
+        let pu8 = c_abi::vuro_soa_alloc_col_u8(1024);
         assert_eq!((pf32 as usize) % CACHE_LINE_ALIGN, 0);
         assert_eq!((pf64 as usize) % CACHE_LINE_ALIGN, 0);
         assert_eq!((pi64 as usize) % CACHE_LINE_ALIGN, 0);
         assert_eq!((pu8 as usize) % CACHE_LINE_ALIGN, 0);
-        assert_eq!(c_abi::vex_soa_col_len(pf32 as *const _), 1024);
-        assert_eq!(c_abi::vex_soa_col_len(pf64 as *const _), 1024);
-        c_abi::vex_soa_free_col(pf32 as *mut _);
-        c_abi::vex_soa_free_col(pf64 as *mut _);
-        c_abi::vex_soa_free_col(pi64 as *mut _);
-        c_abi::vex_soa_free_col(pu8 as *mut _);
+        assert_eq!(c_abi::vuro_soa_col_len(pf32 as *const _), 1024);
+        assert_eq!(c_abi::vuro_soa_col_len(pf64 as *const _), 1024);
+        c_abi::vuro_soa_free_col(pf32 as *mut _);
+        c_abi::vuro_soa_free_col(pf64 as *mut _);
+        c_abi::vuro_soa_free_col(pi64 as *mut _);
+        c_abi::vuro_soa_free_col(pu8 as *mut _);
     }
 }
 
@@ -332,13 +332,13 @@ fn utf8_interner_and_small_string_stress() {
     }
     assert_eq!(interner.arena_bytes_used(), bytes_after_first_pass);
 
-    // Verify SmallString SSO and VexStr zero-copy views.
-    for short in ["", "x", "f64", "Body", "🚀a", "vex_v1!"] {
+    // Verify SmallString SSO and VuroStr zero-copy views.
+    for short in ["", "x", "f64", "Body", "🚀a", "vuro_v1"] {
         let ss = SmallString::try_from_str(short).expect("<= 7 UTF-8 bytes fits inline");
         assert_eq!(ss.as_str(), short);
-        let vs = ss.as_vex_str();
+        let vs = ss.as_vuro_str();
         unsafe {
-            assert!(vs.eq_bytes(VexStr::from_str(short)));
+            assert!(vs.eq_bytes(VuroStr::from_str(short)));
             assert_eq!(vs.char_count(), short.chars().count());
         }
     }

@@ -1,9 +1,9 @@
-//! VEX minimal cross-OS Platform Abstraction Layer (`vex-pal`).
+//! VURO minimal cross-OS Platform Abstraction Layer (`vuro-pal`).
 //!
 //! Provides a unified, dependency-free OS substrate across Linux (`io_uring`,
 //! `mmap`, `futex`, `sched_setaffinity`), macOS/iOS (`kqueue`, `mmap`, `ulock`),
 //! Windows (`IOCP`, `VirtualAlloc`, `WaitOnAddress`), and WASI fallbacks,
-//! together with `extern "C"` entry points exported in `libvex_pal.a`.
+//! together with `extern "C"` entry points exported in `libvuro_pal.a`.
 
 pub mod c_api;
 pub mod clock;

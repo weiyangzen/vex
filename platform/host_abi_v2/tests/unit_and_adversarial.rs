@@ -1,4 +1,4 @@
-//! Unit and adversarial tests for `vex-host-abi-v2`:
+//! Unit and adversarial tests for `vuro-host-abi-v2`:
 //! CRC-32 vectors, shared-memory bounds, SPSC/MPSC backpressure, bit-flip CRC corruption recovery,
 //! ABA slab generation forgery defense, `ExternalBufferLeaseV2` epoch/detach/resize/SAB rules, and WebIDL/WIT codegen.
 
@@ -7,23 +7,23 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::thread;
 
-use vex_hardening::{AtomicOrder, TypedArrayKind, WASM_PAGE_SIZE};
-use vex_host_abi_v2::{
+use vuro_hardening::{AtomicOrder, TypedArrayKind, WASM_PAGE_SIZE};
+use vuro_host_abi_v2::{
     check_bounds_shift, compute_ring_layout, crc32_ieee, crc32_update, decode_wire_zero_copy,
     os_page_size, send_idl_call, ExternalBufferLeaseV2, FrameStreamDigest, HostInterfaceSpec,
     IdlDialect, IdlError, IdlType, IdlWireVal, LeaseV2Error, RingConfig, RingError, ShmError,
-    ShmRegion, ShmRing, SlabError, VexFrameDesc, VEX_BUF_V2_ATTACHED, VEX_BUF_V2_DETACHED,
-    VEX_BUF_V2_IMMUTABLE, VEX_BUF_V2_PINNED, VEX_BUF_V2_SHARED, VEX_CAP_BUF_ALL, VEX_CAP_BUF_READ,
-    VEX_CAP_BUF_SAB_ATOMIC, VEX_CAP_RING_DEFAULT, VEX_CAP_RING_RECV, VEX_CAP_RING_SEND,
+    ShmRegion, ShmRing, SlabError, VuroFrameDesc, VURO_BUF_V2_ATTACHED, VURO_BUF_V2_DETACHED,
+    VURO_BUF_V2_IMMUTABLE, VURO_BUF_V2_PINNED, VURO_BUF_V2_SHARED, VURO_CAP_BUF_ALL, VURO_CAP_BUF_READ,
+    VURO_CAP_BUF_SAB_ATOMIC, VURO_CAP_RING_DEFAULT, VURO_CAP_RING_RECV, VURO_CAP_RING_SEND,
 };
-use vex_runtime_mem::Arena;
+use vuro_runtime_mem::Arena;
 
 #[test]
 fn crc32_ieee_standard_vectors_and_streaming_parity() {
     assert_eq!(crc32_ieee(b""), 0x0000_0000);
     assert_eq!(crc32_ieee(b"123456789"), 0xCBF4_3926);
-    let full = crc32_ieee(b"VexHostABI-v2-zero-copy-ring");
-    let part = crc32_update(crc32_update(crc32_update(0, b"VexHostABI-"), b"v2-zero-"), b"copy-ring");
+    let full = crc32_ieee(b"VuroHostABI-v2-zero-copy-ring");
+    let part = crc32_update(crc32_update(crc32_update(0, b"VuroHostABI-"), b"v2-zero-"), b"copy-ring");
     assert_eq!(full, part);
 }
 
@@ -35,7 +35,7 @@ fn shm_anonymous_and_file_backed_dual_mapping_and_auto_unlink() {
     assert!(matches!(anon.validate_range(3, 64, 64), Err(ShmError::UnalignedAccess { offset: 3, required_align: 64 })));
     assert!(matches!(anon.validate_range(anon.mapped_len(), 64, 64), Err(ShmError::OutOfBounds { .. })));
 
-    let tmp_path = env::temp_dir().join(format!("vex_plt015_shm_{}.bin", std::process::id()));
+    let tmp_path = env::temp_dir().join(format!("vuro_plt015_shm_{}.bin", std::process::id()));
     {
         let writer = ShmRegion::open_file(&tmp_path, 4096, true, true).expect("create file shm");
         let reader = ShmRegion::open_file(&tmp_path, 4096, false, false).expect("attach file shm");
@@ -58,10 +58,10 @@ fn ring_layout_validation_and_close_semantics() {
 
     let layout = compute_ring_layout(4, 0, 0).unwrap();
     let shm = ShmRegion::new_anonymous(layout.total_bytes).unwrap();
-    assert!(matches!(ShmRing::attach_in_shm(&shm, 0, VEX_CAP_RING_DEFAULT), Err(RingError::BadMagic { .. })));
+    assert!(matches!(ShmRing::attach_in_shm(&shm, 0, VURO_CAP_RING_DEFAULT), Err(RingError::BadMagic { .. })));
     let ring = ShmRing::init_in_shm(&shm, 0, RingConfig {
-        mode: vex_host_abi_v2::RingMode::Spsc, ring_capacity: 4, slab_slot_count: 0,
-        slab_slot_size: 0, enable_crc32: true, capabilities: VEX_CAP_RING_DEFAULT,
+        mode: vuro_host_abi_v2::RingMode::Spsc, ring_capacity: 4, slab_slot_count: 0,
+        slab_slot_size: 0, enable_crc32: true, capabilities: VURO_CAP_RING_DEFAULT,
     }).unwrap();
     assert!(matches!(ring.try_send(1, &[0u8; 25]), Err(RingError::PayloadTooLarge { .. })));
     ring.try_send(7, b"before-close").unwrap();
@@ -76,15 +76,15 @@ fn ring_layout_validation_and_close_semantics() {
 #[test]
 fn ring_backpressure_zero_copy_slab_recycling_and_capability_attenuation() {
     let cfg = RingConfig {
-        mode: vex_host_abi_v2::RingMode::Spsc, ring_capacity: 4, slab_slot_count: 4,
-        slab_slot_size: 128, enable_crc32: true, capabilities: VEX_CAP_RING_DEFAULT,
+        mode: vuro_host_abi_v2::RingMode::Spsc, ring_capacity: 4, slab_slot_count: 4,
+        slab_slot_size: 128, enable_crc32: true, capabilities: VURO_CAP_RING_DEFAULT,
     };
     let layout = compute_ring_layout(4, 4, 128).unwrap();
     let shm = ShmRegion::new_anonymous(layout.total_bytes).unwrap();
     let ring = ShmRing::init_in_shm(&shm, 0, cfg).unwrap();
 
-    let send_only = ShmRing::attach_in_shm(&shm, 0, VEX_CAP_RING_SEND).unwrap();
-    let recv_only = ShmRing::attach_in_shm(&shm, 0, VEX_CAP_RING_RECV).unwrap();
+    let send_only = ShmRing::attach_in_shm(&shm, 0, VURO_CAP_RING_SEND).unwrap();
+    let recv_only = ShmRing::attach_in_shm(&shm, 0, VURO_CAP_RING_RECV).unwrap();
     assert!(matches!(send_only.try_recv_zero_copy(), Err(RingError::CapabilityDenied { .. })));
     assert!(matches!(recv_only.try_send(1, b"hi"), Err(RingError::CapabilityDenied { .. })));
     assert!(matches!(send_only.try_send(1, &[0xAB; 40]), Err(RingError::CapabilityDenied { .. })));
@@ -121,7 +121,7 @@ fn mpsc_multithreaded_contention_exact_parity() {
     for tid in 0..4u32 {
         let shm_c = Arc::clone(&shm);
         handles.push(thread::spawn(move || {
-            let r = ShmRing::attach_in_shm(&shm_c, 0, VEX_CAP_RING_DEFAULT).unwrap();
+            let r = ShmRing::attach_in_shm(&shm_c, 0, VURO_CAP_RING_DEFAULT).unwrap();
             let mut xor = 0u64;
             for seq in 0..2_000u64 {
                 let len = if (seq & 1) == 0 { 16 } else { 48 };
@@ -142,7 +142,7 @@ fn mpsc_multithreaded_contention_exact_parity() {
         }));
     }
 
-    let cons = ShmRing::attach_in_shm(&shm, 0, VEX_CAP_RING_RECV).unwrap();
+    let cons = ShmRing::attach_in_shm(&shm, 0, VURO_CAP_RING_RECV).unwrap();
     let mut recv_xor = 0u64;
     for _ in 0..8_000 {
         let f = loop {
@@ -168,7 +168,7 @@ fn adversarial_crc32_tampering_and_aba_generation_forgery_defended() {
     let ring = ShmRing::init_in_shm(&shm, 0, RingConfig::spsc_default(4, 128, true)).unwrap();
 
     ring.try_send(0xAA, b"authentic-inline").unwrap();
-    unsafe { (*(shm.as_ptr().add(layout.desc_offset) as *mut VexFrameDesc)).inline_data[0] ^= 0x01; }
+    unsafe { (*(shm.as_ptr().add(layout.desc_offset) as *mut VuroFrameDesc)).inline_data[0] ^= 0x01; }
     assert!(matches!(ring.try_recv_zero_copy(), Err(RingError::CrcMismatch { msg_type: 0xAA, .. })));
 
     ring.try_send(0xBB, &[0x33; 72]).unwrap();
@@ -179,7 +179,7 @@ fn adversarial_crc32_tampering_and_aba_generation_forgery_defended() {
 
     ring.try_send(0xCC, &[0x44; 64]).unwrap();
     unsafe {
-        let d2 = (shm.as_ptr().add(layout.desc_offset) as *mut VexFrameDesc).add(2);
+        let d2 = (shm.as_ptr().add(layout.desc_offset) as *mut VuroFrameDesc).add(2);
         (*d2).slab_gen = (*d2).slab_gen.wrapping_add(99);
     }
     assert!(matches!(ring.try_recv_zero_copy(), Err(RingError::Slab(SlabError::StaleAbaGeneration { .. }))));
@@ -191,17 +191,17 @@ fn adversarial_crc32_tampering_and_aba_generation_forgery_defended() {
 #[test]
 fn lease_v2_epoch_fences_detach_resize_and_all_12_typed_array_widths() {
     let shm = ShmRegion::new_anonymous(4 * WASM_PAGE_SIZE).unwrap();
-    let lease = ExternalBufferLeaseV2::init_resizable(&shm, 0, 64, 64, 256, VEX_CAP_BUF_ALL).unwrap();
-    assert_eq!((lease.state(), lease.epoch(), lease.aba_gen()), (VEX_BUF_V2_ATTACHED, 0, 1));
+    let lease = ExternalBufferLeaseV2::init_resizable(&shm, 0, 64, 64, 256, VURO_CAP_BUF_ALL).unwrap();
+    assert_eq!((lease.state(), lease.epoch(), lease.aba_gen()), (VURO_BUF_V2_ATTACHED, 0, 1));
 
     {
         let mut w = lease.acquire_write().unwrap();
-        assert_eq!(lease.state(), VEX_BUF_V2_PINNED);
+        assert_eq!(lease.state(), VURO_BUF_V2_PINNED);
         assert!(matches!(lease.acquire_read(), Err(LeaseV2Error::LeaseBusy { writer_active: true, .. })));
         assert!(matches!(lease.detach(), Err(LeaseV2Error::LeaseBusy { writer_active: true, .. })));
         w.as_mut_slice().unwrap()[0..4].copy_from_slice(&[9, 8, 7, 6]);
     }
-    assert_eq!(lease.state(), VEX_BUF_V2_ATTACHED);
+    assert_eq!(lease.state(), VURO_BUF_V2_ATTACHED);
 
     let views: Vec<_> = TypedArrayKind::ALL.iter().map(|&k| lease.validate_typed_view(k, 8, 4).unwrap()).collect();
     for v in &views { assert!(lease.check_view_live(v).is_ok()); }
@@ -221,13 +221,13 @@ fn lease_v2_epoch_fences_detach_resize_and_all_12_typed_array_widths() {
     let (tok_before, _, _) = lease.acquire_read_token().unwrap();
     lease.release_token(tok_before).unwrap();
     lease.detach().unwrap();
-    assert_eq!(lease.state(), VEX_BUF_V2_DETACHED);
+    assert_eq!(lease.state(), VURO_BUF_V2_DETACHED);
     assert_eq!(lease.acquire_read().err(), Some(LeaseV2Error::Detached));
 
-    let reinit = ExternalBufferLeaseV2::init_attached(&shm, 0, 64, 64, VEX_CAP_BUF_ALL).unwrap();
+    let reinit = ExternalBufferLeaseV2::init_attached(&shm, 0, 64, 64, VURO_CAP_BUF_ALL).unwrap();
     assert!(matches!(reinit.release_token(tok_before), Err(LeaseV2Error::StaleAbaGeneration { .. })));
     reinit.freeze_immutable().unwrap();
-    assert_eq!(reinit.state(), VEX_BUF_V2_IMMUTABLE);
+    assert_eq!(reinit.state(), VURO_BUF_V2_IMMUTABLE);
     assert_eq!(reinit.acquire_write().err(), Some(LeaseV2Error::ImmutableBuffer));
     assert!(reinit.acquire_read().is_ok());
 }
@@ -235,7 +235,7 @@ fn lease_v2_epoch_fences_detach_resize_and_all_12_typed_array_widths() {
 #[test]
 fn lease_v2_wasm_grow_bounds_shift_and_sab_mut_prohibition() {
     let shm = ShmRegion::new_anonymous(4 * WASM_PAGE_SIZE).unwrap();
-    let wasm = ExternalBufferLeaseV2::init_wasm_memory(&shm, 256, WASM_PAGE_SIZE, 1, 2, VEX_CAP_BUF_ALL).unwrap();
+    let wasm = ExternalBufferLeaseV2::init_wasm_memory(&shm, 256, WASM_PAGE_SIZE, 1, 2, VURO_CAP_BUF_ALL).unwrap();
     let wasm_view = wasm.validate_typed_view(TypedArrayKind::F64, 0, 16).unwrap();
     assert_eq!(wasm.wasm_grow(1), Ok(1));
     assert_eq!((wasm.wasm_pages(), wasm.byte_len()), (2, 2 * WASM_PAGE_SIZE));
@@ -244,8 +244,8 @@ fn lease_v2_wasm_grow_bounds_shift_and_sab_mut_prohibition() {
     assert_eq!(check_bounds_shift(usize::MAX, 2, 64, 3), Err(LeaseV2Error::UnalignedOffset { byte_offset: usize::MAX as u64, align: 8 }));
     assert_eq!(check_bounds_shift(64, 1, 64, 0), Err(LeaseV2Error::OutOfBounds));
 
-    let sab = ExternalBufferLeaseV2::init_shared_array_buffer(&shm, 512, 1024, 64, VEX_CAP_BUF_ALL).unwrap();
-    assert_eq!(sab.state(), VEX_BUF_V2_SHARED);
+    let sab = ExternalBufferLeaseV2::init_shared_array_buffer(&shm, 512, 1024, 64, VURO_CAP_BUF_ALL).unwrap();
+    assert_eq!(sab.state(), VURO_BUF_V2_SHARED);
     assert_eq!(sab.acquire_write().err(), Some(LeaseV2Error::SharedMutLeaseProhibited));
     assert_eq!(sab.acquire_read().err(), Some(LeaseV2Error::SharedRequiresAtomic));
     assert_eq!(sab.detach().err(), Some(LeaseV2Error::SharedCannotDetach));
@@ -259,8 +259,8 @@ fn lease_v2_wasm_grow_bounds_shift_and_sab_mut_prohibition() {
     assert_eq!(sab.sab_atomic_load_u32(8, AtomicOrder::Acquire), Ok(500));
     assert!(matches!(sab.sab_atomic_load_u32(6, AtomicOrder::Acquire), Err(LeaseV2Error::UnalignedOffset { byte_offset: 6, align: 4 })));
 
-    let sab_no_cap = ExternalBufferLeaseV2::attach(&shm, 512, VEX_CAP_BUF_READ).unwrap();
-    assert!(matches!(sab_no_cap.sab_atomic_load_u32(8, AtomicOrder::Acquire), Err(LeaseV2Error::CapabilityDenied { required: VEX_CAP_BUF_SAB_ATOMIC, .. })));
+    let sab_no_cap = ExternalBufferLeaseV2::attach(&shm, 512, VURO_CAP_BUF_READ).unwrap();
+    assert!(matches!(sab_no_cap.sab_atomic_load_u32(8, AtomicOrder::Acquire), Err(LeaseV2Error::CapabilityDenied { required: VURO_CAP_BUF_SAB_ATOMIC, .. })));
 }
 
 #[test]
@@ -271,17 +271,17 @@ fn webidl_wit_codegen_arena_wire_roundtrip_and_malformed_wire_rejection() {
     assert_eq!((wit.dialect, wit.methods.len()), (IdlDialect::Wit, 2));
     assert_eq!(wit.methods[0].params[1].ty, IdlType::BufferView(TypedArrayKind::U8));
     assert_eq!(wit.methods[1].params[0].ty, IdlType::SharedBuffer);
-    let vex_code = wit.emit_vex_externs("host::canvas");
-    assert!(vex_code.contains("extern host fn upload_rgba(tex_id: u32, pixels: Slice<u8>, label: str) -> u64 effect(io);"));
-    assert!(vex_code.contains("extern host fn notify_sab(ring_sab: SharedSlice<u8>, offset: u32) -> void effect(io);"));
+    let vuro_code = wit.emit_vuro_externs("host::canvas");
+    assert!(vuro_code.contains("extern host fn upload_rgba(tex_id: u32, pixels: Slice<u8>, label: str) -> u64 effect(io);"));
+    assert!(vuro_code.contains("extern host fn notify_sab(ring_sab: SharedSlice<u8>, offset: u32) -> void effect(io);"));
 
     let webidl = HostInterfaceSpec::parse_webidl(
         "interface WebGpuBridge { unsigned long dispatchKernel(Float64Array weights, Uint8ClampedArray lut, double scale); };"
     ).unwrap();
     assert_eq!(webidl.dialect, IdlDialect::WebIdl);
-    assert!(webidl.emit_vex_externs("web::gpu").contains("weights: Slice<f64>, lut: Slice<u8_clamped>, scale: f64"));
+    assert!(webidl.emit_vuro_externs("web::gpu").contains("weights: Slice<f64>, lut: Slice<u8_clamped>, scale: f64"));
     assert!(webidl.emit_rust_bindings().contains("WEBGPUBRIDGE_DISPATCHKERNEL_OPCODE"));
-    assert!(webidl.emit_c11_header().contains("#include \"vex_host_abi_v2.h\""));
+    assert!(webidl.emit_c11_header().contains("#include \"vuro_host_abi_v2.h\""));
 
     let layout = compute_ring_layout(8, 16, 256).unwrap();
     let shm = ShmRegion::new_anonymous(layout.total_bytes).unwrap();

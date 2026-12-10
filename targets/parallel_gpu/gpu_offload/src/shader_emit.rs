@@ -1,6 +1,6 @@
 //! Unified Cross-OS Shader Backend (`Naga`-compatible architecture).
 //!
-//! Translates the same target-neutral `GpuKernelIr` (extracted from VEX `effect(pure)` HIR) into:
+//! Translates the same target-neutral `GpuKernelIr` (extracted from VURO `effect(pure)` HIR) into:
 //! - **Vulkan SPIR-V 1.3 binary (`.spv`)** with valid `0x07230203` header and structured compute CFG
 //! - **Apple Metal Shading Language (`.metal`)** compute kernels (macOS / iOS Apple Silicon)
 //! - **Microsoft DirectX 12 HLSL (`.hlsl`)** `[numthreads(256, 1, 1)]` compute shaders (Windows DX12)
@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use vex_hir::{HirBinOp, HirUnaryOp};
+use vuro_hir::{HirBinOp, HirUnaryOp};
 
 use crate::kernel_ir::{
     BufferAccess, GpuBlock, GpuExpr, GpuKernelIr, GpuModuleIr, GpuScalarType, GpuStmt,
@@ -17,7 +17,7 @@ use crate::kernel_ir::{
 
 pub const SPIRV_MAGIC: u32 = 0x0723_0203;
 pub const SPIRV_VERSION_1_3: u32 = 0x0001_0300;
-pub const VEX_SPIRV_GENERATOR_ID: u32 = 0x0056_4558; // "VEX"
+pub const VURO_SPIRV_GENERATOR_ID: u32 = 0x0056_4558; // "VURO"
 
 /// Decoded SPIR-V binary header for validation and diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,12 +93,12 @@ pub fn emit_spirv_binary(kernel: &GpuKernelIr) -> Vec<u8> {
 /// Emits Apple Metal Shading Language (`.metal`) for all kernels in `module`.
 pub fn emit_metal_msl(module: &GpuModuleIr) -> String {
     let mut out = String::with_capacity(2048);
-    writeln!(out, "// VEX Cross-OS GPU Shader — Apple Metal Shading Language (MSL)").unwrap();
+    writeln!(out, "// VURO Cross-OS GPU Shader — Apple Metal Shading Language (MSL)").unwrap();
     writeln!(out, "#include <metal_stdlib>").unwrap();
     writeln!(out, "using namespace metal;\n").unwrap();
 
     for k in &module.kernels {
-        let mut params = vec!["constant uint& vex_n [[buffer(0)]]".to_string()];
+        let mut params = vec!["constant uint& vuro_n [[buffer(0)]]".to_string()];
         for (i, buf) in k.buffers.iter().enumerate() {
             let qual = if buf.access == BufferAccess::ReadOnly { "const device" } else { "device" };
             params.push(format!(
@@ -120,7 +120,7 @@ pub fn emit_metal_msl(module: &GpuModuleIr) -> String {
 
         writeln!(out, "// block_size = {}", k.block_size).unwrap();
         writeln!(out, "kernel void {}(\n    {}\n) {{", k.symbol, params.join(",\n    ")).unwrap();
-        writeln!(out, "    if (gid >= vex_n) return;").unwrap();
+        writeln!(out, "    if (gid >= vuro_n) return;").unwrap();
         emit_c_style_body(&mut out, k, ShaderLang::Metal);
         writeln!(out, "}}\n").unwrap();
     }
@@ -130,11 +130,11 @@ pub fn emit_metal_msl(module: &GpuModuleIr) -> String {
 /// Emits Windows DirectX 12 HLSL (`.hlsl`) compute shaders for all kernels in `module`.
 pub fn emit_dx12_hlsl(module: &GpuModuleIr) -> String {
     let mut out = String::with_capacity(2048);
-    writeln!(out, "// VEX Cross-OS GPU Shader — DirectX 12 HLSL Compute Shader (SM 6.0)").unwrap();
+    writeln!(out, "// VURO Cross-OS GPU Shader — DirectX 12 HLSL Compute Shader (SM 6.0)").unwrap();
 
     for (kidx, k) in module.kernels.iter().enumerate() {
-        writeln!(out, "\ncbuffer VexParams_{kidx} : register(b{kidx}) {{").unwrap();
-        writeln!(out, "    uint vex_n;").unwrap();
+        writeln!(out, "\ncbuffer VuroParams_{kidx} : register(b{kidx}) {{").unwrap();
+        writeln!(out, "    uint vuro_n;").unwrap();
         for sc in &k.scalars {
             writeln!(out, "    {} {};", hlsl_scalar_type(sc.ty), sc.name).unwrap();
         }
@@ -155,7 +155,7 @@ pub fn emit_dx12_hlsl(module: &GpuModuleIr) -> String {
         writeln!(out, "[numthreads({}, 1, 1)]", k.block_size).unwrap();
         writeln!(out, "void {}(uint3 dtid : SV_DispatchThreadID) {{", k.symbol).unwrap();
         writeln!(out, "    uint gid = dtid.x;").unwrap();
-        writeln!(out, "    if (gid >= vex_n) return;").unwrap();
+        writeln!(out, "    if (gid >= vuro_n) return;").unwrap();
         emit_c_style_body(&mut out, k, ShaderLang::Hlsl);
         writeln!(out, "}}").unwrap();
     }
@@ -165,11 +165,11 @@ pub fn emit_dx12_hlsl(module: &GpuModuleIr) -> String {
 /// Emits NVIDIA CUDA C (`.cu`) kernels targeting Ampere `sm_86` for all kernels in `module`.
 pub fn emit_cuda_source(module: &GpuModuleIr) -> String {
     let mut out = String::with_capacity(2048);
-    writeln!(out, "// VEX Cross-OS GPU Shader — NVIDIA CUDA C (target sm_86 Ampere)").unwrap();
+    writeln!(out, "// VURO Cross-OS GPU Shader — NVIDIA CUDA C (target sm_86 Ampere)").unwrap();
     writeln!(out, "#include <stdint.h>\n").unwrap();
 
     for k in &module.kernels {
-        let mut params = vec!["uint64_t vex_n".to_string()];
+        let mut params = vec!["uint64_t vuro_n".to_string()];
         for buf in &k.buffers {
             let qual = if buf.access == BufferAccess::ReadOnly { "const " } else { "" };
             params.push(format!("{qual}{}* __restrict__ {}", cuda_mem_type(buf.elem_ty), buf.name));
@@ -186,7 +186,7 @@ pub fn emit_cuda_source(module: &GpuModuleIr) -> String {
         )
         .unwrap();
         writeln!(out, "    uint64_t gid = (uint64_t)blockIdx.x * (uint64_t)blockDim.x + (uint64_t)threadIdx.x;").unwrap();
-        writeln!(out, "    if (gid >= vex_n) return;").unwrap();
+        writeln!(out, "    if (gid >= vuro_n) return;").unwrap();
         emit_c_style_body(&mut out, k, ShaderLang::Cuda);
         writeln!(out, "}}\n").unwrap();
     }
@@ -728,7 +728,7 @@ impl SpirvBuilder {
         Self::emit_inst(&mut self.decorations, 71, &[var_gid, 11, 28]); // BuiltIn GlobalInvocationId
         self.emit_name(var_gid, "gl_GlobalInvocationID");
 
-        // Binding 0: Params storage struct { u32 vex_n; outer scalars... }
+        // Binding 0: Params storage struct { u32 vuro_n; outer scalars... }
         let mut param_member_tys = vec![self.ty_u32];
         let mut param_offsets = vec![0u32];
         let mut cur_off = 4u32;
@@ -762,7 +762,7 @@ impl SpirvBuilder {
         );
         Self::emit_inst(&mut self.decorations, 71, &[var_params, 34, 0]); // DescriptorSet 0
         Self::emit_inst(&mut self.decorations, 71, &[var_params, 33, 0]); // Binding 0
-        self.emit_name(var_params, "vex_params");
+        self.emit_name(var_params, "vuro_params");
 
         // Bindings 1..N: Column storage buffers.
         let mut buf_var_ids = Vec::with_capacity(k.buffers.len());
@@ -1040,7 +1040,7 @@ impl SpirvBuilder {
         words.extend_from_slice(&[
             SPIRV_MAGIC,
             SPIRV_VERSION_1_3,
-            VEX_SPIRV_GENERATOR_ID,
+            VURO_SPIRV_GENERATOR_ID,
             self.next_id,
             0,
         ]);

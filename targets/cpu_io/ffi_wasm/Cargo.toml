@@ -1,19 +1,19 @@
 [package]
-name = "vex-ffi-wasm"
+name = "vuro-ffi-wasm"
 version = "0.1.0"
 edition = "2021"
-description = "VEX Zero-Copy C-ABI Bridge and WebAssembly Component Model WIT / Canonical ABI Interop Layer"
+description = "VURO Zero-Copy C-ABI Bridge and WebAssembly Component Model WIT / Canonical ABI Interop Layer"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_ffi_wasm"
+name = "vuro_ffi_wasm"
 path = "src/lib.rs"
 crate-type = ["rlib", "staticlib"]
 
 [dependencies]
-vex-runtime-mem = { path = "../../../platform/runtime_mem" }
-vex-pal = { path = "../../../platform/pal" }
-vex-io-runtime = { path = "../io_runtime" }
+vuro-runtime-mem = { path = "../../../platform/runtime_mem" }
+vuro-pal = { path = "../../../platform/pal" }
+vuro-io-runtime = { path = "../io_runtime" }
 
 [profile.release]
 opt-level = 3

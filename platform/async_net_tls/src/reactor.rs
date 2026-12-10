@@ -4,20 +4,20 @@
 //! Retires the 4-op `pal_uring.c` limit with a 10-op asynchronous network & timer engine supporting
 //! 512+ concurrent non-blocking TCP sockets (`kqueue`/`kevent` on macOS/BSD, native 256-depth
 //! `io_uring` + `epoll` + `timerfd` on Linux, `IOCP` on Windows, `TaggedHandleTable` generational
-//! tokens, `SandboxQuota` accounting, and zero-copy 24-byte `VexHostABI v2` `ShmRing` forwarding).
+//! tokens, `SandboxQuota` accounting, and zero-copy 24-byte `VuroHostABI v2` `ShmRing` forwarding).
 
 use std::collections::{HashMap, VecDeque};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV6};
 
-use vex_hardening::{SandboxQuota, TagRange, TaggedHandle, TaggedHandleTable};
-use vex_host_abi_v2::ShmRing;
-use vex_pal::clock::now_ns;
+use vuro_hardening::{SandboxQuota, TagRange, TaggedHandle, TaggedHandleTable};
+use vuro_host_abi_v2::ShmRing;
+use vuro_pal::clock::now_ns;
 
 use crate::{NetTlsError, NetTlsResult};
 
 pub const DEFAULT_MAX_SOCKETS: usize = 1024;
 pub const LINUX_URING_QUEUE_DEPTH: u32 = 256;
-pub const VEX_MSG_REACTOR_COMPLETION: u32 = 0x5243_5031;
+pub const VURO_MSG_REACTOR_COMPLETION: u32 = 0x5243_5031;
 const PER_SOCKET_QUOTA_BYTES: usize = 4096;
 const SOCKET_TAG: u16 = 0x534B;
 
@@ -345,9 +345,9 @@ impl NetReactor {
     pub fn publish_completions_to_shm_ring(&self, ring: &ShmRing<'_>, completions: &[ReactorCompletion]) -> NetTlsResult<usize> {
         let mut sent = 0usize;
         for c in completions {
-            match ring.try_send(VEX_MSG_REACTOR_COMPLETION, &c.to_inline_bytes()) {
+            match ring.try_send(VURO_MSG_REACTOR_COMPLETION, &c.to_inline_bytes()) {
                 Ok(()) => sent += 1,
-                Err(vex_host_abi_v2::RingError::RingFull) => break,
+                Err(vuro_host_abi_v2::RingError::RingFull) => break,
                 Err(_) => return Err(NetTlsError::QuotaOrCapacityExceeded("ShmRing send failed")),
             }
         }

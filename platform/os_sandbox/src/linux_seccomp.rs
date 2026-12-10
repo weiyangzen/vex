@@ -736,10 +736,10 @@ mod tests {
     #[test]
     fn landlock_plan_and_userns_maps_reflect_policy() {
         let mut p = SandboxPolicy::strict_compute();
-        p.allow_write_path("/tmp/vex_ll").unwrap();
+        p.allow_write_path("/tmp/vuro_ll").unwrap();
         let plan = build_landlock_plan(&p, Path::new("/bin/true")).unwrap();
         assert_ne!(plan.handled_net, 0);
-        assert!(plan.rules.iter().any(|r| r.path == Path::new("/tmp/vex_ll")));
+        assert!(plan.rules.iter().any(|r| r.path == Path::new("/tmp/vuro_ll")));
         let (u, g) = format_userns_id_maps(1000, 1000);
         assert_eq!((u.as_str(), g.as_str()), ("0 1000 1\n", "0 1000 1\n"));
     }

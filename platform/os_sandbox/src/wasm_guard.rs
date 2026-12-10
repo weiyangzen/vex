@@ -1,10 +1,10 @@
 //! Wasm linear-memory `PROT_NONE` hardware MMU guard cage allocator (`mmap` / `mprotect`)
-//! integrated with `vex-hardening` atomic [`SandboxQuota`].
+//! integrated with `vuro-hardening` atomic [`SandboxQuota`].
 
 use std::{ptr, slice};
 
-use vex_hardening::{ MAX_WASM_PAGES, SandboxQuota, WASM_PAGE_SIZE };
-use vex_pal::vmem::page_size;
+use vuro_hardening::{ MAX_WASM_PAGES, SandboxQuota, WASM_PAGE_SIZE };
+use vuro_pal::vmem::page_size;
 
 use crate::SandboxError;
 
@@ -447,10 +447,10 @@ mod tests {
         // Quota allows 3 pages (192 KiB), max_pages = 8
         let mut cage = WasmGuardCage::new(1, 8, (3 * WASM_PAGE_SIZE) as u64).unwrap();
         assert_eq!(cage.committed_pages(), 1);
-        cage.write_bytes(0, b"VEX_WASM_GUARD").unwrap();
-        let mut buf = [0u8; 14];
+        cage.write_bytes(0, b"VURO_WASM_GUARD").unwrap();
+        let mut buf = [0u8; 15];
         cage.read_bytes(0, &mut buf).unwrap();
-        assert_eq!(&buf, b"VEX_WASM_GUARD");
+        assert_eq!(&buf, b"VURO_WASM_GUARD");
         assert!(cage.read_bytes(WASM_PAGE_SIZE, &mut buf).is_err());
 
         assert_eq!(cage.grow(2).unwrap(), 1);

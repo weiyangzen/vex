@@ -1,19 +1,19 @@
 [package]
-name = "vex-simd-tiling"
+name = "vuro-simd-tiling"
 version = "0.1.0"
 edition = "2021"
-description = "VEX MLIR linalg/vector Cache-Aware Auto-Tiling & AVX-512/NEON/SVE2 SIMD Micro-Kernel Lowering"
+description = "VURO MLIR linalg/vector Cache-Aware Auto-Tiling & AVX-512/NEON/SVE2 SIMD Micro-Kernel Lowering"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_simd_tiling"
+name = "vuro_simd_tiling"
 path = "src/lib.rs"
 
 [dependencies]
-vex-frontend = { path = "../../../platform/frontend" }
-vex-hir = { path = "../../../platform/hir" }
-vex-mlir-backend = { path = "../../../platform/mlir_backend" }
-vex-runtime-mem = { path = "../../../platform/runtime_mem" }
+vuro-frontend = { path = "../../../platform/frontend" }
+vuro-hir = { path = "../../../platform/hir" }
+vuro-mlir-backend = { path = "../../../platform/mlir_backend" }
+vuro-runtime-mem = { path = "../../../platform/runtime_mem" }
 
 [profile.release]
 opt-level = 3

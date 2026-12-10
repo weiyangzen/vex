@@ -2,15 +2,15 @@
 
 use std::fs;
 
-use vex_simd_tiling::{
+use vuro_simd_tiling::{
     analyze_asm_text, analyze_disassembly, build_and_run_c_harness, compile_mlir_to_artifacts,
-    compile_vex_sources_to_vector_mlir, emit_kernel_mlir, emit_kernels_module_mlir,
+    compile_vuro_sources_to_vector_mlir, emit_kernel_mlir, emit_kernels_module_mlir,
     format_mlir_vec_type, make_temp_dir, mlir_opt_vector_flags, plan_gemm_tiling, plan_tiling,
     run_llvm_mca, validate_vector_shape, verify_vector_mlir_syntax, ArchProfile, ElemType,
     KernelDesc, KernelKind, LoweringStyle, SimdToolchain, VectorEmitOptions,
 };
 
-const VEX_SOA_DEMO_SRC: &str = r#"
+const VURO_SOA_DEMO_SRC: &str = r#"
 module bench::simd;
 
 struct Body {
@@ -112,11 +112,11 @@ fn test_tiling_planner_avx512_neon_sve2() {
 #[test]
 fn test_emit_all_kernels_and_local_mlir_verification() {
     let descs = vec![
-        KernelDesc::Saxpy { name: "vex_saxpy_f32".into(), elem: ElemType::F32 },
-        KernelDesc::Stencil1D { name: "vex_stencil1d_f32".into(), elem: ElemType::F32 },
-        KernelDesc::Gemm { name: "vex_gemm_f32".into(), elem: ElemType::F32, hint_m: 512, hint_k: 512, hint_n: 512 },
-        KernelDesc::VectorDotSearch { name: "vex_dot64_f32".into(), elem: ElemType::F32, dim: 64 },
-        KernelDesc::SoaKineticEnergyReduce { name: "vex_soa_ke_f64".into(), elem: ElemType::F64 },
+        KernelDesc::Saxpy { name: "vuro_saxpy_f32".into(), elem: ElemType::F32 },
+        KernelDesc::Stencil1D { name: "vuro_stencil1d_f32".into(), elem: ElemType::F32 },
+        KernelDesc::Gemm { name: "vuro_gemm_f32".into(), elem: ElemType::F32, hint_m: 512, hint_k: 512, hint_n: 512 },
+        KernelDesc::VectorDotSearch { name: "vuro_dot64_f32".into(), elem: ElemType::F32, dim: 64 },
+        KernelDesc::SoaKineticEnergyReduce { name: "vuro_soa_ke_f64".into(), elem: ElemType::F64 },
     ];
 
     for arch in [ArchProfile::Avx512, ArchProfile::Neon, ArchProfile::Sve2] {
@@ -159,11 +159,11 @@ fn test_emit_all_kernels_and_local_mlir_verification() {
 fn test_hir_fused_column_loop_vector_lowering() {
     for arch in [ArchProfile::Avx512, ArchProfile::Neon, ArchProfile::Sve2] {
         let opts = VectorEmitOptions::for_arch(arch);
-        let (_hir, res) = compile_vex_sources_to_vector_mlir(
-            vec![("bench_simd.vx".into(), VEX_SOA_DEMO_SRC.into())],
+        let (_hir, res) = compile_vuro_sources_to_vector_mlir(
+            vec![("bench_simd.vuro".into(), VURO_SOA_DEMO_SRC.into())],
             &opts,
         )
-        .unwrap_or_else(|e| panic!("VEX -> HIR -> vector MLIR failed for {arch:?}: {e}"));
+        .unwrap_or_else(|e| panic!("VURO -> HIR -> vector MLIR failed for {arch:?}: {e}"));
 
         assert_eq!(res.kernels.len(), 2, "expected 2 fused SoA loops (ke_reduce + saxpy_table)");
         let ke = res.kernels.iter().find(|k| k.source_fn.contains("ke_reduce")).expect("ke_reduce kernel");
@@ -189,9 +189,9 @@ fn test_mlir20_cross_isa_lowering_and_codegen() {
     let dir = make_temp_dir("cross_isa").expect("temp dir");
 
     let descs = vec![
-        KernelDesc::Saxpy { name: "vex_saxpy_f32".into(), elem: ElemType::F32 },
-        KernelDesc::VectorDotSearch { name: "vex_dot64_f32".into(), elem: ElemType::F32, dim: 64 },
-        KernelDesc::SoaKineticEnergyReduce { name: "vex_soa_ke_f64".into(), elem: ElemType::F64 },
+        KernelDesc::Saxpy { name: "vuro_saxpy_f32".into(), elem: ElemType::F32 },
+        KernelDesc::VectorDotSearch { name: "vuro_dot64_f32".into(), elem: ElemType::F32, dim: 64 },
+        KernelDesc::SoaKineticEnergyReduce { name: "vuro_soa_ke_f64".into(), elem: ElemType::F64 },
     ];
 
     // 1. ARM64 NEON full MLIR-20 -> LLVM IR -> AArch64 NEON assembly verification
@@ -234,11 +234,11 @@ fn test_sansha249_avx512_disasm_mca_and_native_gflops() {
     let mut opts_hybrid = VectorEmitOptions::for_arch(ArchProfile::Avx512);
     opts_hybrid.style = LoweringStyle::HybridLinalgAndVector;
     let main_descs = vec![
-        KernelDesc::Saxpy { name: "vex_saxpy_f32".into(), elem: ElemType::F32 },
-        KernelDesc::Stencil1D { name: "vex_stencil1d_f32".into(), elem: ElemType::F32 },
-        KernelDesc::Gemm { name: "vex_gemm_f32".into(), elem: ElemType::F32, hint_m: 512, hint_k: 512, hint_n: 512 },
-        KernelDesc::VectorDotSearch { name: "vex_dot64_f32".into(), elem: ElemType::F32, dim: 64 },
-        KernelDesc::SoaKineticEnergyReduce { name: "vex_soa_ke_f64".into(), elem: ElemType::F64 },
+        KernelDesc::Saxpy { name: "vuro_saxpy_f32".into(), elem: ElemType::F32 },
+        KernelDesc::Stencil1D { name: "vuro_stencil1d_f32".into(), elem: ElemType::F32 },
+        KernelDesc::Gemm { name: "vuro_gemm_f32".into(), elem: ElemType::F32, hint_m: 512, hint_k: 512, hint_n: 512 },
+        KernelDesc::VectorDotSearch { name: "vuro_dot64_f32".into(), elem: ElemType::F32, dim: 64 },
+        KernelDesc::SoaKineticEnergyReduce { name: "vuro_soa_ke_f64".into(), elem: ElemType::F64 },
     ];
     let main_mlir = emit_kernels_module_mlir(&main_descs, &opts_hybrid);
     let main_art = compile_mlir_to_artifacts(&tc, &main_mlir, ArchProfile::Avx512, &dir, "avx512_kernels", true)
@@ -248,18 +248,18 @@ fn test_sansha249_avx512_disasm_mca_and_native_gflops() {
     let mut opts_4x16 = VectorEmitOptions::for_arch(ArchProfile::Avx512);
     opts_4x16.gemm_nr_panels = 1;
     let gemm_4x16_mlir = emit_kernel_mlir(
-        &KernelDesc::Gemm { name: "vex_gemm_4x16_f32".into(), elem: ElemType::F32, hint_m: 512, hint_k: 512, hint_n: 512 },
+        &KernelDesc::Gemm { name: "vuro_gemm_4x16_f32".into(), elem: ElemType::F32, hint_m: 512, hint_k: 512, hint_n: 512 },
         &opts_4x16,
     );
     let gemm_4x16_art = compile_mlir_to_artifacts(&tc, &gemm_4x16_mlir, ArchProfile::Avx512, &dir, "avx512_gemm4x16", false)
         .expect("compile AVX-512 4x16 GEMM");
 
-    // Real VEX source -> HIR -> vector MLIR -> native AVX-512 object
-    let (_hir, hir_res) = compile_vex_sources_to_vector_mlir(
-        vec![("bench_simd.vx".into(), VEX_SOA_DEMO_SRC.into())],
+    // Real VURO source -> HIR -> vector MLIR -> native AVX-512 object
+    let (_hir, hir_res) = compile_vuro_sources_to_vector_mlir(
+        vec![("bench_simd.vuro".into(), VURO_SOA_DEMO_SRC.into())],
         &VectorEmitOptions::for_arch(ArchProfile::Avx512),
     )
-    .expect("VEX source -> HIR -> vector MLIR");
+    .expect("VURO source -> HIR -> vector MLIR");
     let hir_art = compile_mlir_to_artifacts(&tc, &hir_res.mlir, ArchProfile::Avx512, &dir, "avx512_hir_soa", false)
         .expect("compile HIR-lowered AVX-512 SoA kernels");
     let hir_ke_sym = &hir_res.kernels.iter().find(|k| k.source_fn.contains("ke_reduce")).unwrap().symbol;
@@ -288,15 +288,15 @@ fn test_sansha249_avx512_disasm_mca_and_native_gflops() {
     assert!(main_dis.vfmadd_ps_zmm >= 16, "expected >= 16 f32 AVX-512 zmm FMA instructions");
     assert!(main_dis.vfmadd_pd_zmm >= 4, "expected >= 4 f64 AVX-512 zmm FMA instructions");
     assert!(g416_dis.vfmadd_ps_zmm >= 4, "expected >= 4 f32 zmm FMA instructions in 4x16 GEMM");
-    assert!(hir_dis.total_vfmadd_zmm >= 2, "expected AVX-512 zmm FMA instructions in HIR-lowered VEX SoA kernels");
+    assert!(hir_dis.total_vfmadd_zmm >= 2, "expected AVX-512 zmm FMA instructions in HIR-lowered VURO SoA kernels");
 
     // 3. Static microarchitectural verification via `llvm-mca -mcpu=znver5` (or znver4 fallback)
     for (label, asm, sym) in [
-        ("saxpy_f32", &main_art.asm_text, "vex_saxpy_f32"),
-        ("gemm_4x32_f32", &main_art.asm_text, "vex_gemm_f32"),
-        ("gemm_4x16_f32", &gemm_4x16_art.asm_text, "vex_gemm_4x16_f32"),
-        ("dot64_f32", &main_art.asm_text, "vex_dot64_f32"),
-        ("soa_ke_f64", &main_art.asm_text, "vex_soa_ke_f64"),
+        ("saxpy_f32", &main_art.asm_text, "vuro_saxpy_f32"),
+        ("gemm_4x32_f32", &main_art.asm_text, "vuro_gemm_f32"),
+        ("gemm_4x16_f32", &gemm_4x16_art.asm_text, "vuro_gemm_4x16_f32"),
+        ("dot64_f32", &main_art.asm_text, "vuro_dot64_f32"),
+        ("soa_ke_f64", &main_art.asm_text, "vuro_soa_ke_f64"),
         ("hir_ke_f64", &hir_art.asm_text, hir_ke_sym.as_str()),
     ] {
         let mca = run_llvm_mca(&tc, asm, sym, "znver5")
@@ -317,7 +317,7 @@ fn test_sansha249_avx512_disasm_mca_and_native_gflops() {
         &[main_obj.as_path(), g416_obj.as_path(), hir_obj.as_path()],
         &harness_c,
         &dir,
-        "vex_gpu002_bench",
+        "vuro_gpu002_bench",
     )
     .expect("native AVX-512 correctness & GFLOP/s benchmark failed");
     println!("{stdout}");
@@ -336,14 +336,14 @@ fn build_native_bench_c(hir_ke_sym: &str, hir_saxpy_sym: &str) -> String {
 #include <string.h>
 #include <time.h>
 
-extern void vex_saxpy_f32(int64_t n, float alpha, const float* x, float* y);
-extern void vex_saxpy_f32_linalg(int64_t n, float alpha, const float* x, float* y);
-extern void vex_stencil1d_f32(int64_t n, float w0, float w1, float w2, const float* in_p, float* out_p);
-extern void vex_gemm_f32(int64_t m, int64_t k, int64_t n, const float* a, const float* b, float* c);
-extern void vex_gemm_f32_linalg(int64_t m, int64_t k, int64_t n, const float* a, const float* b, float* c);
-extern void vex_gemm_4x16_f32(int64_t m, int64_t k, int64_t n, const float* a, const float* b, float* c);
-extern void vex_dot64_f32(int64_t num, const float* q, const float* db, float* scores);
-extern double vex_soa_ke_f64(int64_t n, const uint8_t* act, const double* m, const double* vx, const double* vy, const double* vz);
+extern void vuro_saxpy_f32(int64_t n, float alpha, const float* x, float* y);
+extern void vuro_saxpy_f32_linalg(int64_t n, float alpha, const float* x, float* y);
+extern void vuro_stencil1d_f32(int64_t n, float w0, float w1, float w2, const float* in_p, float* out_p);
+extern void vuro_gemm_f32(int64_t m, int64_t k, int64_t n, const float* a, const float* b, float* c);
+extern void vuro_gemm_f32_linalg(int64_t m, int64_t k, int64_t n, const float* a, const float* b, float* c);
+extern void vuro_gemm_4x16_f32(int64_t m, int64_t k, int64_t n, const float* a, const float* b, float* c);
+extern void vuro_dot64_f32(int64_t num, const float* q, const float* db, float* scores);
+extern double vuro_soa_ke_f64(int64_t n, const uint8_t* act, const double* m, const double* vx, const double* vy, const double* vz);
 extern double {hir_ke_sym}(int64_t n, const uint8_t* act, const double* m, const double* vx, const double* vy, const double* vz);
 extern void {hir_saxpy_sym}(int64_t n, const float* x, float* y, float alpha);
 
@@ -387,8 +387,8 @@ int main(void) {{
             y1[i] = y2[i] = y3[i] = ref[i] = yi;
             ref[i] = fmaf(alpha, x[i], ref[i]);
         }}
-        vex_saxpy_f32(N, alpha, x, y1);
-        vex_saxpy_f32_linalg(N, alpha, x, y2);
+        vuro_saxpy_f32(N, alpha, x, y1);
+        vuro_saxpy_f32_linalg(N, alpha, x, y2);
         {hir_saxpy_sym}(N, x, y3, alpha);
         double e1 = rel_l2_f32(y1, ref, N), e2 = rel_l2_f32(y2, ref, N), e3 = rel_l2_f32(y3, ref, N);
         printf("[VERIFY saxpy_odd N=%lld] vec_l2=%.3e linalg_l2=%.3e hir_l2=%.3e\n", (long long)N, e1, e2, e3);
@@ -405,7 +405,7 @@ int main(void) {{
         float* ref = alloc64((size_t)N * sizeof(float));
         for (int64_t i = 0; i < N; i++) {{ inp[i] = (float)((i * 17) % 251) * 0.125f; out[i] = ref[i] = 0.0f; }}
         for (int64_t i = 1; i < N - 1; i++) ref[i] = w0 * inp[i - 1] + w1 * inp[i] + w2 * inp[i + 1];
-        vex_stencil1d_f32(N, w0, w1, w2, inp, out);
+        vuro_stencil1d_f32(N, w0, w1, w2, inp, out);
         double err = rel_l2_f32(out, ref, N);
         printf("[VERIFY stencil1d_odd N=%lld] l2=%.3e\n", (long long)N, err);
         if (err > 1e-5) return 3;
@@ -431,9 +431,9 @@ int main(void) {{
             for (int64_t k = 0; k < K; k++)
                 for (int64_t j = 0; j < N; j++)
                     Ref[i * N + j] += A[i * K + k] * B[k * N + j];
-        vex_gemm_f32(M, K, N, A, B, C1);
-        vex_gemm_4x16_f32(M, K, N, A, B, C2);
-        vex_gemm_f32_linalg(M, K, N, A, B, C3);
+        vuro_gemm_f32(M, K, N, A, B, C1);
+        vuro_gemm_4x16_f32(M, K, N, A, B, C2);
+        vuro_gemm_f32_linalg(M, K, N, A, B, C3);
         double e1 = rel_l2_f32(C1, Ref, M * N), e2 = rel_l2_f32(C2, Ref, M * N), e3 = rel_l2_f32(C3, Ref, M * N);
         printf("[VERIFY gemm_prime 131x97x149] vec4x32_l2=%.3e vec4x16_l2=%.3e linalg_l2=%.3e\n", e1, e2, e3);
         if (e1 > 1e-5 || e2 > 1e-5 || e3 > 1e-5) return 4;
@@ -454,20 +454,20 @@ int main(void) {{
             for (int64_t d = 0; d < D; d++) acc += q[d] * db[i * D + d];
             ref[i] = acc;
         }}
-        vex_dot64_f32(4099, q, db, sc);
+        vuro_dot64_f32(4099, q, db, sc);
         double err = rel_l2_f32(sc, ref, 4099);
         if (err > 1e-5) {{ fprintf(stderr, "dot64 err %.3e\n", err); return 5; }}
-        vex_dot64_f32(N, q, db, sc); // warmup
+        vuro_dot64_f32(N, q, db, sc); // warmup
         const int iters = 40;
         double t0 = now_sec();
-        for (int r = 0; r < iters; r++) vex_dot64_f32(N, q, db, sc);
+        for (int r = 0; r < iters; r++) vuro_dot64_f32(N, q, db, sc);
         double dt = (now_sec() - t0) / iters;
         double gflops = (2.0 * (double)N * (double)D) / (dt * 1e9);
         printf("[BENCH dot64_f32 N=%lld D=64] l2=%.3e time_ms=%.4f GFLOP/s=%.2f\n", (long long)N, err, dt * 1e3, gflops);
         free(q); free(db); free(sc); free(ref);
     }}
 
-    // 5. SoA f64 8-wide masked kinetic energy reduction (explicit + HIR-compiled VEX source!)
+    // 5. SoA f64 8-wide masked kinetic energy reduction (explicit + HIR-compiled VURO source!)
     {{
         const int64_t N = 1000007;
         uint8_t* act = alloc64((size_t)N);
@@ -484,7 +484,7 @@ int main(void) {{
             vz[i] = ((double)((i * 13) % 79) - 39.0) * 0.05;
             if (act[i]) ref += 0.5 * m[i] * (vx[i]*vx[i] + vy[i]*vy[i] + vz[i]*vz[i]);
         }}
-        double got_exp = vex_soa_ke_f64(N, act, m, vx, vy, vz);
+        double got_exp = vuro_soa_ke_f64(N, act, m, vx, vy, vz);
         double got_hir = {hir_ke_sym}(N, act, m, vx, vy, vz);
         double err_exp = fabs(got_exp - ref) / (fabs(ref) + 1e-30);
         double err_hir = fabs(got_hir - ref) / (fabs(ref) + 1e-30);
@@ -495,7 +495,7 @@ int main(void) {{
         const int iters = 30;
         double t0 = now_sec();
         volatile double sink = 0.0;
-        for (int r = 0; r < iters; r++) sink += vex_soa_ke_f64(N, act, m, vx, vy, vz);
+        for (int r = 0; r < iters; r++) sink += vuro_soa_ke_f64(N, act, m, vx, vy, vz);
         double dt_exp = (now_sec() - t0) / iters;
         double t1 = now_sec();
         for (int r = 0; r < iters; r++) sink += {hir_ke_sym}(N, act, m, vx, vy, vz);
@@ -514,10 +514,10 @@ int main(void) {{
         float* x = alloc64((size_t)N * sizeof(float));
         float* y = alloc64((size_t)N * sizeof(float));
         for (int64_t i = 0; i < N; i++) {{ x[i] = 1.0f; y[i] = 0.5f; }}
-        vex_saxpy_f32(N, 1.0001f, x, y);
+        vuro_saxpy_f32(N, 1.0001f, x, y);
         const int iters = 200;
         double t0 = now_sec();
-        for (int r = 0; r < iters; r++) vex_saxpy_f32(N, 1.0001f, x, y);
+        for (int r = 0; r < iters; r++) vuro_saxpy_f32(N, 1.0001f, x, y);
         double dt = (now_sec() - t0) / iters;
         double gflops = (2.0 * (double)N) / (dt * 1e9);
         printf("[BENCH saxpy_f32 N=%lld] time_ms=%.4f GFLOP/s=%.2f\n", (long long)N, dt * 1e3, gflops);
@@ -533,20 +533,20 @@ int main(void) {{
         for (int64_t i = 0; i < M * K; i++) A[i] = (float)((i % 31) - 15) * 0.03125f;
         for (int64_t i = 0; i < K * N; i++) B[i] = (float)((i % 29) - 14) * 0.03125f;
         memset(C, 0, (size_t)(M * N) * sizeof(float));
-        vex_gemm_f32(M, K, N, A, B, C); // warmup
+        vuro_gemm_f32(M, K, N, A, B, C); // warmup
         const int iters = 10;
         double flops = 2.0 * (double)M * (double)K * (double)N;
 
         double t0 = now_sec();
-        for (int r = 0; r < iters; r++) vex_gemm_f32(M, K, N, A, B, C);
+        for (int r = 0; r < iters; r++) vuro_gemm_f32(M, K, N, A, B, C);
         double dt32 = (now_sec() - t0) / iters;
 
         double t1 = now_sec();
-        for (int r = 0; r < iters; r++) vex_gemm_4x16_f32(M, K, N, A, B, C);
+        for (int r = 0; r < iters; r++) vuro_gemm_4x16_f32(M, K, N, A, B, C);
         double dt16 = (now_sec() - t1) / iters;
 
         double t2 = now_sec();
-        for (int r = 0; r < iters; r++) vex_gemm_f32_linalg(M, K, N, A, B, C);
+        for (int r = 0; r < iters; r++) vuro_gemm_f32_linalg(M, K, N, A, B, C);
         double dt_lin = (now_sec() - t2) / iters;
 
         printf("[BENCH gemm_512x512x512] vec4x32=%.2f GFLOP/s (%.3fms) | vec4x16=%.2f GFLOP/s (%.3fms) | linalg.matmul=%.2f GFLOP/s (%.3fms)\n",

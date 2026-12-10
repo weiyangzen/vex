@@ -1,15 +1,15 @@
-//! `.vx` -> `vex-v12` -> Lean 4 `vex_hir_tv` -> `vex-c11` -> `cc -shared` build pipelines
-//! for `vex_addon_vx.node` (pure `.vx` kernels) and `dlopen`-loadable FaaS Edge handlers.
+//! `.vuro` -> `vuro-v12` -> Lean 4 `vuro_hir_tv` -> `vuro-c11` -> `cc -shared` build pipelines
+//! for `vuro_addon_vx.node` (pure `.vuro` kernels) and `dlopen`-loadable FaaS Edge handlers.
 
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use vex_c11::{emit_c11, select_c_compiler, BackendChoice, C11EmitOptions, TargetKind};
-use vex_v12::{compile_source, write_witness_dir, ExportTarget};
+use vuro_c11::{emit_c11, select_c_compiler, BackendChoice, C11EmitOptions, TargetKind};
+use vuro_v12::{compile_source, write_witness_dir, ExportTarget};
 
-use crate::bridge_c::{render_faas_edge_shim_c, render_napi_vx_bridge_c};
+use crate::bridge_c::{render_faas_edge_shim_c, render_napi_vuro_bridge_c};
 use crate::sha256::sha256_hex;
 
 #[derive(Debug, Clone)]
@@ -37,21 +37,21 @@ pub fn locate_repo_paths() -> Result<RepoPaths, String> {
     for start in candidates {
         let mut cur: Option<&Path> = Some(start.as_path());
         while let Some(dir) = cur {
-            let napi_h = dir.join("targets/cpu_io/napi_plug/include/vex_node_api.h");
-            let hard_h = dir.join("platform/hardening/include/vex_hardening.h");
+            let napi_h = dir.join("targets/cpu_io/napi_plug/include/vuro_node_api.h");
+            let hard_h = dir.join("platform/hardening/include/vuro_hardening.h");
             if napi_h.is_file() && hard_h.is_file() {
                 return Ok(RepoPaths {
                     repo_root: dir.to_path_buf(),
                     napi_include_dir: dir.join("targets/cpu_io/napi_plug/include"),
                     hardening_include_dir: dir.join("platform/hardening/include"),
-                    hardening_lib_path: dir.join("platform/hardening/target/release/libvex_hardening.a"),
-                    default_vx_dir: dir.join("targets/cpu_io/napi_plug/vx_src"),
+                    hardening_lib_path: dir.join("platform/hardening/target/release/libvuro_hardening.a"),
+                    default_vx_dir: dir.join("targets/cpu_io/napi_plug/vuro_src"),
                 });
             }
             cur = dir.parent();
         }
     }
-    Err("could not locate VEX repository root containing targets/cpu_io/napi_plug/include/vex_node_api.h".into())
+    Err("could not locate VURO repository root containing targets/cpu_io/napi_plug/include/vuro_node_api.h".into())
 }
 
 pub fn pick_compiler(explicit: Option<&str>) -> String {
@@ -60,7 +60,7 @@ pub fn pick_compiler(explicit: Option<&str>) -> String {
             return cc.to_string();
         }
     }
-    if let Ok(cc) = std::env::var("VEX_CC") {
+    if let Ok(cc) = std::env::var("VURO_CC") {
         if !cc.trim().is_empty() {
             return cc;
         }
@@ -113,7 +113,7 @@ impl BuildNapiManifest {
     pub fn to_json(&self) -> String {
         let mut out = String::with_capacity(2048);
         let _ = writeln!(out, "{{");
-        let _ = writeln!(out, "  \"schema\": \"vex.dogfood.napi_manifest.v1\",");
+        let _ = writeln!(out, "  \"schema\": \"vuro.dogfood.napi_manifest.v1\",");
         let _ = writeln!(out, "  \"retired_handwritten_kernels_c\": {},", self.retired_handwritten_kernels_c);
         let _ = writeln!(out, "  \"addon_path\": {},", json_str(&self.addon_path.to_string_lossy()));
         let _ = writeln!(out, "  \"compiler\": {},", json_str(&self.compiler));
@@ -152,7 +152,7 @@ pub fn build_napi_addon(cfg: &BuildNapiConfig) -> Result<BuildNapiManifest, Stri
     let paths = locate_repo_paths()?;
     let hardening_lib = cfg.hardening_lib.clone().unwrap_or_else(|| paths.hardening_lib_path.clone());
     if !hardening_lib.is_file() {
-        return Err(format!("missing libvex_hardening.a at '{}'; build platform/hardening --release first", hardening_lib.display()));
+        return Err(format!("missing libvuro_hardening.a at '{}'; build platform/hardening --release first", hardening_lib.display()));
     }
     let compiler = pick_compiler(cfg.compiler.as_deref());
     let gen_dir = cfg.out_dir.join("gen");
@@ -162,12 +162,12 @@ pub fn build_napi_addon(cfg: &BuildNapiConfig) -> Result<BuildNapiManifest, Stri
 
     let specs: [(&str, &[&str]); 3] = [
         ("w4_bodies", &[]),
-        ("w5_scan_hash", &["-Dvex_seeded_hash64=vex_vx_seeded_hash64"]),
+        ("w5_scan_hash", &["-Dvuro_seeded_hash64=vuro_vx_seeded_hash64"]),
         (
             "w3_json_edge",
             &[
-                "-Dvex_json_validate_strict=vex_vx_json_validate_strict",
-                "-Dvex_seeded_hash64=vex_vx_seeded_hash64",
+                "-Dvuro_json_validate_strict=vuro_vx_json_validate_strict",
+                "-Dvuro_seeded_hash64=vuro_vx_seeded_hash64",
             ],
         ),
     ];
@@ -178,25 +178,25 @@ pub fn build_napi_addon(cfg: &BuildNapiConfig) -> Result<BuildNapiManifest, Stri
     let tv_checked = cfg.tv_bin.is_some();
     if let Some(ref tv) = cfg.tv_bin {
         if !tv.is_file() {
-            return Err(format!("Lean 4 vex_hir_tv binary not found at '{}'", tv.display()));
+            return Err(format!("Lean 4 vuro_hir_tv binary not found at '{}'", tv.display()));
         }
     }
 
     for (stem, extra_defs) in specs {
-        let vx_path = cfg.vx_dir.join(format!("{stem}.vx"));
-        let vx_src = fs::read_to_string(&vx_path)
+        let vx_path = cfg.vx_dir.join(format!("{stem}.vuro"));
+        let vuro_src = fs::read_to_string(&vx_path)
             .map_err(|e| format!("failed to read '{}': {e}", vx_path.display()))?;
-        let vx_sha256 = sha256_hex(vx_src.as_bytes());
+        let vx_sha256 = sha256_hex(vuro_src.as_bytes());
 
-        let compiled = compile_source(vx_path.to_string_lossy(), &vx_src);
+        let compiled = compile_source(vx_path.to_string_lossy(), &vuro_src);
         if !compiled.is_ok() {
-            return Err(format!("vex-v12 compile failed for '{}':\n{}", vx_path.display(), compiled.diagnostics_json()));
+            return Err(format!("vuro-v12 compile failed for '{}':\n{}", vx_path.display(), compiled.diagnostics_json()));
         }
         let hir = compiled.hir.ok_or_else(|| format!("missing HIR for {stem}"))?;
         let wdir = wit_root.join(stem);
         let witness_files = write_witness_dir(&hir, &wdir)?;
         if witness_files.is_empty() {
-            return Err(format!("no Lean 4 TV witnesses emitted for {stem}.vx"));
+            return Err(format!("no Lean 4 TV witnesses emitted for {stem}.vuro"));
         }
         if let Some(ref tv) = cfg.tv_bin {
             for wf in &witness_files {
@@ -228,10 +228,10 @@ pub fn build_napi_addon(cfg: &BuildNapiConfig) -> Result<BuildNapiManifest, Stri
         });
     }
 
-    // Emit and compile the N-API v8 bridge (uses read-only vex_node_api.h; pure .vx objects)
-    let bridge_c = gen_dir.join("vex_napi_vx_bridge.c");
-    let bridge_o = gen_dir.join("vex_napi_vx_bridge.o");
-    fs::write(&bridge_c, render_napi_vx_bridge_c())
+    // Emit and compile the N-API v8 bridge (uses read-only vuro_node_api.h; pure .vuro objects)
+    let bridge_c = gen_dir.join("vuro_napi_vuro_bridge.c");
+    let bridge_o = gen_dir.join("vuro_napi_vuro_bridge.o");
+    fs::write(&bridge_c, render_napi_vuro_bridge_c())
         .map_err(|e| format!("write '{}': {e}", bridge_c.display()))?;
     compile_c_object(
         &compiler,
@@ -242,7 +242,7 @@ pub fn build_napi_addon(cfg: &BuildNapiConfig) -> Result<BuildNapiManifest, Stri
     )?;
     obj_files.push(bridge_o);
 
-    let addon_path = cfg.out_dir.join("vex_addon_vx.node");
+    let addon_path = cfg.out_dir.join("vuro_addon_vx.node");
     link_shared_lib(&compiler, &obj_files, &hardening_lib, &addon_path, true)?;
 
     let manifest_path = cfg.out_dir.join("build_manifest.json");
@@ -271,8 +271,8 @@ pub struct CompiledFaasHandler {
     pub c_sha256: String,
 }
 
-/// Compiles a `@export(faas)` `.vx` handler via `vex-v12` + `vex-c11 (TargetKind::Faas)`
-/// + `libvex_hardening.a` into a `dlopen`-loadable shared library.
+/// Compiles a `@export(faas)` `.vuro` handler via `vuro-v12` + `vuro-c11 (TargetKind::Faas)`
+/// + `libvuro_hardening.a` into a `dlopen`-loadable shared library.
 pub fn compile_faas_handler(
     handler_vx: &Path,
     out_dir: &Path,
@@ -284,17 +284,17 @@ pub fn compile_faas_handler(
         .map(Path::to_path_buf)
         .unwrap_or_else(|| paths.hardening_lib_path.clone());
     if !hardening_lib.is_file() {
-        return Err(format!("missing libvex_hardening.a at '{}'", hardening_lib.display()));
+        return Err(format!("missing libvuro_hardening.a at '{}'", hardening_lib.display()));
     }
     let compiler = pick_compiler(compiler_opt);
     fs::create_dir_all(out_dir).map_err(|e| format!("mkdir {}: {e}", out_dir.display()))?;
 
-    let vx_src = fs::read_to_string(handler_vx)
+    let vuro_src = fs::read_to_string(handler_vx)
         .map_err(|e| format!("failed to read '{}': {e}", handler_vx.display()))?;
-    let vx_sha256 = sha256_hex(vx_src.as_bytes());
-    let compiled = compile_source(handler_vx.to_string_lossy(), &vx_src);
+    let vx_sha256 = sha256_hex(vuro_src.as_bytes());
+    let compiled = compile_source(handler_vx.to_string_lossy(), &vuro_src);
     if !compiled.is_ok() {
-        return Err(format!("vex-v12 compile failed for '{}':\n{}", handler_vx.display(), compiled.diagnostics_json()));
+        return Err(format!("vuro-v12 compile failed for '{}':\n{}", handler_vx.display(), compiled.diagnostics_json()));
     }
     let hir = compiled.hir.ok_or_else(|| "missing HIR for faas handler".to_string())?;
     let faas_exp = hir
@@ -320,8 +320,8 @@ pub fn compile_faas_handler(
         &faas_o,
         &[],
         &[
-            "-Dvex_json_validate_strict=vex_vx_json_validate_strict",
-            "-Dvex_seeded_hash64=vex_vx_seeded_hash64",
+            "-Dvuro_json_validate_strict=vuro_vx_json_validate_strict",
+            "-Dvuro_seeded_hash64=vuro_vx_seeded_hash64",
         ],
     )?;
 
@@ -338,7 +338,7 @@ pub fn compile_faas_handler(
     )?;
 
     let ext = if cfg!(target_os = "macos") { "dylib" } else { "so" };
-    let lib_path = out_dir.join(format!("libvex_edge_handler.{ext}"));
+    let lib_path = out_dir.join(format!("libvuro_edge_handler.{ext}"));
     link_shared_lib(&compiler, &[faas_o, shim_o], &hardening_lib, &lib_path, false)?;
 
     Ok(CompiledFaasHandler { lib_path, faas_fn_name, hir_max_depth, vx_sha256, c_sha256 })

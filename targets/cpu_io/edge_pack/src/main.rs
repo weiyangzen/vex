@@ -1,20 +1,20 @@
-//! `vex-edge-pack` CLI — dead-strip packaging, ELF/Mach-O layout audit, and Node parity check.
+//! `vuro-edge-pack` CLI — dead-strip packaging, ELF/Mach-O layout audit, and Node parity check.
 
 use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use vex_edge_pack::{audit_binary, pack_edge_binaries, verify_node_parity, PackConfig};
+use vuro_edge_pack::{audit_binary, pack_edge_binaries, verify_node_parity, PackConfig};
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() || matches!(args[0].as_str(), "-h" | "--help" | "help") {
         println!(
-            "vex-edge-pack (CIO-003)\n\
-             USAGE:\n  vex-edge-pack pack --out-dir <dir> [--repo-root <dir>] [--skip-w4|--with-w4] [--audit-json <file>]\n\
-             \x20 vex-edge-pack audit <binary ...>\n\
-             \x20 vex-edge-pack verify-parity --bin-dir <dir> [--repo-root <dir>] [--node-bin <path>]"
+            "vuro-edge-pack (CIO-003)\n\
+             USAGE:\n  vuro-edge-pack pack --out-dir <dir> [--repo-root <dir>] [--skip-w4|--with-w4] [--audit-json <file>]\n\
+             \x20 vuro-edge-pack audit <binary ...>\n\
+             \x20 vuro-edge-pack verify-parity --bin-dir <dir> [--repo-root <dir>] [--node-bin <path>]"
         );
         return ExitCode::SUCCESS;
     }
@@ -26,7 +26,7 @@ fn main() -> ExitCode {
     };
     match res {
         Ok(()) => ExitCode::SUCCESS,
-        Err(msg) => { eprintln!("vex-edge-pack error: {msg}"); ExitCode::FAILURE }
+        Err(msg) => { eprintln!("vuro-edge-pack error: {msg}"); ExitCode::FAILURE }
     }
 }
 
@@ -97,8 +97,8 @@ fn cmd_verify_parity(args: &[String]) -> Result<(), String> {
     ];
     for &(wid, bin, script, mode, seed, extra) in cases {
         let r = verify_node_parity(&node_bin, &bench, &dir.join(bin), wid, script, mode, seed, extra)?;
-        if !r.matched { return Err(format!("{wid} mismatch (mode={mode} seed={seed}): node={} vex={}", r.node_checksum, r.vex_checksum)); }
-        println!("[PARITY OK] {wid} mode={mode:<4} seed={seed:<5} checksum={} (exact match vs Node)", r.vex_checksum);
+        if !r.matched { return Err(format!("{wid} mismatch (mode={mode} seed={seed}): node={} vuro={}", r.node_checksum, r.vuro_checksum)); }
+        println!("[PARITY OK] {wid} mode={mode:<4} seed={seed:<5} checksum={} (exact match vs Node)", r.vuro_checksum);
     }
     Ok(())
 }

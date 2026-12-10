@@ -1,5 +1,5 @@
 //! 64-byte aligned columnar SoA [`ColumnSlab<T>`], branchless SIMD [`ActiveMask`],
-//! and dynamic [`SoaTable`] descriptors (`vex_spec_v1#pipelines`, `C-SOA`).
+//! and dynamic [`SoaTable`] descriptors (`vuro_spec_v1#pipelines`, `C-SOA`).
 
 use std::mem::{align_of, size_of};
 use std::ptr::{self, NonNull};

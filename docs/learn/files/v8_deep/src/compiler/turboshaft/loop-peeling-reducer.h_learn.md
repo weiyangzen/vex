@@ -1,7 +1,7 @@
 # `src/compiler/turboshaft/loop-peeling-reducer.h` — Learn Note (`depth=why`)
 
 - **Upstream**: `https://github.com/v8/v8` @ `b280bda3e54ee506b401232b0e874aa23267fe8c` (`195` LOC)
-- **Governs VEX**: `M-004`, `PLT-006` (`VexHIR`), `PLT-008` (Lean 4 loop invariants), `PLT-009` (cooperative `StackGuard` watchdog), `GPU-002` (SIMD prologue/epilogue peeling)
+- **Governs VURO**: `M-004`, `PLT-006` (`VuroHIR`), `PLT-008` (Lean 4 loop invariants), `PLT-009` (cooperative `StackGuard` watchdog), `GPU-002` (SIMD prologue/epilogue peeling)
 
 ## What
 
@@ -26,7 +26,7 @@
 - driver: Bounding compile-time code growth, `OperationBuffer` memory footprint, and `VariableReducer` `SnapshotTable` capacity during JIT optimization.
 - alternatives: Peeling outer loops or peeling unconditionally regardless of loop body size — worse: cloning outer loops duplicates nested inner loops (multiplying CFG complexity and invalidating inner loop-header assumptions during a single pass), and oversized loops can exhaust `VariableReducer` slots or blow up instruction cache footprint.
 - tradeoff: Outer-loop invariant checks around tight inner loops are not peeled by this reducer, and large innermost loops (`> 1000` ops) retain checks on every iteration.
-- significance: Establishes explicit size and SSA-variable budget caps as a mandatory guardrail for `VexHIR` (`PLT-006`) loop transforms so AI-generated or fused kernels cannot trigger compile-time blowups on `W8`.
+- significance: Establishes explicit size and SSA-variable budget caps as a mandatory guardrail for `VuroHIR` (`PLT-006`) loop transforms so AI-generated or fused kernels cannot trigger compile-time blowups on `W8`.
 - level: V (`src/compiler/turboshaft/loop-peeling-reducer.h:105,119-125,153-169`)
 
 ### Rewiring Header Phis via `PendingLoopPhi(MapToNewGraph(phi.back_edge()))` and `CloneSubGraph` Exit Variables
@@ -40,23 +40,23 @@
 - driver: Reducing dynamic check overhead for short 1-trip loops and loop prologues without compromising preemptive interrupt/termination responsiveness.
 - alternatives: Keeping stack checks in both the peeled and unpeeled copies, or hoisting the stack check out of the unpeeled body — worse: checking in the peeled iteration wastes a load+branch on every 0/1-iteration loop, while removing the check from the unpeeled body allows infinite loops to hang the isolate without polling `StackGuard`.
 - tradeoff: Adds two opcode-specific `REDUCE_INPUT_GRAPH` overrides coupled to JS and Wasm stack-check ops.
-- significance: Directly informs VEX's cooperative `StackGuard` loop watchdog (`PLT-009`): an acyclic peeled prologue or SIMD scalar epilogue may safely omit the watchdog poll **iff** every remaining CFG cycle retains a dominating poll.
+- significance: Directly informs VURO's cooperative `StackGuard` loop watchdog (`PLT-009`): an acyclic peeled prologue or SIMD scalar epilogue may safely omit the watchdog poll **iff** every remaining CFG cycle retains a dominating poll.
 - level: V (`src/compiler/turboshaft/loop-peeling-reducer.h:70-90`)
 
 ### Compile-Time Mutual Exclusion Between `LoopPeelingReducer` and `LoopUnrollingReducer`
 - driver: Avoiding conflicting CFG-cloning state machines (`CloneSubGraph`, backedge suppression, and `PendingLoopPhi` rewiring) colliding on the same input loop header within one `CopyingPhase`.
 - alternatives: Allowing both reducers in the same phase stack with runtime coordination flags — worse: both reducers intercept `GotoOp` and `PhiOp` for the same input blocks and mutate `block_mapping_`, making interactions brittle and hard to verify.
 - tradeoff: Requires separate pipeline phases when both peeling and unrolling are desired on a function.
-- significance: Guides `VexHIR` (`PLT-006`) pass-pipeline composition: keep CFG-topology cloning passes (peeling, unrolling, vector-tail splitting) mutually exclusive per pass and verify SSA dominance at each pass boundary.
+- significance: Guides `VuroHIR` (`PLT-006`) pass-pipeline composition: keep CFG-topology cloning passes (peeling, unrolling, vector-tail splitting) mutually exclusive per pass and verify SSA dominance at each pass boundary.
 - level: V (`src/compiler/turboshaft/loop-peeling-reducer.h:43-48`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-1. **Peeled-Iteration & SIMD-Epilogue Dominance Repair (`PLT-006`, `GPU-002`)**: `VexHIR` (`platform/hir/src/fusion.rs`, `parallel.rs`) and MLIR vector lowering (`GPU-002`) peel first iterations (to hoist bounds/Perceus uniqueness checks) and scalar tail epilogues (for AVX-512/NEON vectorization). VEX must enforce mechanical post-pass SSA dominance validation and explicit exit-merge Phi insertion whenever a peeled prologue or scalar epilogue shares a continuation block with the main loop.
-2. **Unreachable-Second-Iteration Pruning (`PLT-006`)**: Mirroring `__ generating_unreachable_operations()` (`:138-143`), `VexHIR` loop peeling must short-circuit and drop the unpeeled loop cleanly when constant/contract propagation proves the first iteration always exits, preventing orphaned `PendingLoopPhi`s or dead loop headers.
-3. **Cooperative `StackGuard` Watchdog Preservation (`PLT-009`)**: Watchdog polls may be stripped from acyclic peeled iterations and bounded SIMD epilogues, but `VexHIR` must guarantee that every backedge in the unpeeled loop retains a live `StackGuard` check so untrusted/sandboxed workloads cannot spin past quota.
+1. **Peeled-Iteration & SIMD-Epilogue Dominance Repair (`PLT-006`, `GPU-002`)**: `VuroHIR` (`platform/hir/src/fusion.rs`, `parallel.rs`) and MLIR vector lowering (`GPU-002`) peel first iterations (to hoist bounds/Perceus uniqueness checks) and scalar tail epilogues (for AVX-512/NEON vectorization). VURO must enforce mechanical post-pass SSA dominance validation and explicit exit-merge Phi insertion whenever a peeled prologue or scalar epilogue shares a continuation block with the main loop.
+2. **Unreachable-Second-Iteration Pruning (`PLT-006`)**: Mirroring `__ generating_unreachable_operations()` (`:138-143`), `VuroHIR` loop peeling must short-circuit and drop the unpeeled loop cleanly when constant/contract propagation proves the first iteration always exits, preventing orphaned `PendingLoopPhi`s or dead loop headers.
+3. **Cooperative `StackGuard` Watchdog Preservation (`PLT-009`)**: Watchdog polls may be stripped from acyclic peeled iterations and bounded SIMD epilogues, but `VuroHIR` must guarantee that every backedge in the unpeeled loop retains a live `StackGuard` check so untrusted/sandboxed workloads cannot spin past quota.
 4. **Bounded Code-Growth & Pass Mutual Exclusion (`PLT-006`, `W8`)**: Enforce explicit `op_count` and SSA-variable caps on loop peeling/unrolling and disallow simultaneous CFG-cloning transforms in a single pass.
-5. **Lean 4 Obligations (`formal/Specs/Models/VexCoreSem.lean` in `PLT-008`)**:
+5. **Lean 4 Obligations (`formal/Specs/Models/VuroCoreSem.lean` in `PLT-008`)**:
    - `loop_peel_dominance_and_phi`: Prove that splitting loop $L(H)$ into acyclic $L_{\text{peel}}$ and loop $L_{\text{body}}$ preserves SSA dominance (`∀ use ∈ Exit, dom(Phi_exit, use)`) and binds `Phi_body.init = backedge_val(L_peel)`.
    - `loop_peel_trace_equiv`: Prove observational trace equivalence between $L$ and $L_{\text{peel}} \cdot L_{\text{body}}$, including early-exit termination when $L_{\text{body}}$ is unreachable.
    - `stackguard_cycle_invariant`: Prove that omitting `StackGuard` in acyclic $L_{\text{peel}}$ preserves finite step bound $B$ between consecutive watchdog polls on every infinite path through the CFG.

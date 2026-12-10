@@ -1,14 +1,14 @@
-//! `vex-edge-serve` CLI:
-//! - `build-napi --vx-dir <dir> --out-dir <out> [--tv-bin <path>] [--hardening-lib <path>] [--cc <cc>]`
-//! - `serve <handler.vx> --bind 127.0.0.1:0 --quota-bytes 65536 --timeout-ms 50 --max-depth 64 [--self-test]`
-//! - `density --tenants 100 [--handler <handler.vx>] [--quota-bytes 65536]`
+//! `vuro-edge-serve` CLI:
+//! - `build-napi --vuro-dir <dir> --out-dir <out> [--tv-bin <path>] [--hardening-lib <path>] [--cc <cc>]`
+//! - `serve <handler.vuro> --bind 127.0.0.1:0 --quota-bytes 65536 --timeout-ms 50 --max-depth 64 [--self-test]`
+//! - `density --tenants 100 [--handler <handler.vuro>] [--quota-bytes 65536]`
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use vex_edge_serve::build_napi::{build_napi_addon, BuildNapiConfig};
-use vex_edge_serve::density::{run_density, DensityConfig};
-use vex_edge_serve::edge_server::{run_serve, ServeConfig};
+use vuro_edge_serve::build_napi::{build_napi_addon, BuildNapiConfig};
+use vuro_edge_serve::density::{run_density, DensityConfig};
+use vuro_edge_serve::edge_server::{run_serve, ServeConfig};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -36,9 +36,9 @@ fn main() -> ExitCode {
 fn print_usage() {
     println!(
         "Usage:\n  \
-         vex-edge-serve build-napi --vx-dir <dir> --out-dir <out> [--tv-bin <vex_hir_tv>] [--cc <cc>] [--hardening-lib <path>]\n  \
-         vex-edge-serve serve <handler.vx> [--bind 127.0.0.1:0] [--quota-bytes 65536] [--timeout-ms 50] [--max-depth 64] [--self-test]\n  \
-         vex-edge-serve density [--tenants 100] [--handler <handler.vx>] [--quota-bytes 65536]"
+         vuro-edge-serve build-napi --vuro-dir <dir> --out-dir <out> [--tv-bin <vuro_hir_tv>] [--cc <cc>] [--hardening-lib <path>]\n  \
+         vuro-edge-serve serve <handler.vuro> [--bind 127.0.0.1:0] [--quota-bytes 65536] [--timeout-ms 50] [--max-depth 64] [--self-test]\n  \
+         vuro-edge-serve density [--tenants 100] [--handler <handler.vuro>] [--quota-bytes 65536]"
     );
 }
 
@@ -59,7 +59,7 @@ fn cmd_build_napi(args: &[String]) -> Result<(), String> {
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--vx-dir" => vx_dir = Some(PathBuf::from(next_arg(args, &mut i, "--vx-dir")?)),
+            "--vuro-dir" => vx_dir = Some(PathBuf::from(next_arg(args, &mut i, "--vuro-dir")?)),
             "--out-dir" => out_dir = Some(PathBuf::from(next_arg(args, &mut i, "--out-dir")?)),
             "--tv-bin" => tv_bin = Some(PathBuf::from(next_arg(args, &mut i, "--tv-bin")?)),
             "--cc" => compiler = Some(next_arg(args, &mut i, "--cc")?),
@@ -70,7 +70,7 @@ fn cmd_build_napi(args: &[String]) -> Result<(), String> {
     }
 
     let cfg = BuildNapiConfig {
-        vx_dir: vx_dir.ok_or_else(|| "build-napi requires --vx-dir <dir>".to_string())?,
+        vx_dir: vx_dir.ok_or_else(|| "build-napi requires --vuro-dir <dir>".to_string())?,
         out_dir: out_dir.ok_or_else(|| "build-napi requires --out-dir <dir>".to_string())?,
         tv_bin,
         compiler,
@@ -106,7 +106,7 @@ fn cmd_serve(args: &[String]) -> Result<(), String> {
     }
 
     let cfg = ServeConfig {
-        handler_vx: handler_vx.ok_or_else(|| "serve requires <handler.vx>".to_string())?,
+        handler_vx: handler_vx.ok_or_else(|| "serve requires <handler.vuro>".to_string())?,
         bind,
         quota_bytes,
         timeout_ms,

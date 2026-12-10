@@ -3,17 +3,17 @@
 version = 4
 
 [[package]]
-name = "vex-hardening"
+name = "vuro-hardening"
 version = "0.1.0"
 
 [[package]]
-name = "vex-os-sandbox"
+name = "vuro-os-sandbox"
 version = "0.1.0"
 dependencies = [
- "vex-hardening",
- "vex-pal",
+ "vuro-hardening",
+ "vuro-pal",
 ]
 
 [[package]]
-name = "vex-pal"
+name = "vuro-pal"
 version = "0.1.0"

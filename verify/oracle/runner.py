@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VEX Full-Spectrum Frozen Oracle Harness (W1-W8) — B3_STATS=on ABBA/BAAB Runner.
+"""VURO Full-Spectrum Frozen Oracle Harness (W1-W8) — B3_STATS=on ABBA/BAAB Runner.
 
 Implements:
 - Paired, alternating, fresh-process trials (ABBA / BAAB) with recorded/excluded warmups.
@@ -9,7 +9,7 @@ Implements:
   oracle_contract_sha256); mismatched pairs are discarded, never averaged.
 - Anti-gaming output equivalence checks (bit-exact for integer/JSON/hash, relative L2 <= 1e-5
   for f32 and <= 1e-12 for f64, all finite) across fresh seeds (`B3_ORACLE_SEED`).
-- `--baseline-only` (Node v22 V8 + Bun 1.3 JSC pinned baselines) and `--compare <vex_bin_dir>`.
+- `--baseline-only` (Node v22 V8 + Bun 1.3 JSC pinned baselines) and `--compare <vuro_bin_dir>`.
 """
 
 from __future__ import annotations
@@ -347,7 +347,7 @@ def collect_experiment_identity(
     llvm_bin = shutil.which("clang-20") or shutil.which("clang") or "clang"
 
     git_rev = _cmd_out(["git", "rev-parse", "HEAD"], cwd=repo_root)
-    source_rev = source_rev_override or (git_rev if git_rev != "unavailable" else os.environ.get("VEX_SOURCE_REV", "unavailable"))
+    source_rev = source_rev_override or (git_rev if git_rev != "unavailable" else os.environ.get("VURO_SOURCE_REV", "unavailable"))
     dirty_out = _cmd_out(["git", "status", "--porcelain"], cwd=repo_root)
     source_dirty = dirty_out not in ("unavailable", "")
 
@@ -814,21 +814,21 @@ def execute_single_trial(
     return row
 
 
-def find_vex_candidate_cmd(vex_bin_dir: Path, spec: WorkloadSpec) -> List[str]:
+def find_vuro_candidate_cmd(vuro_bin_dir: Path, spec: WorkloadSpec) -> List[str]:
     base_id = "W6" if spec.wid == "W6_pool" else spec.wid
     stem = Path(spec.script).stem
     candidates = [
-        vex_bin_dir / base_id,
-        vex_bin_dir / f"vex_{base_id}",
-        vex_bin_dir / base_id.lower(),
-        vex_bin_dir / f"vex_{base_id.lower()}",
-        vex_bin_dir / stem,
+        vuro_bin_dir / base_id,
+        vuro_bin_dir / f"vuro_{base_id}",
+        vuro_bin_dir / base_id.lower(),
+        vuro_bin_dir / f"vuro_{base_id.lower()}",
+        vuro_bin_dir / stem,
     ]
     for p in candidates:
         if p.is_file() and os.access(p, os.X_OK):
             return [str(p)]
     raise FileNotFoundError(
-        f"No executable VEX candidate binary found for {spec.wid} in {vex_bin_dir} "
+        f"No executable VURO candidate binary found for {spec.wid} in {vuro_bin_dir} "
         f"(checked: {[c.name for c in candidates]})"
     )
 
@@ -1111,10 +1111,10 @@ def run_self_tests() -> int:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="VEX W1-W8 Frozen Oracle Harness (B3_STATS=on)")
+    parser = argparse.ArgumentParser(description="VURO W1-W8 Frozen Oracle Harness (B3_STATS=on)")
     mode_grp = parser.add_mutually_exclusive_group(required=True)
     mode_grp.add_argument("--baseline-only", action="store_true", help="Measure pinned Node/V8 & Bun baselines in paired ABBA/BAAB trials")
-    mode_grp.add_argument("--compare", metavar="VEX_BIN_DIR", help="Compare Node/V8 baseline against VEX binaries in VEX_BIN_DIR")
+    mode_grp.add_argument("--compare", metavar="VURO_BIN_DIR", help="Compare Node/V8 baseline against VURO binaries in VURO_BIN_DIR")
     mode_grp.add_argument("--self-test", action="store_true", help="Run built-in unit & subprocess self-tests")
 
     parser.add_argument("--mode", choices=["fast", "full"], default="fast", help="Oracle workload scale (fast or full)")
@@ -1127,7 +1127,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--pin-cores", default="auto", help="Linux taskset core pinning: auto, none, or cpulist e.g. 0-7")
     parser.add_argument("--node-bin", default=None, help="Path to pinned Node.js binary")
     parser.add_argument("--bun-bin", default=None, help="Path to pinned Bun binary")
-    parser.add_argument("--build-flags", default=os.environ.get("VEX_BUILD_FLAGS", "reference-baseline"), help="Build flags string for identity key")
+    parser.add_argument("--build-flags", default=os.environ.get("VURO_BUILD_FLAGS", "reference-baseline"), help="Build flags string for identity key")
     parser.add_argument("--source-rev", default=None, help="Explicit git source revision (useful for remote synced workdirs)")
     parser.add_argument("--min-effect", type=float, default=1.02, help="Min effect threshold when not using contract targets")
     parser.add_argument("--max-rss-kb", type=int, default=None, help="Optional peak RSS budget guardrail in KiB")
@@ -1156,8 +1156,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
 
     arm_a_name = "v8_node"
-    arm_b_name = "bun_jsc" if args.baseline_only else "vex_candidate"
-    vex_dir = Path(args.compare).resolve() if args.compare else None
+    arm_b_name = "bun_jsc" if args.baseline_only else "vuro_candidate"
+    vuro_dir = Path(args.compare).resolve() if args.compare else None
 
     results: Dict[str, Any] = {}
     speedup_vals: List[float] = []
@@ -1174,8 +1174,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             arm_b_cmd = [bun_bin, str(script_path), *spec.extra_args]
             threshold = args.min_effect
         else:
-            assert vex_dir is not None
-            arm_b_cmd = find_vex_candidate_cmd(vex_dir, spec)
+            assert vuro_dir is not None
+            arm_b_cmd = find_vuro_candidate_cmd(vuro_dir, spec)
             threshold = spec.contract_target
 
         print(f"[{spec.wid}] Running {args.mode} ({num_pairs} pairs, {args.warmups} warmup, {args.start_order}): {arm_a_name} vs {arm_b_name} ...", flush=True)
@@ -1208,7 +1208,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     overall_gm = math.exp(statistics.fmean(math.log(v) for v in speedup_vals)) if speedup_vals else None
 
     receipt: Dict[str, Any] = {
-        "schema_version": "vex-oracle-receipt/v1",
+        "schema_version": "vuro-oracle-receipt/v1",
         "b3_stats": "on",
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "run_kind": "baseline_only" if args.baseline_only else "compare",

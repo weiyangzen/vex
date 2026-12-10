@@ -319,8 +319,8 @@ fn build_unreachable_dead_helper() -> WasmFuncDef {
     }
 }
 
-/// Emit the dead-stripped VEX Wasm32 kernel module with custom `name` section (`G13`).
-pub fn emit_vex_kernel_wasm(initial_pages: u32, max_pages: u32) -> EmittedWasm {
+/// Emit the dead-stripped VURO Wasm32 kernel module with custom `name` section (`G13`).
+pub fn emit_vuro_kernel_wasm(initial_pages: u32, max_pages: u32) -> EmittedWasm {
     let clamped_max = max_pages.clamp(initial_pages.max(1), WASM_MAX_PAGES);
     let init_p = initial_pages.clamp(1, clamped_max);
     let all_funcs = vec![
@@ -417,7 +417,7 @@ pub fn emit_vex_kernel_wasm(initial_pages: u32, max_pages: u32) -> EmittedWasm {
     let mut name_sec = Vec::new();
     encode_str("name", &mut name_sec);
     let mut sub = Vec::new();
-    encode_str("vex_web_kernel", &mut sub);
+    encode_str("vuro_web_kernel", &mut sub);
     name_sec.push(0); encode_uleb_u32(sub.len() as u32, &mut name_sec); name_sec.extend_from_slice(&sub);
 
     sub.clear();
@@ -450,12 +450,12 @@ mod tests {
 
     #[test]
     fn emits_valid_wasm_header_dead_strips_and_includes_name_section() {
-        let e = emit_vex_kernel_wasm(256, WASM_MAX_PAGES);
+        let e = emit_vuro_kernel_wasm(256, WASM_MAX_PAGES);
         assert_eq!(&e.bytes[0..8], &[0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00]);
         assert_eq!(e.dead_stripped_funcs, 1);
         assert_eq!(e.live_funcs, 5);
         assert!(e.name_section_bytes > 80);
         let s = String::from_utf8_lossy(&e.bytes);
-        assert!(!s.contains("dead_unused_legacy_helper") && s.contains("vex_web_kernel"));
+        assert!(!s.contains("dead_unused_legacy_helper") && s.contains("vuro_web_kernel"));
     }
 }

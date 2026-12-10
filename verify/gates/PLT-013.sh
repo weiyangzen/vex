@@ -12,11 +12,11 @@ for req in \
   "$REPO_ROOT/formal/Specs/HirTV/DeforestationSpec.lean" \
   "$REPO_ROOT/formal/Specs/HirTV/AutoSoaSpec.lean" \
   "$REPO_ROOT/formal/Specs/HirTV/Perceus30BitSpec.lean" \
-  "$REPO_ROOT/formal/Proofs/VexHirTV.lean" \
-  "$REPO_ROOT/formal/Proofs/VexHirTV/DeforestationProof.lean" \
-  "$REPO_ROOT/formal/Proofs/VexHirTV/AutoSoaProof.lean" \
-  "$REPO_ROOT/formal/Proofs/VexHirTV/Perceus30BitProof.lean" \
-  "$REPO_ROOT/formal/Proofs/VexHirTV/ValidatorCli.lean"
+  "$REPO_ROOT/formal/Proofs/VuroHirTV.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroHirTV/DeforestationProof.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroHirTV/AutoSoaProof.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroHirTV/Perceus30BitProof.lean" \
+  "$REPO_ROOT/formal/Proofs/VuroHirTV/ValidatorCli.lean"
 do
   if [[ ! -s "$req" ]]; then
     echo "ERROR: missing or empty PLT-013 artifact: $req" >&2
@@ -48,8 +48,8 @@ for sub in ("formal/Specs", "formal/Proofs"):
 owned = [
     repo / "formal/lakefile.toml",
     *sorted((repo / "formal/Specs/HirTV").glob("*.lean")),
-    repo / "formal/Proofs/VexHirTV.lean",
-    *sorted((repo / "formal/Proofs/VexHirTV").glob("*.lean")),
+    repo / "formal/Proofs/VuroHirTV.lean",
+    *sorted((repo / "formal/Proofs/VuroHirTV").glob("*.lean")),
     repo / "verify/gates/PLT-013.sh",
 ]
 total_loc = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in owned)
@@ -57,37 +57,37 @@ if total_loc >= 4500:
     raise SystemExit(f"ERROR: PLT-013 total LOC {total_loc} >= 4500 budget")
 
 pub_thms = []
-for fp in [repo / "formal/Proofs/VexHirTV.lean", *sorted((repo / "formal/Proofs/VexHirTV").glob("*.lean"))]:
+for fp in [repo / "formal/Proofs/VuroHirTV.lean", *sorted((repo / "formal/Proofs/VuroHirTV").glob("*.lean"))]:
     for line in fp.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^theorem\s+([A-Za-z0-9_]+)\b", line.strip())
         if m:
             pub_thms.append(m.group(1))
 if len(pub_thms) < 20:
-    raise SystemExit(f"ERROR: expected >= 20 public theorems in VexHirTV, got {len(pub_thms)}")
+    raise SystemExit(f"ERROR: expected >= 20 public theorems in VuroHirTV, got {len(pub_thms)}")
 print(f"Token purity & LOC budget passed: {total_loc} LOC (< 4500), {len(pub_thms)} public theorems, 0 forbidden tokens.")
 PY
 
-# 3. Kernel-certify VexHirTV.hir_passes_sound (lake build + leanchecker + strict axiom allowlist).
-python3 "$B3_EXEC_SCRIPTS/verify_lean.py" oracle lean:VexHirTV.hir_passes_sound \
+# 3. Kernel-certify VuroHirTV.hir_passes_sound (lake build + leanchecker + strict axiom allowlist).
+python3 "$B3_EXEC_SCRIPTS/verify_lean.py" oracle lean:VuroHirTV.hir_passes_sound \
   --project "$REPO_ROOT/formal" \
   --spec-dir Specs
 
-# 4. Print axioms for VexHirTV.hir_passes_sound and verify all public VexHirTV theorems.
+# 4. Print axioms for VuroHirTV.hir_passes_sound and verify all public VuroHirTV theorems.
 python3 - "$REPO_ROOT" <<'PY'
 import pathlib, re, subprocess, sys
 
 repo = pathlib.Path(sys.argv[1])
 allowed = {"propext", "Classical.choice", "Quot.sound"}
 thms = []
-for fp in [repo / "formal/Proofs/VexHirTV.lean", *sorted((repo / "formal/Proofs/VexHirTV").glob("*.lean"))]:
+for fp in [repo / "formal/Proofs/VuroHirTV.lean", *sorted((repo / "formal/Proofs/VuroHirTV").glob("*.lean"))]:
     if fp.name == "ValidatorCli.lean":
         continue
     for line in fp.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^theorem\s+([A-Za-z0-9_]+)\b", line.strip())
         if m:
-            thms.append(f"VexHirTV.{m.group(1)}")
+            thms.append(f"VuroHirTV.{m.group(1)}")
 
-snippet = "import VexHirTV\n" + "\n".join(f"#print axioms {t}" for t in thms) + "\n"
+snippet = "import VuroHirTV\n" + "\n".join(f"#print axioms {t}" for t in thms) + "\n"
 res = subprocess.run(
     ["lake", "env", "lean", "-DwarningAsError=true", "--stdin"],
     cwd=repo / "formal",
@@ -115,19 +115,19 @@ for t in thms:
     if bad:
         raise SystemExit(f"ERROR: disallowed axioms on {t}: {bad}")
 
-print(f"Axiom audit verified across all {len(thms)} public VexHirTV theorems.")
+print(f"Axiom audit verified across all {len(thms)} public VuroHirTV theorems.")
 for line in res.stdout.splitlines():
-    if "VexHirTV.hir_passes_sound" in line:
+    if "VuroHirTV.hir_passes_sound" in line:
         print(line.strip())
 PY
 
-# 5. Re-run PLT-002.sh and PLT-008.sh to guarantee zero regression across VexFormal and VexModel.
+# 5. Re-run PLT-002.sh and PLT-008.sh to guarantee zero regression across VuroFormal and VuroModel.
 bash "$REPO_ROOT/verify/gates/PLT-002.sh"
 bash "$REPO_ROOT/verify/gates/PLT-008.sh"
 
-# 6. Build vex_hir_tv, run --self-test, and test --check on valid and tampered witnesses.
-(cd "$REPO_ROOT/formal" && lake build vex_hir_tv)
-TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vex_hir_tv"
+# 6. Build vuro_hir_tv, run --self-test, and test --check on valid and tampered witnesses.
+(cd "$REPO_ROOT/formal" && lake build vuro_hir_tv)
+TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vuro_hir_tv"
 "$TV_BIN" --self-test
 
 TMP_DIR="$(mktemp -d)"
@@ -178,7 +178,7 @@ JSON
 cat > "$TMP_DIR/valid_perceus_30bit.json" <<'JSON'
 {
   "schema_version": 1,
-  "module": "vex_rt",
+  "module": "vuro_rt",
   "fn_name": "fbip_node_update",
   "pass_kind": "perceus_30bit",
   "perceus_30bit": {
@@ -227,7 +227,7 @@ JSON
 cat > "$TMP_DIR/tampered_perceus_30bit.json" <<'JSON'
 {
   "schema_version": 1,
-  "module": "vex_rt",
+  "module": "vuro_rt",
   "fn_name": "double_free_uaf",
   "pass_kind": "perceus_30bit",
   "perceus_30bit": {

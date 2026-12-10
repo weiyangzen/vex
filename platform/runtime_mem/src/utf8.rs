@@ -1,4 +1,4 @@
-//! Native UTF-8 zero-copy [`VexStr`], 7-byte inline [`SmallString`] (`C-SOA`),
+//! Native UTF-8 zero-copy [`VuroStr`], 7-byte inline [`SmallString`] (`C-SOA`),
 //! and arena-backed [`StringInterner`] (`InternedSym`). Zero UTF-16 transcoding.
 
 use std::fmt;
@@ -13,12 +13,12 @@ use crate::{MemError, MemResult};
 /// C-ABI non-owning immutable UTF-8 byte slice (`16` bytes, `8`-byte aligned on 64-bit).
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct VexStr {
+pub struct VuroStr {
     pub ptr: *const u8,
     pub len: usize,
 }
 
-impl VexStr {
+impl VuroStr {
     pub const EMPTY: Self = Self { ptr: "".as_ptr(), len: 0 };
 
     #[inline] pub const fn from_str(s: &str) -> Self { Self { ptr: s.as_ptr(), len: s.len() } }
@@ -100,7 +100,7 @@ impl SmallString {
     #[inline] pub fn is_empty(&self) -> bool { self.len == 0 }
     #[inline] pub fn as_bytes(&self) -> &[u8] { &self.buf[..self.len as usize] }
     #[inline] pub fn as_str(&self) -> &str { unsafe { str::from_utf8_unchecked(self.as_bytes()) } }
-    #[inline] pub fn as_vex_str(&self) -> VexStr { VexStr::from_str(self.as_str()) }
+    #[inline] pub fn as_vuro_str(&self) -> VuroStr { VuroStr::from_str(self.as_str()) }
 }
 
 impl PartialEq for SmallString { #[inline] fn eq(&self, o: &Self) -> bool { self.as_bytes() == o.as_bytes() } }
@@ -127,7 +127,7 @@ fn fnv1a_64(bytes: &[u8]) -> u64 {
 /// Arena-backed UTF-8 string interner: zero per-string heap allocations and O(1) bulk reset.
 pub struct StringInterner {
     arena: Arena,
-    entries: Vec<VexStr>,
+    entries: Vec<VuroStr>,
     buckets: Vec<u32>,
 }
 
@@ -165,7 +165,7 @@ impl StringInterner {
             }
             slot = (slot + 1) & mask;
         }
-        let vstr = VexStr::from_str(self.arena.alloc_str(s));
+        let vstr = VuroStr::from_str(self.arena.alloc_str(s));
         assert!(self.entries.len() < (u32::MAX as usize), "StringInterner exhausted");
         self.entries.push(vstr);
         let raw = self.entries.len() as u32;
@@ -174,7 +174,7 @@ impl StringInterner {
     }
 
     #[inline] pub fn resolve(&self, sym: InternedSym) -> Option<&str> { self.entries.get(sym.index()).map(|v| unsafe { v.as_str() }) }
-    #[inline] pub fn resolve_vex_str(&self, sym: InternedSym) -> Option<VexStr> { self.entries.get(sym.index()).copied() }
+    #[inline] pub fn resolve_vuro_str(&self, sym: InternedSym) -> Option<VuroStr> { self.entries.get(sym.index()).copied() }
     #[inline] pub fn len(&self) -> usize { self.entries.len() }
     #[inline] pub fn is_empty(&self) -> bool { self.entries.is_empty() }
     #[inline] pub fn arena_bytes_used(&self) -> usize { self.arena.bytes_used() }
@@ -191,24 +191,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn vex_str_small_string_and_interner() {
-        let text = "  VEX🚀零GC  ";
-        let vs = VexStr::from_str(text);
+    fn vuro_str_small_string_and_interner() {
+        let text = "  VURO🚀零GC  ";
+        let vs = VuroStr::from_str(text);
         unsafe {
             let t = vs.trim_ascii();
-            assert_eq!((t.as_str(), t.char_count()), ("VEX🚀零GC", 7));
-            assert!(t.starts_with(VexStr::from_str("VEX")) && t.ends_with(VexStr::from_str("GC")));
-            assert_eq!(t.find_subslice(VexStr::from_str("零")), Some(7));
-            assert!(t.slice_bytes(3, 5).is_none());
-            assert_eq!(t.slice_bytes(3, 7).unwrap().as_str(), "🚀");
+            assert_eq!((t.as_str(), t.char_count()), ("VURO🚀零GC", 8));
+            assert!(t.starts_with(VuroStr::from_str("VURO")) && t.ends_with(VuroStr::from_str("GC")));
+            assert_eq!(t.find_subslice(VuroStr::from_str("零")), Some(8));
+            assert!(t.slice_bytes(4, 6).is_none());
+            assert_eq!(t.slice_bytes(4, 8).unwrap().as_str(), "🚀");
         }
-        assert_eq!(SmallString::try_from_str("vex_v1").unwrap().as_str(), "vex_v1");
+        assert_eq!(SmallString::try_from_str("vuro_v1").unwrap().as_str(), "vuro_v1");
         assert!(SmallString::try_from_str("too_long_8").is_none());
 
         let mut interner = StringInterner::new();
         let (a, b, c) = (interner.intern("physics::body"), interner.intern("physics::body"), interner.intern("math::vec3"));
         assert_eq!(a, b);
         assert_ne!(a, c);
-        assert_eq!(interner.resolve_vex_str(a).unwrap().ptr, interner.resolve_vex_str(b).unwrap().ptr);
+        assert_eq!(interner.resolve_vuro_str(a).unwrap().ptr, interner.resolve_vuro_str(b).unwrap().ptr);
     }
 }

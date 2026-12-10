@@ -1,6 +1,6 @@
-//! Pure-Rust Zero-LLVM `VexHIR v1.2 -> Wasm32` Compiler Library (`vex-wasm32`).
+//! Pure-Rust Zero-LLVM `VuroHIR v1.2 -> Wasm32` Compiler Library (`vuro-wasm32`).
 //!
-//! Compiles real VEX v1.2 `.vx` programs directly from `HirV12Program` into
+//! Compiles real VURO v1.2 `.vuro` programs directly from `HirV12Program` into
 //! WebAssembly 1.0 binaries (`.wasm`), ESM loaders with `memory.grow` buffer-epoch
 //! guards (`.mjs`), TypeScript declarations (`.d.ts`), WebGPU compute shaders (`.wgsl`),
 //! Lean 4 Translation Validation witnesses, and SHA-256 manifests (`manifest.json`).
@@ -14,9 +14,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use vex_c11::{compile_vx_to_c11, C11EmitOptions, TargetKind};
-use vex_frontend::Severity;
-use vex_v12::{compile_source, write_witness_dir, HirV12Program};
+use vuro_c11::{compile_vx_to_c11, C11EmitOptions, TargetKind};
+use vuro_frontend::Severity;
+use vuro_v12::{compile_source, write_witness_dir, HirV12Program};
 
 pub use bindgen_emit::{emit_dts, emit_mjs, emit_wgsl, validate_wgsl_output};
 pub use hir_to_wasm::{compile_hir_to_wasm, CompiledWasm, WasmCompileOptions};
@@ -61,7 +61,7 @@ pub struct BuildReport {
     pub lean_tv: LeanTvSummary,
 }
 
-/// Compiles a `.vx` source string straight to Wasm32 + ESM/TS/WGSL in memory.
+/// Compiles a `.vuro` source string straight to Wasm32 + ESM/TS/WGSL in memory.
 pub fn compile_vx_to_wasm(
     path: &str,
     src: &str,
@@ -71,7 +71,7 @@ pub fn compile_vx_to_wasm(
     if !out.is_ok() || out.diagnostics.iter().any(|d| d.severity == Severity::Error) {
         return Err(out.diagnostics_json());
     }
-    let hir = out.hir.ok_or_else(|| "missing VexHIR v1.2 program".to_string())?;
+    let hir = out.hir.ok_or_else(|| "missing VuroHIR v1.2 program".to_string())?;
     let compiled = compile_hir_to_wasm(&hir, opts)?;
     let secs = parse_wasm_sections(&compiled.encoded.bytes)?;
     if !secs.iter().any(|(id, _, nm)| *id == 0 && nm.as_deref() == Some("name")) {
@@ -80,7 +80,7 @@ pub fn compile_vx_to_wasm(
     Ok((hir, compiled))
 }
 
-/// Emits ISO C11 from the exact same `.vx` source via `vex-c11` for native parity cross-checks.
+/// Emits ISO C11 from the exact same `.vuro` source via `vuro-c11` for native parity cross-checks.
 pub fn emit_c11_for_parity(path: &str, src: &str) -> Result<String, String> {
     let (_hir, c_src) = compile_vx_to_c11(
         path,
@@ -90,7 +90,7 @@ pub fn emit_c11_for_parity(path: &str, src: &str) -> Result<String, String> {
     Ok(c_src)
 }
 
-/// Builds a `.vx` file to `.wasm`, `.mjs`, `.d.ts`, `.wgsl`, witnesses, optional Lean 4 TV check, and `manifest.json`.
+/// Builds a `.vuro` file to `.wasm`, `.mjs`, `.d.ts`, `.wgsl`, witnesses, optional Lean 4 TV check, and `manifest.json`.
 pub fn build_vx_to_wasm(
     vx_path: &Path,
     out_dir: &Path,
@@ -230,8 +230,8 @@ fn json_str_list(xs: &[String]) -> String {
 fn format_manifest_json(r: &BuildReport, hir: &HirV12Program, c: &CompiledWasm) -> String {
     let mut s = String::with_capacity(2048);
     let _ = writeln!(s, "{{");
-    let _ = writeln!(s, "  \"schema_version\": \"vex-wasm32-manifest/v1\",");
-    let _ = writeln!(s, "  \"compiler\": \"vex-wasm32 (pure-rust zero-llvm VexHIR v1.2 -> Wasm32)\",");
+    let _ = writeln!(s, "  \"schema_version\": \"vuro-wasm32-manifest/v1\",");
+    let _ = writeln!(s, "  \"compiler\": \"vuro-wasm32 (pure-rust zero-llvm VuroHIR v1.2 -> Wasm32)\",");
     let _ = writeln!(s, "  \"retired_hand_assembled_wasm\": true,");
     let _ = writeln!(s, "  \"stem\": {},", json_str(&r.stem));
     let _ = writeln!(s, "  \"module\": {},", json_str(&r.module_name));
@@ -339,11 +339,11 @@ mod tests {
     fn test_hir_sensitivity_constants_formulas_reactives_and_names() {
         let opts = WasmCompileOptions::default();
 
-        // 1. Changing a numeric constant in `.vx` directly alters compiled `.wasm` bytecode!
+        // 1. Changing a numeric constant in `.vuro` directly alters compiled `.wasm` bytecode!
         let src_c1 = "module t::c; @export(web) fn scale(x: f32) -> f32 effect(pure) { return x * 2.5f32; }";
         let src_c2 = "module t::c; @export(web) fn scale(x: f32) -> f32 effect(pure) { return x * 7.25f32; }";
-        let (_, w1) = compile_vx_to_wasm("c1.vx", src_c1, &opts).expect("c1");
-        let (_, w2) = compile_vx_to_wasm("c2.vx", src_c2, &opts).expect("c2");
+        let (_, w1) = compile_vx_to_wasm("c1.vuro", src_c1, &opts).expect("c1");
+        let (_, w2) = compile_vx_to_wasm("c2.vuro", src_c2, &opts).expect("c2");
         assert_ne!(w1.encoded.bytes, w2.encoded.bytes, "changing constant must change compiled wasm bytes");
         assert!(w1.encoded.bytes.windows(4).any(|b| b == 2.5f32.to_le_bytes()));
         assert!(w2.encoded.bytes.windows(4).any(|b| b == 7.25f32.to_le_bytes()));
@@ -351,26 +351,26 @@ mod tests {
         // 2. Changing formula operator (`+` vs `*`) alters emitted Wasm opcode (`0x92` vs `0x94`)!
         let src_add = "module t::op; @export(web) fn calc(a: f32, b: f32) -> f32 effect(pure) { return a + b; }";
         let src_mul = "module t::op; @export(web) fn calc(a: f32, b: f32) -> f32 effect(pure) { return a * b; }";
-        let (_, wa) = compile_vx_to_wasm("add.vx", src_add, &opts).expect("add");
-        let (_, wm) = compile_vx_to_wasm("mul.vx", src_mul, &opts).expect("mul");
+        let (_, wa) = compile_vx_to_wasm("add.vuro", src_add, &opts).expect("add");
+        let (_, wm) = compile_vx_to_wasm("mul.vuro", src_mul, &opts).expect("mul");
         assert_ne!(wa.encoded.bytes, wm.encoded.bytes);
         assert!(wa.encoded.bytes.windows(3).any(|b| b == [0x20, 0x00, 0x20])); // local.get 0; local.get 1
 
         // 3. Changing reactive derived expression changes compiled reactive eval bytecode!
         let src_rx1 = "module t::rx; signal s: f32 = 4.0f32; derived d: f32 = s * 3.0f32; @export(web) fn read_d() -> f32 effect(pure) { return d; }";
         let src_rx2 = "module t::rx; signal s: f32 = 4.0f32; derived d: f32 = s + 99.0f32; @export(web) fn read_d() -> f32 effect(pure) { return d; }";
-        let (_, wr1) = compile_vx_to_wasm("rx1.vx", src_rx1, &opts).expect("rx1");
-        let (_, wr2) = compile_vx_to_wasm("rx2.vx", src_rx2, &opts).expect("rx2");
+        let (_, wr1) = compile_vx_to_wasm("rx1.vuro", src_rx1, &opts).expect("rx1");
+        let (_, wr2) = compile_vx_to_wasm("rx2.vuro", src_rx2, &opts).expect("rx2");
         assert_ne!(wr1.encoded.bytes, wr2.encoded.bytes);
-        assert!(wr1.exported_signal_setters.contains(&"vex_set_signal_s".to_string()));
-        assert!(wr1.exported_derived_getters.contains(&"vex_get_derived_d".to_string()));
+        assert!(wr1.exported_signal_setters.contains(&"vuro_set_signal_s".to_string()));
+        assert!(wr1.exported_derived_getters.contains(&"vuro_get_derived_d".to_string()));
         assert!(wr1.encoded.data_bytes >= 24, "CSR tables must be emitted in Wasm Data section");
 
         // 4. Changing `@export(web)` function name alters export & custom `name` section!
         let src_n1 = "module t::nm; @export(web) fn alpha_kernel(x: u32) -> u32 effect(pure) { return x + 1u32; }";
         let src_n2 = "module t::nm; @export(web) fn beta_kernel(x: u32) -> u32 effect(pure) { return x + 1u32; }";
-        let (_, wn1) = compile_vx_to_wasm("n1.vx", src_n1, &opts).expect("n1");
-        let (_, wn2) = compile_vx_to_wasm("n2.vx", src_n2, &opts).expect("n2");
+        let (_, wn1) = compile_vx_to_wasm("n1.vuro", src_n1, &opts).expect("n1");
+        let (_, wn2) = compile_vx_to_wasm("n2.vuro", src_n2, &opts).expect("n2");
         assert!(wn1.encoded.exported_funcs.contains(&"alpha_kernel".to_string()));
         assert!(wn2.encoded.exported_funcs.contains(&"beta_kernel".to_string()));
         let s1 = String::from_utf8_lossy(&wn1.encoded.bytes);
@@ -388,7 +388,7 @@ fn unreachable_dead_blob(x: u32) -> u32 effect(pure) { return x ^ 0xCAFEBABEu32;
 @export(web)
 fn entry_web(x: u32) -> u32 effect(pure) { return live_helper(x) + 1u32; }
 "#;
-        let (_, compiled) = compile_vx_to_wasm("dce.vx", src, &WasmCompileOptions::default()).expect("dce");
+        let (_, compiled) = compile_vx_to_wasm("dce.vuro", src, &WasmCompileOptions::default()).expect("dce");
         assert_eq!(compiled.dead_stripped_funcs, 1);
         assert_eq!(compiled.dead_func_names, vec!["unreachable_dead_blob"]);
         let raw = String::from_utf8_lossy(&compiled.encoded.bytes);
@@ -399,9 +399,9 @@ fn entry_web(x: u32) -> u32 effect(pure) { return live_helper(x) + 1u32; }
     #[test]
     fn test_compiles_repo_v12_examples_to_wasm_and_c11() {
         let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap().parent().unwrap();
-        let rx_path = repo_root.join("platform/vex_v12/examples/reactive_scene_v12.vx");
-        let rx_src = fs::read_to_string(&rx_path).expect("read reactive_scene_v12.vx");
-        let (hir, wasm) = compile_vx_to_wasm("reactive_scene_v12.vx", &rx_src, &WasmCompileOptions::default()).expect("wasm");
+        let rx_path = repo_root.join("platform/vuro_v12/examples/reactive_scene_v12.vuro");
+        let rx_src = fs::read_to_string(&rx_path).expect("read reactive_scene_v12.vuro");
+        let (hir, wasm) = compile_vx_to_wasm("reactive_scene_v12.vuro", &rx_src, &WasmCompileOptions::default()).expect("wasm");
         assert_eq!(&wasm.encoded.bytes[0..8], &WASM_MAGIC_HEADER);
         assert!(wasm.encoded.name_section_bytes > 50);
         assert!(wasm.encoded.exported_funcs.contains(&"render_grid".to_string()));
@@ -411,14 +411,14 @@ fn entry_web(x: u32) -> u32 effect(pure) { return live_helper(x) + 1u32; }
         let dts = emit_dts(&hir, &wasm, "reactive_scene_v12");
         assert!(dts.contains("render_grid") && dts.contains("extern webidl"));
 
-        // Verify the exact same `.vx` also lowers via vex-c11!
-        let (_, c_src) = compile_vx_to_c11("reactive_scene_v12.vx", &rx_src, &C11EmitOptions { target: TargetKind::C11, entry_fn: None, emit_main_harness: false }).expect("c11");
-        assert!(c_src.contains("vex_fn_render_grid"));
+        // Verify the exact same `.vuro` also lowers via vuro-c11!
+        let (_, c_src) = compile_vx_to_c11("reactive_scene_v12.vuro", &rx_src, &C11EmitOptions { target: TargetKind::C11, entry_fn: None, emit_main_harness: false }).expect("c11");
+        assert!(c_src.contains("vuro_fn_render_grid"));
     }
 
     #[test]
     fn test_hir_sensitivity_live_v8_execution_values() {
-        let node = std::env::var("VEX_LOCAL_NODE")
+        let node = std::env::var("VURO_LOCAL_NODE")
             .ok()
             .filter(|s| !s.is_empty())
             .or_else(|| {
@@ -436,11 +436,11 @@ fn entry_web(x: u32) -> u32 effect(pure) { return live_helper(x) + 1u32; }
             ("module t::v2; signal k: f32 = 2.0f32; derived d: f32 = k * 7.0f32; @export(web) fn eval_fn(x: f32) -> f32 effect(pure) { return x * d; }", 5.0f32, 70.0f32),
             ("module t::v3; signal k: f32 = 10.0f32; derived d: f32 = k + 4.0f32; @export(web) fn eval_fn(x: f32) -> f32 effect(pure) { return x * 2.0f32 + d; }", 5.0f32, 24.0f32),
         ];
-        let tmp = std::env::temp_dir().join(format!("vex_wasm_live_hir_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("vuro_wasm_live_hir_{}", std::process::id()));
         let _ = fs::create_dir_all(&tmp);
         let mut prev_bytes = Vec::new();
         for (idx, (src, arg, expected)) in cases.iter().enumerate() {
-            let (_, compiled) = compile_vx_to_wasm(&format!("case{idx}.vx"), src, &opts).expect("compile");
+            let (_, compiled) = compile_vx_to_wasm(&format!("case{idx}.vuro"), src, &opts).expect("compile");
             assert_ne!(compiled.encoded.bytes, prev_bytes);
             prev_bytes = compiled.encoded.bytes.clone();
             let wp = tmp.join(format!("c{idx}.wasm"));

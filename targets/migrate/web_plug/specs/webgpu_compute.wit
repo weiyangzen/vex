@@ -1,7 +1,7 @@
-// VEX WIT Specification: WebGPU Compute & SoA Buffer Dispatch
-// Compiles cleanly to Chrome WebGPU JS glue and future native VEX browser Vulkan/Metal C-ABI.
+// VURO WIT Specification: WebGPU Compute & SoA Buffer Dispatch
+// Compiles cleanly to Chrome WebGPU JS glue and future native VURO browser Vulkan/Metal C-ABI.
 
-package vex:webgpu@0.1.0;
+package vuro:webgpu@0.1.0;
 
 interface compute {
     enum buffer-usage {

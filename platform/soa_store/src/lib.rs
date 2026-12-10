@@ -1,4 +1,4 @@
-//! Persistent `mmap`-backed `SoaStore<T>` Columnar Bridge (`vex-soa-store`, `[PLT-016]`).
+//! Persistent `mmap`-backed `SoaStore<T>` Columnar Bridge (`vuro-soa-store`, `[PLT-016]`).
 //!
 //! Pure-Rust, zero-external-dependency columnar storage and hybrid retrieval substrate:
 //! - [`mmap_seg`]: 64-byte aligned POSIX `MAP_SHARED` segments with inline `PerceusHeader` & 30-bit sticky read pins.
@@ -6,7 +6,7 @@
 //! - [`fts`]: Inverted token + 3-char trigram Full-Text Search with 16-bit Roaring containers & MaxScore Okapi BM25.
 //! - [`vector`]: Hardware SIMD quantized `i8` dot-product Top-K search & Reciprocal Rank Fusion (`RRF`) executor.
 //! - [`store`]: Typed `SoaStore<T>` and zero-copy `Table<'a, T>` views over columns, blobs, WAL, FTS, and vectors.
-//! - [`c_abi`]: Strict ISO C11 ABI (`include/vex_soa_store.h`).
+//! - [`c_abi`]: Strict ISO C11 ABI (`include/vuro_soa_store.h`).
 
 pub mod c_abi;
 pub mod crc32c;
@@ -19,7 +19,7 @@ pub mod wal;
 use std::fmt;
 use std::mem::{align_of, size_of};
 
-/// Unified error type for `vex-soa-store`.
+/// Unified error type for `vuro-soa-store`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SoaError {
     InvalidSchema(&'static str),

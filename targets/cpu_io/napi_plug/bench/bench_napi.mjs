@@ -2,7 +2,7 @@
 /**
  * Live Paired ABBA/BAAB (N=7) Hot-Plug Benchmark inside Node v22 & Bun 1.3
  *
- * Compares Pure JS (running inside the host VM) vs `require('../vex_addon.node')`
+ * Compares Pure JS (running inside the host VM) vs `require('../vuro_addon.node')`
  * (hot-plugged into the SAME process) across W4_napi, W5_napi, and W3_json_napi
  * with 100% parity verification and deterministic 95% bootstrap confidence intervals.
  */
@@ -27,7 +27,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-const addon = require(path.resolve(__dirname, "..", "vex_addon.node"));
+const addon = require(path.resolve(__dirname, "..", "vuro_addon.node"));
 
 function parseArgs(argv) {
   const opts = {
@@ -84,17 +84,17 @@ function bootstrapCi95(values, statFn, resamples = 4000, seed = 0x56455805) {
   return [Number(lo.toFixed(4)), Number(hi.toFixed(4))];
 }
 
-function runPairedAbba({ name, pairs, warmups, runJs, runVex, verifyParity, bytesProcessed = 0 }) {
+function runPairedAbba({ name, pairs, warmups, runJs, runVuro, verifyParity, bytesProcessed = 0 }) {
   // Warmup (discarded so JIT tiers up cleanly)
   for (let w = 0; w < warmups; w += 1) {
     const a = runJs();
-    const b = runVex();
+    const b = runVuro();
     verifyParity(a.result, b.result);
   }
 
   const pairRecords = [];
   const jsTimes = [];
-  const vexTimes = [];
+  const vuroTimes = [];
   const ratios = [];
   const diffs = [];
   let lastChecksum = null;
@@ -112,7 +112,7 @@ function runPairedAbba({ name, pairs, warmups, runJs, runVex, verifyParity, byte
         aMs.push(r.elapsedMs);
         resA = r.result;
       } else {
-        const r = runVex();
+        const r = runVuro();
         bMs.push(r.elapsedMs);
         resB = r.result;
       }
@@ -120,19 +120,19 @@ function runPairedAbba({ name, pairs, warmups, runJs, runVex, verifyParity, byte
 
     lastChecksum = verifyParity(resA, resB);
     const pairJs = mean(aMs);
-    const pairVex = mean(bMs);
-    const ratio = pairJs / pairVex;
-    const diff = pairJs - pairVex;
+    const pairVuro = mean(bMs);
+    const ratio = pairJs / pairVuro;
+    const diff = pairJs - pairVuro;
 
     jsTimes.push(pairJs);
-    vexTimes.push(pairVex);
+    vuroTimes.push(pairVuro);
     ratios.push(ratio);
     diffs.push(diff);
     pairRecords.push({
       pair: p,
       order: pattern.join(""),
       js_ms: Number(pairJs.toFixed(4)),
-      vex_ms: Number(pairVex.toFixed(4)),
+      vuro_ms: Number(pairVuro.toFixed(4)),
       speedup: Number(ratio.toFixed(4)),
     });
   }
@@ -140,7 +140,7 @@ function runPairedAbba({ name, pairs, warmups, runJs, runVex, verifyParity, byte
   const speedupCi95 = bootstrapCi95(ratios, geomean);
   const diffCi95 = bootstrapCi95(diffs, mean);
   const jsMed = median(jsTimes);
-  const vexMed = median(vexTimes);
+  const vuroMed = median(vuroTimes);
 
   const summary = {
     workload: name,
@@ -151,8 +151,8 @@ function runPairedAbba({ name, pairs, warmups, runJs, runVex, verifyParity, byte
     checksum: lastChecksum,
     js_median_ms: Number(jsMed.toFixed(4)),
     js_mean_ms: Number(mean(jsTimes).toFixed(4)),
-    vex_median_ms: Number(vexMed.toFixed(4)),
-    vex_mean_ms: Number(mean(vexTimes).toFixed(4)),
+    vuro_median_ms: Number(vuroMed.toFixed(4)),
+    vuro_mean_ms: Number(mean(vuroTimes).toFixed(4)),
     speedup_median: Number(median(ratios).toFixed(4)),
     speedup_geomean: Number(geomean(ratios).toFixed(4)),
     speedup_ci95: speedupCi95,
@@ -165,7 +165,7 @@ function runPairedAbba({ name, pairs, warmups, runJs, runVex, verifyParity, byte
     const mib = bytesProcessed / (1024 * 1024);
     summary.bytes = bytesProcessed;
     summary.js_throughput_mib_s = Number((mib / (jsMed / 1000)).toFixed(2));
-    summary.vex_throughput_mib_s = Number((mib / (vexMed / 1000)).toFixed(2));
+    summary.vuro_throughput_mib_s = Number((mib / (vuroMed / 1000)).toFixed(2));
   }
 
   return summary;
@@ -199,7 +199,7 @@ function main() {
   function resetW4() {
     w4Work.x.set(w4Init.x);
     w4Work.y.set(w4Init.y);
-    w4Work.vx.set(w4Init.vx);
+    w4Work.vx.set(w4Init.vuro);
     w4Work.vy.set(w4Init.vy);
     w4Work.mass.set(w4Init.mass);
   }
@@ -214,14 +214,14 @@ function main() {
       const ke = jsStepBodies(w4Work.x, w4Work.y, w4Work.vx, w4Work.vy, w4Work.mass, W4_DT, W4_STEPS);
       return { elapsedMs: performance.now() - t0, result: { ke, x0: w4Work.x[0], yLast: w4Work.y[W4_N - 1] } };
     },
-    runVex() {
+    runVuro() {
       resetW4();
       const t0 = performance.now();
       const ke = addon.stepBodiesZeroCopy(w4Work.x, w4Work.y, w4Work.vx, w4Work.vy, w4Work.mass, W4_DT, W4_STEPS);
       return { elapsedMs: performance.now() - t0, result: { ke, x0: w4Work.x[0], yLast: w4Work.y[W4_N - 1] } };
     },
     verifyParity(a, b) {
-      assert.ok(Object.is(a.ke, b.ke), `W4_napi KE mismatch: js=${a.ke} vex=${b.ke}`);
+      assert.ok(Object.is(a.ke, b.ke), `W4_napi KE mismatch: js=${a.ke} vuro=${b.ke}`);
       assert.ok(Object.is(a.x0, b.x0), `W4_napi x[0] mismatch`);
       assert.ok(Object.is(a.yLast, b.yLast), `W4_napi y[last] mismatch`);
       return `ke=${b.ke.toPrecision(17)}`;
@@ -248,7 +248,7 @@ function main() {
       const r = jsScanAndHash(w5Buf, W5_SEED_LO, W5_SEED_HI);
       return { elapsedMs: performance.now() - t0, result: r };
     },
-    runVex() {
+    runVuro() {
       const t0 = performance.now();
       const r = addon.scanAndHashZeroCopy(w5Buf, W5_SEED_LO, W5_SEED_HI);
       return { elapsedMs: performance.now() - t0, result: r };
@@ -300,7 +300,7 @@ function main() {
       }
       return { elapsedMs: performance.now() - t0, result: { validCount, invalidCount, codeChecksum } };
     },
-    runVex() {
+    runVuro() {
       const t0 = performance.now();
       let validCount = 0;
       let invalidCount = 0;
@@ -340,26 +340,26 @@ function main() {
   w3.valid_payloads = validBatches.length;
   w3.adversarial_payloads = dosPayloads.length;
   w3.secondary = {
-    vex_single_batch_call_ms: Number(batchSingleCallMs.toFixed(4)),
+    vuro_single_batch_call_ms: Number(batchSingleCallMs.toFixed(4)),
     v8_json_parse_valid_only_ms: Number(jsonParseValidOnlyMs.toFixed(4)),
-    speedup_vs_v8_json_parse: Number((jsonParseValidOnlyMs / w3.vex_median_ms).toFixed(4)),
+    speedup_vs_v8_json_parse: Number((jsonParseValidOnlyMs / w3.vuro_median_ms).toFixed(4)),
   };
 
   for (const w of [w4, w5, w3]) {
     console.log(
-      `  [${w.workload}] JS=${w.js_median_ms.toFixed(2)} ms -> VEX(.node)=${w.vex_median_ms.toFixed(2)} ms ` +
+      `  [${w.workload}] JS=${w.js_median_ms.toFixed(2)} ms -> VURO(.node)=${w.vuro_median_ms.toFixed(2)} ms ` +
         `| Geomean=${w.speedup_geomean.toFixed(2)}x (median=${w.speedup_median.toFixed(2)}x, 95% CI=[${w.speedup_ci95[0].toFixed(2)}x, ${w.speedup_ci95[1].toFixed(2)}x])` +
-        (w.vex_throughput_mib_s ? ` | ${w.vex_throughput_mib_s} MiB/s` : "")
+        (w.vuro_throughput_mib_s ? ` | ${w.vuro_throughput_mib_s} MiB/s` : "")
     );
   }
   console.log(
-    `  [W3_json_napi secondary] single-batch-call=${w3.secondary.vex_single_batch_call_ms} ms | ` +
+    `  [W3_json_napi secondary] single-batch-call=${w3.secondary.vuro_single_batch_call_ms} ms | ` +
       `host JSON.parse(valid-only)=${w3.secondary.v8_json_parse_valid_only_ms} ms ` +
       `(${w3.secondary.speedup_vs_v8_json_parse}x vs host JSON.parse)`
   );
 
   const receipt = {
-    schema: "vex.napi_plug.receipt.v1",
+    schema: "vuro.napi_plug.receipt.v1",
     item: "cio#CIO-005",
     timestamp_utc: new Date().toISOString(),
     host: {
@@ -392,19 +392,19 @@ function main() {
       workloads: {
         W4_napi: {
           js_median_ms: bunData.workloads.W4_napi.js_median_ms,
-          vex_median_ms: bunData.workloads.W4_napi.vex_median_ms,
+          vuro_median_ms: bunData.workloads.W4_napi.vuro_median_ms,
           speedup_geomean: bunData.workloads.W4_napi.speedup_geomean,
           checksum: bunData.workloads.W4_napi.checksum,
         },
         W5_napi: {
           js_median_ms: bunData.workloads.W5_napi.js_median_ms,
-          vex_median_ms: bunData.workloads.W5_napi.vex_median_ms,
+          vuro_median_ms: bunData.workloads.W5_napi.vuro_median_ms,
           speedup_geomean: bunData.workloads.W5_napi.speedup_geomean,
           checksum: bunData.workloads.W5_napi.checksum,
         },
         W3_json_napi: {
           js_median_ms: bunData.workloads.W3_json_napi.js_median_ms,
-          vex_median_ms: bunData.workloads.W3_json_napi.vex_median_ms,
+          vuro_median_ms: bunData.workloads.W3_json_napi.vuro_median_ms,
           speedup_geomean: bunData.workloads.W3_json_napi.speedup_geomean,
           checksum: bunData.workloads.W3_json_napi.checksum,
         },
@@ -414,7 +414,7 @@ function main() {
 
   if (opts.output) {
     fs.writeFileSync(opts.output, `${JSON.stringify(receipt, null, 2)}\n`, "utf8");
-    console.log(`[vex-napi] Wrote benchmark receipt -> ${opts.output}`);
+    console.log(`[vuro-napi] Wrote benchmark receipt -> ${opts.output}`);
   }
 }
 

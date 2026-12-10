@@ -1,7 +1,7 @@
 {
-  "schema_version": "vex-wave-receipt/v1",
+  "schema_version": "vuro-wave-receipt/v1",
   "wave": "Wave5_M-007_OpenCoreSystemsAndVibeCoderTooling",
-  "generated_at_utc": "2026-12-08T20:07:28Z",
+  "generated_at_utc": "2026-12-10T08:24:39Z",
   "stack_counts": {
     "total_nodes": 53,
     "accepted_nodes": 42,
@@ -11,7 +11,7 @@
   "zero_proprietary_references_verified": true,
   "cargo_manifests_audited": 31,
   "wave5_loc_by_crate": {
-    "platform/vex_v13_bytes": 3007,
+    "platform/vuro_v13_bytes": 3007,
     "platform/host_abi_v2": 3317,
     "platform/soa_store": 4057,
     "platform/os_sandbox": 4110,
@@ -21,5 +21,5 @@
   },
   "wave5_total_loc": 24114,
   "b3elean_stack_cert": "formal/StackCert.lean",
-  "b3elean_stack_cert_sha256": "0a70753c53234b1f3c1427e755598f1405519614e2b30d9c003baf96106fd744"
+  "b3elean_stack_cert_sha256": "abb684917e639327e90566b97a592dbc0eb858a99101bc4ea2481b35db98ba79"
 }

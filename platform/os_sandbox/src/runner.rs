@@ -11,8 +11,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use vex_hardening::WASM_PAGE_SIZE;
-use vex_pal::clock::now_ns;
+use vuro_hardening::WASM_PAGE_SIZE;
+use vuro_pal::clock::now_ns;
 
 use crate::SandboxError;
 use crate::policy::{SandboxPolicy, validate_clean_abs_path};
@@ -543,7 +543,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn sandbox_runner_executes_benign_binary_and_scrubs_secret_env() {
-        std::env::set_var("VEX_HOST_SECRET_TOKEN_TEST", "TOP_SECRET_DO_NOT_LEAK");
+        std::env::set_var("VURO_HOST_SECRET_TOKEN_TEST", "TOP_SECRET_DO_NOT_LEAK");
         let pol = SandboxPolicy::strict_compute();
         let env_bin = if std::path::Path::new("/usr/bin/env").exists() {
             "/usr/bin/env"

@@ -1,15 +1,15 @@
-//! `vex-lsp` v1.3 Language Server — upgrades `vex-lsp-lite` with Deterministic AST Repair Oracle
-//! quickfixes (`quickfix` + `source.fixAll.vex`), context completions, `VexHIR v1.2` inlay hints
+//! `vuro-lsp` v1.3 Language Server — upgrades `vuro-lsp-lite` with Deterministic AST Repair Oracle
+//! quickfixes (`quickfix` + `source.fixAll.vuro`), context completions, `VuroHIR v1.2` inlay hints
 //! (Auto-SoA 64B columns, Perceus 30-bit `RC_STICKY`, safepoint elision), and streaming UTF-8 guard.
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
 
-use vex_frontend::SourceFile;
-use vex_lsp_lite::json::{parse_json, JsonValue};
-use vex_lsp_lite::{read_lsp_message, write_lsp_message, LspServer};
-use vex_v12::{compile_source, ScalarType, RC_STICKY, SOA_COL_ALIGN};
-use vex_v13_bytes::{validate_utf8_slice, SimdEngine};
+use vuro_frontend::SourceFile;
+use vuro_lsp_lite::json::{parse_json, JsonValue};
+use vuro_lsp_lite::{read_lsp_message, write_lsp_message, LspServer};
+use vuro_v12::{compile_source, ScalarType, RC_STICKY, SOA_COL_ALIGN};
+use vuro_v13_bytes::{validate_utf8_slice, SimdEngine};
 
 use crate::json_fix::{check_and_fix, FixSuggestion};
 
@@ -61,7 +61,7 @@ impl LspV13Server {
                     .iter()
                     .map(|s| JsonValue::Str((*s).into()))
                     .collect();
-                let action_kinds = ["quickfix", "source.fixAll", "source.fixAll.vex"]
+                let action_kinds = ["quickfix", "source.fixAll", "source.fixAll.vuro"]
                     .iter()
                     .map(|s| JsonValue::Str((*s).into()))
                     .collect();
@@ -82,7 +82,7 @@ impl LspV13Server {
                 ]);
                 let res = JsonValue::obj(vec![
                     ("capabilities", caps),
-                    ("serverInfo", JsonValue::obj(vec![("name", JsonValue::Str("vex-lsp".into())), ("version", JsonValue::Str("1.3.0".into()))])),
+                    ("serverInfo", JsonValue::obj(vec![("name", JsonValue::Str("vuro-lsp".into())), ("version", JsonValue::Str("1.3.0".into()))])),
                 ]);
                 vec![rpc_resp(id.unwrap_or(JsonValue::Null), res)]
             }
@@ -162,9 +162,9 @@ impl LspV13Server {
         actions.push(JsonValue::obj(vec![
             (
                 "title",
-                JsonValue::Str(format!("Auto-heal all {} VEX issues (AST Repair Oracle)", rep.fixes.len())),
+                JsonValue::Str(format!("Auto-heal all {} VURO issues (AST Repair Oracle)", rep.fixes.len())),
             ),
-            ("kind", JsonValue::Str("source.fixAll.vex".into())),
+            ("kind", JsonValue::Str("source.fixAll.vuro".into())),
             ("isPreferred", JsonValue::Bool(rep.healed_valid)),
             ("edit", JsonValue::obj(vec![("changes", JsonValue::Object(vec![(uri.into(), JsonValue::Array(all_edits))]))])),
         ]));
@@ -185,7 +185,7 @@ impl LspV13Server {
             items.push(JsonValue::obj(vec![("label", JsonValue::Str(intr.into())), ("kind", JsonValue::Int(3))]));
         }
         if let Some(text) = uri.and_then(|u| self.docs.get(u)) {
-            let out = compile_source("completion.vx", text);
+            let out = compile_source("completion.vuro", text);
             if let Some(chk) = out.checked {
                 for fname in chk.fn_sigs.keys() {
                     items.push(JsonValue::obj(vec![("label", JsonValue::Str(fname.clone())), ("kind", JsonValue::Int(3))]));

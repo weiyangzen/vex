@@ -1,16 +1,16 @@
-//! Lock-step fuzzer for Machine 5: `VexCoreSem`
-//! (`VexCoreSemModel` <-> `vex_hardening::{buffer_lease, numerics, json_sec, seeded_hash}` + `SoaTable`).
+//! Lock-step fuzzer for Machine 5: `VuroCoreSem`
+//! (`VuroCoreSemModel` <-> `vuro_hardening::{buffer_lease, numerics, json_sec, seeded_hash}` + `SoaTable`).
 
 use std::hash::Hasher;
 
-use vex_hardening::buffer_lease::{validate_typed_array_view, LeaseError, TypedArrayKind};
-use vex_hardening::json_sec::{validate_json_strict, JsonSecError};
-use vex_hardening::numerics::{
+use vuro_hardening::buffer_lease::{validate_typed_array_view, LeaseError, TypedArrayKind};
+use vuro_hardening::json_sec::{validate_json_strict, JsonSecError};
+use vuro_hardening::numerics::{
     checked_div_i64, double_to_i32, js_add_f64, js_eq_f64, shl_i32, shl_i64, shr_i32, shr_i64,
     to_uint8_clamp, ushr_i32, ushr_i64, NumericError,
 };
-use vex_hardening::seeded_hash::SeededHasher;
-use vex_runtime_mem::table::{ColType, SoaTable};
+use vuro_hardening::seeded_hash::SeededHasher;
+use vuro_runtime_mem::table::{ColType, SoaTable};
 
 use crate::json_mini::escape_json_str;
 use crate::oracle::{CoverageTracker, OracleClient, SplitMix64};
@@ -23,7 +23,7 @@ const TA_KINDS: [(&str, TypedArrayKind); 12] = [
 ];
 
 fn step_ta(oracle: &mut OracleClient, cov: &mut CoverageTracker, name: &str, k: TypedArrayKind, off: u64, len: u64, buf: u64) -> Result<(), String> {
-    let resp = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"validateTypedArray","kind":"{name}","byte_offset":{off},"length":{len},"buf_len":{buf}}}"#), Some(cov))?;
+    let resp = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"validateTypedArray","kind":"{name}","byte_offset":{off},"length":{len},"buf_len":{buf}}}"#), Some(cov))?;
     if resp.state.get_usize("elem_width") != Some(k.elem_width()) { return Err(format!("TA width mismatch {name}")); }
     let r_out = match validate_typed_array_view(k, off, len, buf) {
         Ok(_) => "okValid", Err(LeaseError::UnalignedOffset { .. }) => "errMisaligned",
@@ -35,7 +35,7 @@ fn step_ta(oracle: &mut OracleClient, cov: &mut CoverageTracker, name: &str, k: 
 }
 
 fn step_f64_ops(oracle: &mut OracleClient, cov: &mut CoverageTracker, op: &str, bits: u64) -> Result<(), String> {
-    let resp = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"{op}","bits":{bits}}}"#), Some(cov))?;
+    let resp = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"{op}","bits":{bits}}}"#), Some(cov))?;
     let x = f64::from_bits(bits);
     match op {
         "toUint8Clamp" => if resp.state.get_u64("value") != Some(to_uint8_clamp(x) as u64) { return Err(format!("u8Clamp 0x{bits:016x}")); },
@@ -53,7 +53,7 @@ fn step_f64_ops(oracle: &mut OracleClient, cov: &mut CoverageTracker, op: &str, 
 }
 
 fn step_div(oracle: &mut OracleClient, cov: &mut CoverageTracker, a: i64, b: i64) -> Result<(), String> {
-    let resp = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"checkedDivI64","a":{a},"b":{b}}}"#), Some(cov))?;
+    let resp = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"checkedDivI64","a":{a},"b":{b}}}"#), Some(cov))?;
     match (resp.outcome.as_str(), checked_div_i64(a, b)) {
         ("okQuotient", Ok(q)) if resp.state.get_i64("quotient") == Some(q) => Ok(()),
         ("errDivByZero", Err(NumericError::DivByZero)) | ("errOverflow", Err(NumericError::Overflow)) => Ok(()),
@@ -62,7 +62,7 @@ fn step_div(oracle: &mut OracleClient, cov: &mut CoverageTracker, a: i64, b: i64
 }
 
 fn step_shift(oracle: &mut OracleClient, cov: &mut CoverageTracker, y: u64, w: u64) -> Result<(), String> {
-    let resp = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"maskedShift","y":{y},"width":{w}}}"#), Some(cov))?;
+    let resp = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"maskedShift","y":{y},"width":{w}}}"#), Some(cov))?;
     let amt = resp.state.get_u64("amount").ok_or("amount")?;
     if amt >= w || amt != (y & (w - 1)) { return Err(format!("shift({y},{w})={amt}")); }
     let (yu, au) = (y as u32, amt as u32);
@@ -77,10 +77,10 @@ fn step_shift(oracle: &mut OracleClient, cov: &mut CoverageTracker, y: u64, w: u
 
 fn step_json(oracle: &mut OracleClient, cov: &mut CoverageTracker, md: usize, bytes: &[u8]) -> Result<(), String> {
     let req = if bytes.iter().all(|&b| (0x20..0x7F).contains(&b)) {
-        format!(r#"{{"machine":"VexCoreSem","op":"parseJson","max_depth":{md},"text":{}}}"#, escape_json_str(std::str::from_utf8(bytes).unwrap()))
+        format!(r#"{{"machine":"VuroCoreSem","op":"parseJson","max_depth":{md},"text":{}}}"#, escape_json_str(std::str::from_utf8(bytes).unwrap()))
     } else {
         let ns: Vec<String> = bytes.iter().map(u8::to_string).collect();
-        format!(r#"{{"machine":"VexCoreSem","op":"parseJson","max_depth":{md},"bytes":[{}]}}"#, ns.join(","))
+        format!(r#"{{"machine":"VuroCoreSem","op":"parseJson","max_depth":{md},"bytes":[{}]}}"#, ns.join(","))
     };
     let resp = oracle.step_raw(&req, Some(cov))?;
     let ok = match (resp.outcome.as_str(), validate_json_strict(bytes, md)) {
@@ -100,7 +100,7 @@ fn step_json(oracle: &mut OracleClient, cov: &mut CoverageTracker, md: usize, by
 }
 
 fn step_hash(oracle: &mut OracleClient, cov: &mut CoverageTracker, seed: u64, text: &str) -> Result<(), String> {
-    let resp = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"stringHash","seed":{seed},"text":{}}}"#, escape_json_str(text)), Some(cov))?;
+    let resp = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"stringHash","seed":{seed},"text":{}}}"#, escape_json_str(text)), Some(cov))?;
     let oh = resp.state.get_u64("hash").ok_or("hash")?;
     let h = SeededHasher::from_cli_seed(seed);
     let mut s = h.clone();
@@ -111,7 +111,7 @@ fn step_hash(oracle: &mut OracleClient, cov: &mut CoverageTracker, seed: u64, te
 }
 
 fn step_soa(oracle: &mut OracleClient, cov: &mut CoverageTracker, dt: i64, m: [i64; 3], v: [i64; 3]) -> Result<(), String> {
-    let req = format!(r#"{{"machine":"VexCoreSem","op":"aosSoaCheck","dt":{dt},"m0":{},"v0":{},"m1":{},"v1":{},"m2":{},"v2":{}}}"#, m[0], v[0], m[1], v[1], m[2], v[2]);
+    let req = format!(r#"{{"machine":"VuroCoreSem","op":"aosSoaCheck","dt":{dt},"m0":{},"v0":{},"m1":{},"v1":{},"m2":{},"v2":{}}}"#, m[0], v[0], m[1], v[1], m[2], v[2]);
     let resp = oracle.step_raw(&req, Some(cov))?;
     let (oa, os) = (resp.state.get_i64("aos_sum").ok_or("aos")?, resp.state.get_i64("soa_sum").ok_or("soa")?);
     let active = [true, false, true];
@@ -132,7 +132,7 @@ fn step_soa(oracle: &mut OracleClient, cov: &mut CoverageTracker, dt: i64, m: [i
 }
 
 pub fn run_core_sem_mbt(oracle: &mut OracleClient, cov: &mut CoverageTracker, rng: &mut SplitMix64, random_steps: usize) -> Result<(), String> {
-    // 1. Boundary corpus hitting ALL 16 reachable VexCoreSem cells (C01..C16).
+    // 1. Boundary corpus hitting ALL 16 reachable VuroCoreSem cells (C01..C16).
     for &(name, kind) in &TA_KINDS {
         let w = kind.elem_width() as u64;
         step_ta(oracle, cov, name, kind, w * 2, 4, w * 6)?; // C01
@@ -167,7 +167,7 @@ pub fn run_core_sem_mbt(oracle: &mut OracleClient, cov: &mut CoverageTracker, rn
     assert_eq!(validate_json_strict(&deep10k, 128), Err(JsonSecError::MaxDepthExceeded));
     assert_eq!(validate_json_strict(&deep10k, 10_000).unwrap().max_depth_seen, 10_000);
 
-    step_hash(oracle, cov, 0, "")?; step_hash(oracle, cov, 42, "vex-formal-mbt")?; // C16
+    step_hash(oracle, cov, 0, "")?; step_hash(oracle, cov, 42, "vuro-formal-mbt")?; // C16
     step_soa(oracle, cov, 3, [3, 5, 7], [10, 20, 30])?;
     step_soa(oracle, cov, -4, [i64::MAX / 8, -99, 1000], [-500, 12, 777])?; // C16
 
@@ -194,7 +194,7 @@ pub fn run_core_sem_mbt(oracle: &mut OracleClient, cov: &mut CoverageTracker, rn
             4 => step_shift(oracle, cov, rng.next_u64(), [8, 16, 32, 64][rng.range(4)])?,
             5 => step_f64_ops(oracle, cov, "floatSem", if rng.gen_bool() { f64_edges[rng.range(f64_edges.len())] } else { ((rng.range(100) as f64) - 50.0).to_bits() })?,
             6 => step_json(oracle, cov, 2 + rng.range(4), jcorpus[rng.range(jcorpus.len())])?,
-            7 => step_hash(oracle, cov, rng.next_u64() & 0xFFFF_FFFF, &format!("vex_key_{}_{}", step % 17, rng.range(100)))?,
+            7 => step_hash(oracle, cov, rng.next_u64() & 0xFFFF_FFFF, &format!("vuro_key_{}_{}", step % 17, rng.range(100)))?,
             _ => step_soa(oracle, cov, rng.range(21) as i64 - 10,
                 [rng.range(41) as i64 - 20, rng.range(41) as i64 - 20, rng.range(41) as i64 - 20],
                 [rng.range(201) as i64 - 100, rng.range(201) as i64 - 100, rng.range(201) as i64 - 100])?,

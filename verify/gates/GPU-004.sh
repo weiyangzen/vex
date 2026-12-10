@@ -4,19 +4,19 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DOGFOOD_DIR="$REPO_ROOT/targets/parallel_gpu/shader_dogfood"
 GATE_PATH="$REPO_ROOT/verify/gates/GPU-004.sh"
-TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vex_hir_tv"
+TV_BIN="$REPO_ROOT/formal/.lake/build/bin/vuro_hir_tv"
 RECEIPT_LOCAL="$DOGFOOD_DIR/gpu004_receipt_sansha249.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 SOURCE_REV="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo 'unknown')"
 
-echo "=== [GPU-004] Dogfood Phase 1b: .vx @shader Single-Source-of-Truth GPU Compiler & Live RTX 3090 Gate ==="
+echo "=== [GPU-004] Dogfood Phase 1b: .vuro @shader Single-Source-of-Truth GPU Compiler & Live RTX 3090 Gate ==="
 
 # 1. Verify required source files exist
 for f in \
   "$DOGFOOD_DIR/Cargo.toml" \
-  "$DOGFOOD_DIR/vx_src/w7_stencil_vsearch.vx" \
-  "$DOGFOOD_DIR/vx_src/body_step_gpu.vx" \
+  "$DOGFOOD_DIR/vuro_src/w7_stencil_vsearch.vuro" \
+  "$DOGFOOD_DIR/vuro_src/body_step_gpu.vuro" \
   "$DOGFOOD_DIR/src/lib.rs" \
   "$DOGFOOD_DIR/src/shader_ir.rs" \
   "$DOGFOOD_DIR/src/emit_ptx.rs" \
@@ -30,7 +30,7 @@ for f in \
     exit 1
   fi
 done
-echo "[OK] Required vex-shader-dogfood sources, .vx shaders, and C11 Driver API runner present"
+echo "[OK] Required vuro-shader-dogfood sources, .vuro shaders, and C11 Driver API runner present"
 
 # 2. Boundary Law audit inside targets/parallel_gpu/shader_dogfood/
 for forbidden in "targets/cpu_io" "targets/migrate"; do
@@ -57,9 +57,9 @@ echo "[OK] Zero .cu kernels and zero nvcc invocations verified (w7_cuda.cu retir
 python3 - "$DOGFOOD_DIR/Cargo.toml" <<'PY'
 import pathlib, re, sys
 txt = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-assert 'name = "vex-shader-dogfood"' in txt, 'Cargo.toml must declare name = "vex-shader-dogfood"'
+assert 'name = "vuro-shader-dogfood"' in txt, 'Cargo.toml must declare name = "vuro-shader-dogfood"'
 deps = txt.split("[dependencies]", 1)[1].split("[", 1)[0]
-allowed = {"../../../platform/vex_v12", "../../../platform/frontend"}
+allowed = {"../../../platform/vuro_v12", "../../../platform/frontend"}
 seen = set()
 for raw in deps.splitlines():
     line = raw.strip()
@@ -69,13 +69,13 @@ for raw in deps.splitlines():
     assert m and m.group(1) in allowed, f"unexpected dependency: {line}"
     seen.add(m.group(1))
 assert seen == allowed, f"expected deps {sorted(allowed)}, got {sorted(seen)}"
-print("[OK] Zero external crates.io dependencies verified (only vex-v12 and vex-frontend)")
+print("[OK] Zero external crates.io dependencies verified (only vuro-v12 and vuro-frontend)")
 PY
 
 # 5. LOC budget check (< 4000 LOC total; ptx_driver_runner.c < 350 LOC)
 CRATE_LOC="$(
   find "$DOGFOOD_DIR" -path "$DOGFOOD_DIR/target" -prune -o -type f \
-    \( -name '*.rs' -o -name '*.c' -o -name '*.h' -o -name '*.toml' -o -name '*.vx' \) -print0 \
+    \( -name '*.rs' -o -name '*.c' -o -name '*.h' -o -name '*.toml' -o -name '*.vuro' \) -print0 \
   | xargs -0 wc -l | tail -n 1 | awk '{print $1}'
 )"
 C_RUNNER_LOC="$(wc -l < "$DOGFOOD_DIR/src/ptx_driver_runner.c" | tr -d ' ')"
@@ -107,19 +107,19 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 
 # 7. Local release unit + HIR-sensitivity tests & CLI build (zero warnings)
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$DOGFOOD_DIR/Cargo.toml" --release -- --nocapture
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$DOGFOOD_DIR/Cargo.toml" --release --bin vex-shader-dogfood
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$DOGFOOD_DIR/Cargo.toml" --release --bin vuro-shader-dogfood
 
-# 8. Compile BOTH .vx shaders with Lean 4 vex_hir_tv --check -> 100% TV_PASS
+# 8. Compile BOTH .vuro shaders with Lean 4 vuro_hir_tv --check -> 100% TV_PASS
 if [[ ! -x "$TV_BIN" ]]; then
   echo "FAIL: Lean 4 Translation Validator binary missing: $TV_BIN" >&2
   exit 1
 fi
 LOCAL_OUT="$DOGFOOD_DIR/target/local_dogfood_out"
 rm -rf "$LOCAL_OUT"
-"$DOGFOOD_DIR/target/release/vex-shader-dogfood" compile \
-  "$DOGFOOD_DIR/vx_src/body_step_gpu.vx" --out-dir "$LOCAL_OUT" --tv-bin "$TV_BIN"
-"$DOGFOOD_DIR/target/release/vex-shader-dogfood" compile \
-  "$DOGFOOD_DIR/vx_src/w7_stencil_vsearch.vx" --out-dir "$LOCAL_OUT" --tv-bin "$TV_BIN"
+"$DOGFOOD_DIR/target/release/vuro-shader-dogfood" compile \
+  "$DOGFOOD_DIR/vuro_src/body_step_gpu.vuro" --out-dir "$LOCAL_OUT" --tv-bin "$TV_BIN"
+"$DOGFOOD_DIR/target/release/vuro-shader-dogfood" compile \
+  "$DOGFOOD_DIR/vuro_src/w7_stencil_vsearch.vuro" --out-dir "$LOCAL_OUT" --tv-bin "$TV_BIN"
 
 LEAN_TV_COUNT="$(python3 - "$LOCAL_OUT" <<'PY'
 import json, pathlib, sys
@@ -137,7 +137,7 @@ for stem in ("body_step_gpu", "w7_stencil_vsearch"):
 print(total)
 PY
 )"
-echo "[OK] Lean 4 vex_hir_tv verified $LEAN_TV_COUNT/6 witnesses with 100% TV_PASS"
+echo "[OK] Lean 4 vuro_hir_tv verified $LEAN_TV_COUNT/6 witnesses with 100% TV_PASS"
 
 # 9. Sync to sansha-249, build without nvcc, run live RTX 3090 parity + locked ABBA/BAAB (N=7)
 sync_dir() {
@@ -168,11 +168,11 @@ echo "[REMOTE] $(uname -srm) | $(rustc --version) | $(gcc --version | head -n 1)
 echo "[REMOTE] GPU: $(nvidia-smi --query-gpu=index,name,compute_cap,memory.free,driver_version --format=csv,noheader | tr '\n' ';') | CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-all}"
 
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$SD/Cargo.toml" --release
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$SD/Cargo.toml" --release --bin vex-shader-dogfood
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$SD/Cargo.toml" --release --bin vuro-shader-dogfood
 
 rm -rf "$OUT"
-"$SD/target/release/vex-shader-dogfood" compile "$SD/vx_src/body_step_gpu.vx" --out-dir "$OUT"
-"$SD/target/release/vex-shader-dogfood" compile "$SD/vx_src/w7_stencil_vsearch.vx" --out-dir "$OUT"
+"$SD/target/release/vuro-shader-dogfood" compile "$SD/vuro_src/body_step_gpu.vuro" --out-dir "$OUT"
+"$SD/target/release/vuro-shader-dogfood" compile "$SD/vuro_src/w7_stencil_vsearch.vuro" --out-dir "$OUT"
 
 # Compile pure C11 CUDA Driver API runner ONLY with gcc + -lcuda -lm (ZERO nvcc, ZERO .cu)
 gcc -O3 -std=c11 -Wall -Wextra \
@@ -185,7 +185,7 @@ BODY_JSON="$("$SD/target/ptx_driver_runner" --body-test "$OUT/body_step_gpu.ptx"
 echo "[RTX3090 BODY_STEP_GPU] $BODY_JSON"
 
 # Locked ABBA/BAAB (1 warmup + N=7 pairs = 14 measured trials) vs Node.js v22.14.0
-flock /tmp/vex_bench.lock python3 - \
+flock /tmp/vuro_bench.lock python3 - \
   "$SD/target/ptx_driver_runner" "$OUT/w7_stencil_vsearch.ptx" "$OUT/w7_stencil_vsearch.manifest.json" \
   "$HOME/opt/node22/bin/node" "$ROOT/benchmarks/v8/W7_gpu_compute.mjs" \
   "$BODY_JSON" "$RECEIPT" "$SOURCE_REV" "$LEAN_TV_COUNT" <<'PY'
@@ -236,7 +236,7 @@ w_a = run_arm("A", 2346)
 w_b = run_arm("B", 2346)
 
 raw_pairs = []
-k_ratios, e_ratios, v8_ms, vex_kms, vex_ems, v8_wall, vex_wall = [], [], [], [], [], [], []
+k_ratios, e_ratios, v8_ms, vuro_kms, vuro_ems, v8_wall, vuro_wall = [], [], [], [], [], [], []
 max_re_chk = max_re_l2 = max_re_max = 0.0
 all_argmax_exact = True
 
@@ -260,14 +260,14 @@ for idx in range(7):
     k_ratios.append(ra["elapsed_ms"] / rb["kernel_ms"])
     e_ratios.append(ra["elapsed_ms"] / rb["elapsed_ms"])
     v8_ms.append(ra["elapsed_ms"])
-    vex_kms.append(rb["kernel_ms"])
-    vex_ems.append(rb["elapsed_ms"])
+    vuro_kms.append(rb["kernel_ms"])
+    vuro_ems.append(rb["elapsed_ms"])
     v8_wall.append(ra["proc_wall_ms"])
-    vex_wall.append(rb["wall_ms"])
+    vuro_wall.append(rb["wall_ms"])
 
     raw_pairs.append({
         "pair_idx": idx, "order": order, "seed": seed,
-        "v8_node": ra, "vex_ptx": rb,
+        "v8_node": ra, "vuro_ptx": rb,
         "rel_err_checksum": re_chk, "rel_err_l2_norm": re_l2, "rel_err_max_score": re_max,
         "argmax_exact_match": arg_ok,
     })
@@ -278,12 +278,12 @@ k_gm, k_ci = speedup_stats(k_ratios)
 e_gm, e_ci = speedup_stats(e_ratios)
 
 receipt = {
-    "schema_version": "vex-gpu004-dogfood-receipt/v1",
+    "schema_version": "vuro-gpu004-dogfood-receipt/v1",
     "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
     "source_rev": source_rev,
     "hostname": platform.node(),
-    "gpu": raw_pairs[0]["vex_ptx"]["gpu"],
-    "sm": raw_pairs[0]["vex_ptx"]["sm"],
+    "gpu": raw_pairs[0]["vuro_ptx"]["gpu"],
+    "sm": raw_pairs[0]["vuro_ptx"]["sm"],
     "node_version": subprocess.check_output([node_bin, "--version"], text=True).strip(),
     "mode": "full",
     "elements": 10000000,
@@ -304,28 +304,28 @@ receipt = {
     "elapsed_speedup_geomean": e_gm,
     "elapsed_speedup_ci95": e_ci,
     "v8_elapsed_ms": summarize(v8_ms),
-    "vex_kernel_ms": summarize(vex_kms),
-    "vex_elapsed_ms": summarize(vex_ems),
+    "vuro_kernel_ms": summarize(vuro_kms),
+    "vuro_elapsed_ms": summarize(vuro_ems),
     "v8_wall_ms": summarize(v8_wall),
-    "vex_wall_ms": summarize(vex_wall),
+    "vuro_wall_ms": summarize(vuro_wall),
     "body_step_gpu_parity": body_res,
     "artifacts": manifest["artifacts"],
-    "warmup_pair": {"seed": 2346, "v8_node": w_a, "vex_ptx": w_b},
+    "warmup_pair": {"seed": 2346, "v8_node": w_a, "vuro_ptx": w_b},
     "raw_pairs": raw_pairs,
 }
 with open(receipt_path, "w", encoding="utf-8") as f:
     json.dump(receipt, f, indent=2)
 print(f"[RTX3090 W7 ABBA N=7] parity={parity_ok} argmax_exact={all_argmax_exact} max_rel_err={max_rel_err:.2e} "
-      f"| V8={receipt['v8_elapsed_ms']['mean']:.2f}ms -> PTX kernel={receipt['vex_kernel_ms']['mean']:.4f}ms "
-      f"(geomean={k_gm:.2f}x 95%CI=[{k_ci[0]:.2f}x,{k_ci[1]:.2f}x]) | PTX wall={receipt['vex_wall_ms']['mean']:.2f}ms")
+      f"| V8={receipt['v8_elapsed_ms']['mean']:.2f}ms -> PTX kernel={receipt['vuro_kernel_ms']['mean']:.4f}ms "
+      f"(geomean={k_gm:.2f}x 95%CI=[{k_ci[0]:.2f}x,{k_ci[1]:.2f}x]) | PTX wall={receipt['vuro_wall_ms']['mean']:.2f}ms")
 PY
 REMOTE_EOF
 
 if [[ "$(uname -s)" == "Linux" ]]; then
   bash -s -- "$REPO_ROOT" "$SOURCE_REV" "$LEAN_TV_COUNT" <<<"$REMOTE_SCRIPT"
 elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&1; then
-  echo "=== [GPU-004] Syncing shader_dogfood + platform/vex_v12 + benchmarks/v8 to $REMOTE_HOST:~/$REMOTE_ROOT ==="
-  for sub in runtime_mem frontend hardening hir vex_v12; do
+  echo "=== [GPU-004] Syncing shader_dogfood + platform/vuro_v12 + benchmarks/v8 to $REMOTE_HOST:~/$REMOTE_ROOT ==="
+  for sub in runtime_mem frontend hardening hir vuro_v12; do
     sync_dir "$REPO_ROOT/platform/$sub" "platform/$sub"
   done
   sync_dir "$DOGFOOD_DIR" "targets/parallel_gpu/shader_dogfood"
@@ -354,7 +354,7 @@ assert r["body_step_gpu_parity"]["status"] == "PASS" and r["body_step_gpu_parity
 print(
     f"[OK] GPU-004 Receipt Verified: parity_passed=True argmax_exact=True max_rel_err={r['max_rel_err']:.2e} "
     f"| kernel_speedup={r['kernel_speedup_geomean']:.2f}x CI95=[{r['kernel_speedup_ci95'][0]:.2f}x, {r['kernel_speedup_ci95'][1]:.2f}x] "
-    f"| elapsed_speedup={r['elapsed_speedup_geomean']:.2f}x | wall_ms={r['vex_wall_ms']['mean']:.2f}ms (V8 wall={r['v8_wall_ms']['mean']:.2f}ms)"
+    f"| elapsed_speedup={r['elapsed_speedup_geomean']:.2f}x | wall_ms={r['vuro_wall_ms']['mean']:.2f}ms (V8 wall={r['v8_wall_ms']['mean']:.2f}ms)"
 )
 PY
 

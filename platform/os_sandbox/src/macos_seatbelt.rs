@@ -185,7 +185,7 @@ mod tests {
     #[test]
     fn sbpl_compiler_enforces_deny_default_and_escapes_quotes() {
         let mut policy = SandboxPolicy::strict_compute();
-        policy.allow_write_path("/tmp/vex_work").unwrap();
+        policy.allow_write_path("/tmp/vuro_work").unwrap();
         policy
             .allow_read_path("/opt/data/quote\"inject)(allow default)")
             .unwrap();
@@ -194,8 +194,8 @@ mod tests {
         assert!(sbpl.starts_with("(version 1)\n(deny default)\n"));
         assert!(sbpl.contains("(deny network*)"));
         assert!(sbpl.contains("(deny file-write*)"));
-        assert!(sbpl.contains("(subpath \"/tmp/vex_work\")"));
-        assert!(sbpl.contains("(subpath \"/private/tmp/vex_work\")"));
+        assert!(sbpl.contains("(subpath \"/tmp/vuro_work\")"));
+        assert!(sbpl.contains("(subpath \"/private/tmp/vuro_work\")"));
         assert!(sbpl.contains("\\\"inject)(allow default)\""));
         assert!(!sbpl.contains("\n(allow default)"));
     }

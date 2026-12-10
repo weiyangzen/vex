@@ -1,13 +1,13 @@
-//! `vex-wit-gen`: Deterministic open protocol WIT validator & VEX/Rust/C11 binding generator CLI.
+//! `vuro-wit-gen`: Deterministic open protocol WIT validator & VURO/Rust/C11 binding generator CLI.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use vex_open_idls::{
+use vuro_open_idls::{
     AuthenticatorKind, CapabilityManifest, EgressRule, EgressUrlPolicy, HitlProposal,
     HitlSignedReceiptHost, HitlVerifier, LlmRole, ManifestError, ResourceQuota, ResourceScope,
     RiskTier, ScopePermission, VerifyError, WireCodec, WitDocument, emit_c11_header,
-    emit_rust_bindings, emit_vex_module, load_canonical_specs, parse_and_validate_wit, sha256,
+    emit_rust_bindings, emit_vuro_module, load_canonical_specs, parse_and_validate_wit, sha256,
     sign_capability_manifest, sign_hitl_receipt, validate_capability_manifest,
 };
 
@@ -29,7 +29,7 @@ fn run_self_test(docs: &[WitDocument]) -> Result<(), String> {
         risk: RiskTier::Critical, payload_sha256: payload_sha.to_vec(), issued_at_ms: 100, expires_at_ms: 10_000,
     };
     let receipt = sign_hitl_receipt(&seed, prop, AuthenticatorKind::HardwareSecurityKey, vec![0x11u8; 16], 500);
-    let r_round = vex_open_idls::HitlSignedReceipt::decode_json(&receipt.encode_json()).map_err(|e| e.to_string())?;
+    let r_round = vuro_open_idls::HitlSignedReceipt::decode_json(&receipt.encode_json()).map_err(|e| e.to_string())?;
     if r_round.to_binary_vec() != receipt.to_binary_vec() { return Err("receipt wire mismatch".into()); }
     let mut pk = [0u8; 32]; pk.copy_from_slice(&receipt.signer_pubkey);
     let mut verifier = HitlVerifier::new(vec![pk]);
@@ -75,14 +75,14 @@ fn run() -> Result<(), String> {
         "emit" => {
             let out = out_dir.ok_or_else(|| "missing --out-dir <dir>".to_string())?;
             fs::create_dir_all(&out).map_err(|e| format!("mkdir {}: {e}", out.display()))?;
-            if matches!(target.as_str(), "vex" | "all") {
-                for d in &docs { fs::write(out.join(format!("{}.vx", d.package.name.replace('-', "_"))), emit_vex_module(d)).map_err(|e| e.to_string())?; }
+            if matches!(target.as_str(), "vuro" | "all") {
+                for d in &docs { fs::write(out.join(format!("{}.vuro", d.package.name.replace('-', "_"))), emit_vuro_module(d)).map_err(|e| e.to_string())?; }
             }
-            if matches!(target.as_str(), "rust" | "all") { fs::write(out.join("vex_open_idls_gen.rs"), emit_rust_bindings(&docs)).map_err(|e| e.to_string())?; }
-            if matches!(target.as_str(), "c11" | "all") { fs::write(out.join("vex_open_idls.h"), emit_c11_header(&docs)).map_err(|e| e.to_string())?; }
+            if matches!(target.as_str(), "rust" | "all") { fs::write(out.join("vuro_open_idls_gen.rs"), emit_rust_bindings(&docs)).map_err(|e| e.to_string())?; }
+            if matches!(target.as_str(), "c11" | "all") { fs::write(out.join("vuro_open_idls.h"), emit_c11_header(&docs)).map_err(|e| e.to_string())?; }
             Ok(())
         }
-        _ => Err("usage: vex-wit-gen <check|self-test|emit> [--specs-dir DIR] [--target vex|rust|c11|all] [--out-dir DIR]".into()),
+        _ => Err("usage: vuro-wit-gen <check|self-test|emit> [--specs-dir DIR] [--target vuro|rust|c11|all] [--out-dir DIR]".into()),
     }
 }
 

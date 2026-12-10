@@ -1,4 +1,4 @@
-//! End-to-end V8 (Node v22) vs VEX MLIR-20 differential fuzzing oracle, C/JS harness
+//! End-to-end V8 (Node v22) vs VURO MLIR-20 differential fuzzing oracle, C/JS harness
 //! synthesis, parallel native ELF compilation, parity verification, and JSON receipt emitter.
 
 use std::collections::BTreeMap;
@@ -11,13 +11,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-use vex_hir::{HirFunction, HirProgram, HirType};
-use vex_mlir_backend::types::param_is_by_ptr;
-use vex_mlir_backend::{
+use vuro_hir::{HirFunction, HirProgram, HirType};
+use vuro_mlir_backend::types::param_is_by_ptr;
+use vuro_mlir_backend::{
     compile_sources_to_mlir, compile_workspace_parallel, mangle_fn_name, verify_mlir_syntax,
     BuildMode, DriverConfig, EmitOptions, RuntimeLibs, Toolchain,
 };
-use vex_ts_migrate::{migrate_and_verify, MigrationOptions};
+use vuro_ts_migrate::{migrate_and_verify, MigrationOptions};
 
 use crate::gen::{BoolMaskMode, ColDataKind, FuzzCase, InputArg, OutputKind, ProgramFamily};
 
@@ -52,7 +52,7 @@ impl DiffValue {
 
 #[derive(Debug, Clone)]
 pub struct StructuralInfo {
-    pub vex_source: String,
+    pub vuro_source: String,
     pub mlir_bytes: usize,
     pub soa_promotions: usize,
     pub mangled_entry: String,
@@ -80,11 +80,11 @@ pub struct CaseOutcome {
     pub mlir_bytes: usize,
     pub compile_ms: f64,
     pub v8_value: Option<DiffValue>,
-    pub vex_value: Option<DiffValue>,
+    pub vuro_value: Option<DiffValue>,
     pub abs_err: Option<f64>,
     pub rel_err: Option<f64>,
     pub v8_ms: Option<f64>,
-    pub vex_ms: Option<f64>,
+    pub vuro_ms: Option<f64>,
     pub speedup: Option<f64>,
     pub error: Option<String>,
 }
@@ -98,7 +98,7 @@ pub struct SpeedupStats {
     pub min_speedup: f64,
     pub max_speedup: f64,
     pub total_v8_ms: f64,
-    pub total_vex_ms: f64,
+    pub total_vuro_ms: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -123,24 +123,24 @@ pub struct FuzzReceipt {
 }
 
 /// Checks exact integer parity (`0` diff required).
-pub fn check_int_parity(v8: i128, vex: i128) -> (bool, u128) {
-    let diff = v8.abs_diff(vex);
+pub fn check_int_parity(v8: i128, vuro: i128) -> (bool, u128) {
+    let diff = v8.abs_diff(vuro);
     (diff == 0, diff)
 }
 
 /// Checks strict `f64` parity (`<= max_rel_err` relative error; finite values required).
-pub fn check_f64_parity(v8: f64, vex: f64, max_rel_err: f64) -> (bool, f64, f64) {
-    if !v8.is_finite() || !vex.is_finite() { return (false, f64::INFINITY, f64::INFINITY); }
-    let abs_err = (v8 - vex).abs();
-    let denom = v8.abs().max(vex.abs());
+pub fn check_f64_parity(v8: f64, vuro: f64, max_rel_err: f64) -> (bool, f64, f64) {
+    if !v8.is_finite() || !vuro.is_finite() { return (false, f64::INFINITY, f64::INFINITY); }
+    let abs_err = (v8 - vuro).abs();
+    let denom = v8.abs().max(vuro.abs());
     let rel_err = if denom <= 1e-12 { abs_err } else { abs_err / denom };
     (rel_err <= max_rel_err, abs_err, rel_err)
 }
 
-/// Discovers Node.js v22+ binary, preferring `VEX_NODE`, `~/opt/node22/bin/node`, and `~/.nvm`.
+/// Discovers Node.js v22+ binary, preferring `VURO_NODE`, `~/opt/node22/bin/node`, and `~/.nvm`.
 pub fn discover_node() -> Option<(PathBuf, String)> {
     let mut cands = Vec::new();
-    if let Ok(v) = env::var("VEX_NODE") {
+    if let Ok(v) = env::var("VURO_NODE") {
         let t = v.trim();
         if !t.is_empty() { cands.push(PathBuf::from(t)); }
     }
@@ -162,7 +162,7 @@ pub fn discover_node() -> Option<(PathBuf, String)> {
     None
 }
 
-/// Runs TS -> `vex-ts-migrate` -> `vex-frontend` -> `vex-hir` -> `vex-mlir-backend` structural check.
+/// Runs TS -> `vuro-ts-migrate` -> `vuro-frontend` -> `vuro-hir` -> `vuro-mlir-backend` structural check.
 pub fn run_case_structural(case: &FuzzCase) -> Result<StructuralInfo, String> {
     let opts = MigrationOptions { source_name: format!("seed_{}.ts", case.seed), module_path: case.module_path.clone() };
     let mig = migrate_and_verify(&case.ts_source, &opts);
@@ -171,16 +171,16 @@ pub fn run_case_structural(case: &FuzzCase) -> Result<StructuralInfo, String> {
     }
     let ver = mig.verification.as_ref().ok_or("missing migration verification")?;
     if !ver.ok || ver.error_count != 0 || !mig.report.verified {
-        return Err(format!("seed {} ({}) frontend errors ({}):\n{}\n--- .vx ---\n{}", case.seed, case.variant, ver.error_count, ver.diagnostics_summary.join("\n"), mig.vex_source));
+        return Err(format!("seed {} ({}) frontend errors ({}):\n{}\n--- .vuro ---\n{}", case.seed, case.variant, ver.error_count, ver.diagnostics_summary.join("\n"), mig.vuro_source));
     }
     if case.expect_soa_promotion && mig.report.soa_promotions.is_empty() {
         return Err(format!("seed {} ({}) expected Table<T> SoA promotion", case.seed, case.variant));
     }
-    let (hir, mlir) = compile_sources_to_mlir(vec![(format!("seed_{}.vx", case.seed), mig.vex_source.clone())], &EmitOptions::default())
+    let (hir, mlir) = compile_sources_to_mlir(vec![(format!("seed_{}.vuro", case.seed), mig.vuro_source.clone())], &EmitOptions::default())
         .map_err(|e| format!("seed {} HIR/MLIR failed:\n{e}", case.seed))?;
     verify_mlir_syntax(&mlir).map_err(|e| format!("seed {} MLIR verify failed:\n{e}", case.seed))?;
     let (mangled_entry, entry_sig_c) = extract_entry_abi(&hir, &case.entry_fn)?;
-    Ok(StructuralInfo { vex_source: mig.vex_source, mlir_bytes: mlir.len(), soa_promotions: mig.report.soa_promotions.len(), mangled_entry, entry_sig_c })
+    Ok(StructuralInfo { vuro_source: mig.vuro_source, mlir_bytes: mlir.len(), soa_promotions: mig.report.soa_promotions.len(), mangled_entry, entry_sig_c })
 }
 
 fn extract_entry_abi(hir: &HirProgram, entry_fn: &str) -> Result<(String, EntryAbi), String> {
@@ -190,7 +190,7 @@ fn extract_entry_abi(hir: &HirProgram, entry_fn: &str) -> Result<(String, EntryA
     Ok((mangle_fn_name(func), EntryAbi { ret_ty: func.ret_type.clone(), params, struct_col_types }))
 }
 
-/// Runs the full differential fuzzing suite (parallel compile + sequential V8 vs VEX execution).
+/// Runs the full differential fuzzing suite (parallel compile + sequential V8 vs VURO execution).
 pub fn run_suite(cases: &[FuzzCase], config: &RunnerConfig) -> Result<FuzzReceipt, String> {
     let wall_t0 = Instant::now();
     let toolchain = Toolchain::discover().ok();
@@ -199,7 +199,7 @@ pub fn run_suite(cases: &[FuzzCase], config: &RunnerConfig) -> Result<FuzzReceip
         RunnerMode::Structural => false,
         RunnerMode::Native => {
             if toolchain.is_none() { return Err("Native mode requires mlir-opt-20 + clang-20 toolchain".into()); }
-            if node_info.is_none() { return Err("Native mode requires Node.js v22+ (set VEX_NODE)".into()); }
+            if node_info.is_none() { return Err("Native mode requires Node.js v22+ (set VURO_NODE)".into()); }
             true
         }
         RunnerMode::Auto => toolchain.is_some() && node_info.is_some(),
@@ -231,7 +231,7 @@ pub fn run_suite(cases: &[FuzzCase], config: &RunnerConfig) -> Result<FuzzReceip
                     seed: case.seed, family: case.family, variant: case.variant.clone(), output_kind: case.output_kind,
                     is_compute: case.is_compute, structural_ok: true, native_executed: false, parity_ok: true,
                     soa_promotions: info.soa_promotions, mlir_bytes: info.mlir_bytes, compile_ms: slot.compile_ms,
-                    v8_value: None, vex_value: None, abs_err: None, rel_err: None, v8_ms: None, vex_ms: None, speedup: None, error: None,
+                    v8_value: None, vuro_value: None, abs_err: None, rel_err: None, v8_ms: None, vuro_ms: None, speedup: None, error: None,
                 },
                 Err(e) => failed_outcome(case, false, false, slot.compile_ms, e),
             }
@@ -254,8 +254,8 @@ pub fn run_suite(cases: &[FuzzCase], config: &RunnerConfig) -> Result<FuzzReceip
     let end_seed_exclusive = cases.last().map(|c| c.seed + 1).unwrap_or(start_seed);
 
     Ok(FuzzReceipt {
-        schema_version: "vex-diff-fuzz-receipt/v1".into(),
-        execution_mode: if run_native { "native_v8_vs_vex_elf" } else { "structural_ts_vex_hir_mlir" }.into(),
+        schema_version: "vuro-diff-fuzz-receipt/v1".into(),
+        execution_mode: if run_native { "native_v8_vs_vuro_elf" } else { "structural_ts_vuro_hir_mlir" }.into(),
         host_os: env::consts::OS.into(), host_arch: env::consts::ARCH.into(),
         node_version: node_info.map(|(_, v)| v), mlir_opt_path: toolchain.map(|tc| tc.mlir_opt.display().to_string()),
         start_seed, end_seed_exclusive, total_cases: outcomes.len(), passed_cases,
@@ -269,7 +269,7 @@ struct CompiledSlot {
     structural: Result<StructuralInfo, String>,
     compile_ms: f64,
     v8_driver_path: Option<PathBuf>,
-    vex_elf_path: Option<PathBuf>,
+    vuro_elf_path: Option<PathBuf>,
     compile_err: Option<String>,
 }
 
@@ -277,11 +277,11 @@ fn prepare_case(case: &FuzzCase, root: &Path, compile_native: bool) -> CompiledS
     let t0 = Instant::now();
     let structural = run_case_structural(case);
     if !compile_native {
-        return CompiledSlot { structural, compile_ms: t0.elapsed().as_secs_f64() * 1000.0, v8_driver_path: None, vex_elf_path: None, compile_err: None };
+        return CompiledSlot { structural, compile_ms: t0.elapsed().as_secs_f64() * 1000.0, v8_driver_path: None, vuro_elf_path: None, compile_err: None };
     }
     let info = match structural {
         Ok(i) => i,
-        Err(e) => return CompiledSlot { structural: Err(e), compile_ms: t0.elapsed().as_secs_f64() * 1000.0, v8_driver_path: None, vex_elf_path: None, compile_err: None },
+        Err(e) => return CompiledSlot { structural: Err(e), compile_ms: t0.elapsed().as_secs_f64() * 1000.0, v8_driver_path: None, vuro_elf_path: None, compile_err: None },
     };
     let case_dir = root.join(format!("seed_{:04}", case.seed));
     let build_step = (|| -> Result<(PathBuf, PathBuf), String> {
@@ -292,13 +292,13 @@ fn prepare_case(case: &FuzzCase, root: &Path, compile_native: bool) -> CompiledS
         let mut drv = DriverConfig::for_executable(elf_p.clone(), BuildMode::Release, None)?;
         drv.threads = 1;
         drv.extra_c_files = vec![c_p];
-        compile_workspace_parallel(vec![(format!("seed_{}.vx", case.seed), info.vex_source.clone())], &drv)?;
+        compile_workspace_parallel(vec![(format!("seed_{}.vuro", case.seed), info.vuro_source.clone())], &drv)?;
         Ok((drv_p, elf_p))
     })();
     let compile_ms = t0.elapsed().as_secs_f64() * 1000.0;
     match build_step {
-        Ok((drv_p, elf_p)) => CompiledSlot { structural: Ok(info), compile_ms, v8_driver_path: Some(drv_p), vex_elf_path: Some(elf_p), compile_err: None },
-        Err(e) => CompiledSlot { structural: Ok(info), compile_ms, v8_driver_path: None, vex_elf_path: None, compile_err: Some(e) },
+        Ok((drv_p, elf_p)) => CompiledSlot { structural: Ok(info), compile_ms, v8_driver_path: Some(drv_p), vuro_elf_path: Some(elf_p), compile_err: None },
+        Err(e) => CompiledSlot { structural: Ok(info), compile_ms, v8_driver_path: None, vuro_elf_path: None, compile_err: Some(e) },
     }
 }
 
@@ -317,7 +317,7 @@ fn execute_and_compare(case: &FuzzCase, slot: CompiledSlot, node_bin: &Path, f64
         Err(e) => return failed_outcome(case, false, false, slot.compile_ms, e),
     };
     if let Some(err) = slot.compile_err { return failed_outcome(case, true, false, slot.compile_ms, err); }
-    let (Some(driver_path), Some(elf_path)) = (slot.v8_driver_path, slot.vex_elf_path) else {
+    let (Some(driver_path), Some(elf_path)) = (slot.v8_driver_path, slot.vuro_elf_path) else {
         return failed_outcome(case, true, false, slot.compile_ms, "missing compiled artifacts".into());
     };
 
@@ -327,30 +327,30 @@ fn execute_and_compare(case: &FuzzCase, slot: CompiledSlot, node_bin: &Path, f64
         Ok(v) => v,
         Err(e) => return failed_outcome(case, true, true, slot.compile_ms, e),
     };
-    let (vex_val, vex_ms) = match run_oracle_cmd(Command::new(&elf_path), "VEX ELF", case.output_kind) {
+    let (vuro_val, vuro_ms) = match run_oracle_cmd(Command::new(&elf_path), "VURO ELF", case.output_kind) {
         Ok(v) => v,
         Err(e) => return failed_outcome(case, true, true, slot.compile_ms, e),
     };
 
-    let (parity_ok, abs_err, rel_err, err_msg) = match (v8_val, vex_val) {
+    let (parity_ok, abs_err, rel_err, err_msg) = match (v8_val, vuro_val) {
         (DiffValue::Int(a), DiffValue::Int(b)) => {
             let (ok, d) = check_int_parity(a, b);
-            (ok, d as f64, if ok { 0.0 } else { 1.0 }, if ok { None } else { Some(format!("INT mismatch: v8={a}, vex={b}, diff={d}")) })
+            (ok, d as f64, if ok { 0.0 } else { 1.0 }, if ok { None } else { Some(format!("INT mismatch: v8={a}, vuro={b}, diff={d}")) })
         }
         (DiffValue::F64(a), DiffValue::F64(b)) => {
             let (ok, ae, re) = check_f64_parity(a, b, f64_rel_tol);
-            (ok, ae, re, if ok { None } else { Some(format!("F64 mismatch: v8={a:.17e}, vex={b:.17e}, abs={ae:.3e}, rel={re:.3e} > {f64_rel_tol:.1e}")) })
+            (ok, ae, re, if ok { None } else { Some(format!("F64 mismatch: v8={a:.17e}, vuro={b:.17e}, abs={ae:.3e}, rel={re:.3e} > {f64_rel_tol:.1e}")) })
         }
         _ => (false, f64::INFINITY, f64::INFINITY, Some("output kind mismatch".into())),
     };
 
-    let speedup = Some(if vex_ms > 0.0 && v8_ms > 0.0 { v8_ms / vex_ms } else if v8_ms > 0.0 { v8_ms / 1e-6 } else { 1.0 });
+    let speedup = Some(if vuro_ms > 0.0 && v8_ms > 0.0 { v8_ms / vuro_ms } else if v8_ms > 0.0 { v8_ms / 1e-6 } else { 1.0 });
     CaseOutcome {
         seed: case.seed, family: case.family, variant: case.variant.clone(), output_kind: case.output_kind,
         is_compute: case.is_compute, structural_ok: true, native_executed: true, parity_ok,
         soa_promotions: info.soa_promotions, mlir_bytes: info.mlir_bytes, compile_ms: slot.compile_ms,
-        v8_value: Some(v8_val), vex_value: Some(vex_val), abs_err: Some(abs_err), rel_err: Some(rel_err),
-        v8_ms: Some(v8_ms), vex_ms: Some(vex_ms), speedup, error: err_msg,
+        v8_value: Some(v8_val), vuro_value: Some(vuro_val), abs_err: Some(abs_err), rel_err: Some(rel_err),
+        v8_ms: Some(v8_ms), vuro_ms: Some(vuro_ms), speedup, error: err_msg,
     }
 }
 
@@ -358,8 +358,8 @@ fn failed_outcome(case: &FuzzCase, structural_ok: bool, native_executed: bool, c
     CaseOutcome {
         seed: case.seed, family: case.family, variant: case.variant.clone(), output_kind: case.output_kind,
         is_compute: case.is_compute, structural_ok, native_executed, parity_ok: false, soa_promotions: 0,
-        mlir_bytes: 0, compile_ms, v8_value: None, vex_value: None, abs_err: None, rel_err: None,
-        v8_ms: None, vex_ms: None, speedup: None, error: Some(error),
+        mlir_bytes: 0, compile_ms, v8_value: None, vuro_value: None, abs_err: None, rel_err: None,
+        v8_ms: None, vuro_ms: None, speedup: None, error: Some(error),
     }
 }
 
@@ -384,7 +384,7 @@ fn parse_oracle_stdout(stdout: &str, expected: OutputKind) -> Result<(DiffValue,
 }
 
 // ============================================================================
-// Bit-Identical Node.js (V8) & C (VEX ELF) Harness Generators
+// Bit-Identical Node.js (V8) & C (VURO ELF) Harness Generators
 // ============================================================================
 
 fn has_mutated_arg(args: &[InputArg]) -> bool {
@@ -452,7 +452,7 @@ fn generate_v8_driver(case: &FuzzCase) -> String {
 fn c_param_type(ty: &HirType, is_inout: bool) -> Result<&'static str, String> {
     let bp = param_is_by_ptr(ty, is_inout);
     Ok(match ty {
-        HirType::SoaTable(_) => "VexSoaTable *",
+        HirType::SoaTable(_) => "VuroSoaTable *",
         HirType::F64 => if bp { "double *" } else { "double" },
         HirType::F32 => if bp { "float *" } else { "float" },
         HirType::I64 => if bp { "int64_t *" } else { "int64_t" },
@@ -461,8 +461,8 @@ fn c_param_type(ty: &HirType, is_inout: bool) -> Result<&'static str, String> {
         HirType::U32 => if bp { "uint32_t *" } else { "uint32_t" },
         HirType::Bool => if bp { "bool *" } else { "bool" },
         HirType::Slice(i) => match i.as_ref() {
-            HirType::F64 => if bp { "VexSliceF64 *" } else { "VexSliceF64" },
-            HirType::I32 => if bp { "VexSliceI32 *" } else { "VexSliceI32" },
+            HirType::F64 => if bp { "VuroSliceF64 *" } else { "VuroSliceF64" },
+            HirType::I32 => if bp { "VuroSliceI32 *" } else { "VuroSliceI32" },
             o => return Err(format!("unsupported Slice elem: {o:?}")),
         },
         o => return Err(format!("unsupported param type: {o:?}")),
@@ -478,11 +478,11 @@ fn c_ret_type(ty: &HirType) -> Result<&'static str, String> {
     })
 }
 
-fn vex_col_enum_c(ty: &HirType) -> &'static str {
+fn vuro_col_enum_c(ty: &HirType) -> &'static str {
     match ty {
-        HirType::Bool => "VEX_COL_BOOL", HirType::F64 => "VEX_COL_F64", HirType::F32 => "VEX_COL_F32",
-        HirType::I64 => "VEX_COL_I64", HirType::I32 => "VEX_COL_I32", HirType::U64 => "VEX_COL_U64",
-        HirType::U32 => "VEX_COL_U32", _ => "VEX_COL_F64",
+        HirType::Bool => "VURO_COL_BOOL", HirType::F64 => "VURO_COL_F64", HirType::F32 => "VURO_COL_F32",
+        HirType::I64 => "VURO_COL_I64", HirType::I32 => "VURO_COL_I32", HirType::U64 => "VURO_COL_U64",
+        HirType::U32 => "VURO_COL_U32", _ => "VURO_COL_F64",
     }
 }
 
@@ -492,10 +492,10 @@ fn generate_c_harness(case: &FuzzCase, mangled_entry: &str, abi: &EntryAbi) -> R
     }
     let mut o = String::with_capacity(3072);
     o.push_str(
-        "#include <math.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include \"vex_rt.h\"\n\
-         extern uint64_t vex_pal_now_ns(void);\n\
-         typedef struct { double *ptr; int64_t len; } VexSliceF64;\n\
-         typedef struct { int32_t *ptr; int64_t len; } VexSliceI32;\n\
+        "#include <math.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include \"vuro_rt.h\"\n\
+         extern uint64_t vuro_pal_now_ns(void);\n\
+         typedef struct { double *ptr; int64_t len; } VuroSliceF64;\n\
+         typedef struct { int32_t *ptr; int64_t len; } VuroSliceI32;\n\
          typedef struct { uint32_t state; } SplitMix32;\n\
          static inline uint32_t rng_next_u32(SplitMix32 *r) { r->state += 0x9e3779b9u; uint32_t z = r->state; z = (z ^ (z >> 16)) * 0x85ebca6bu; z = (z ^ (z >> 13)) * 0xc2b2ae35u; return z ^ (z >> 16); }\n\
          static inline double rng_next_float(SplitMix32 *r) { return (double)(rng_next_u32(r) >> 8) * (1.0 / 16777216.0); }\n"
@@ -508,11 +508,11 @@ fn generate_c_harness(case: &FuzzCase, mangled_entry: &str, abi: &EntryAbi) -> R
     for (idx, arg) in case.args.iter().enumerate() {
         match arg {
             InputArg::Table { len, cols, .. } => {
-                pop_params.push(format!("VexSoaTable *arg{idx}"));
+                pop_params.push(format!("VuroSoaTable *arg{idx}"));
                 if *len > 0 {
                     for (ci, c) in cols.iter().enumerate() {
                         let decl = if matches!(c.kind, ColDataKind::Bool(_)) { format!("uint8_t *a{idx}_c{ci} = (uint8_t *)") } else { format!("double *a{idx}_c{ci} = (double *)") };
-                        let _ = writeln!(pop_body, "    {decl}vex_soa_table_col_ptr(arg{idx}, {ci});");
+                        let _ = writeln!(pop_body, "    {decl}vuro_soa_table_col_ptr(arg{idx}, {ci});");
                     }
                     let _ = writeln!(pop_body, "    for (size_t i = 0; i < {len}u; i++) {{");
                     for (ci, c) in cols.iter().enumerate() {
@@ -549,24 +549,24 @@ fn generate_c_harness(case: &FuzzCase, mangled_entry: &str, abi: &EntryAbi) -> R
         match arg {
             InputArg::Table { struct_name, len, cols, .. } => {
                 let ce: Vec<&str> = abi.struct_col_types.get(struct_name)
-                    .map(|v| v.iter().map(vex_col_enum_c).collect())
-                    .unwrap_or_else(|| cols.iter().map(|c| if matches!(c.kind, ColDataKind::Bool(_)) { "VEX_COL_BOOL" } else { "VEX_COL_F64" }).collect());
+                    .map(|v| v.iter().map(vuro_col_enum_c).collect())
+                    .unwrap_or_else(|| cols.iter().map(|c| if matches!(c.kind, ColDataKind::Bool(_)) { "VURO_COL_BOOL" } else { "VURO_COL_F64" }).collect());
                 let _ = writeln!(o, "    const uint32_t sch_{idx}[{}] = {{ {} }};", ce.len(), ce.join(", "));
-                let _ = writeln!(o, "    VexSoaTable *arg{idx} = vex_soa_table_create(sch_{idx}, {}u, {len}u);", ce.len());
-                let _ = writeln!(o, "    if (!arg{idx} || !vex_soa_table_resize(arg{idx}, {len}u)) return 1;");
+                let _ = writeln!(o, "    VuroSoaTable *arg{idx} = vuro_soa_table_create(sch_{idx}, {}u, {len}u);", ce.len());
+                let _ = writeln!(o, "    if (!arg{idx} || !vuro_soa_table_resize(arg{idx}, {len}u)) return 1;");
                 pop_args.push(format!("arg{idx}")); call_args.push(format!("arg{idx}"));
-                let _ = writeln!(cleanup, "    vex_soa_table_destroy(arg{idx});");
+                let _ = writeln!(cleanup, "    vuro_soa_table_destroy(arg{idx});");
             }
             InputArg::SliceF64 { len, .. } => {
-                let _ = writeln!(o, "    double *arg{idx}_buf = vex_soa_alloc_col_f64({len}u); if (!arg{idx}_buf) return 1;");
-                let _ = writeln!(o, "    VexSliceF64 arg{idx} = {{ arg{idx}_buf, (int64_t){len}u }};");
+                let _ = writeln!(o, "    double *arg{idx}_buf = vuro_soa_alloc_col_f64({len}u); if (!arg{idx}_buf) return 1;");
+                let _ = writeln!(o, "    VuroSliceF64 arg{idx} = {{ arg{idx}_buf, (int64_t){len}u }};");
                 pop_args.push(format!("arg{idx}_buf"));
                 call_args.push(if bp { format!("&arg{idx}") } else { format!("arg{idx}") });
-                let _ = writeln!(cleanup, "    vex_soa_free_col(arg{idx}_buf);");
+                let _ = writeln!(cleanup, "    vuro_soa_free_col(arg{idx}_buf);");
             }
             InputArg::SliceI32 { init_vals, result_slot, .. } => {
                 let n = init_vals.len().max(1);
-                let _ = writeln!(o, "    int32_t arg{idx}_buf[{n}]; VexSliceI32 arg{idx} = {{ arg{idx}_buf, (int64_t){n} }};");
+                let _ = writeln!(o, "    int32_t arg{idx}_buf[{n}]; VuroSliceI32 arg{idx} = {{ arg{idx}_buf, (int64_t){n} }};");
                 pop_args.push(format!("arg{idx}_buf"));
                 call_args.push(if bp { format!("&arg{idx}") } else { format!("arg{idx}") });
                 if let Some(s) = result_slot { res_slot = Some((idx, *s)); }
@@ -593,10 +593,10 @@ fn generate_c_harness(case: &FuzzCase, mangled_entry: &str, abi: &EntryAbi) -> R
     let _ = writeln!(o, "    {res_decl}\n    {pop_stmt}");
     if let Some((ai, slot)) = res_slot {
         let _ = writeln!(o, "    for (int w = 0; w < 2; w++) {{\n{repop}        {call}; result = arg{ai}_buf[{slot}];\n    }}");
-        let _ = writeln!(o, "    double best_ms = 1e30;\n    for (int r = 0; r < {}; r++) {{\n{repop}        uint64_t t0 = vex_pal_now_ns(); {call}; uint64_t t1 = vex_pal_now_ns(); result = arg{ai}_buf[{slot}]; double ms = (double)(t1 - t0) * 1e-6; if (ms < best_ms) best_ms = ms;\n    }}", case.runs);
+        let _ = writeln!(o, "    double best_ms = 1e30;\n    for (int r = 0; r < {}; r++) {{\n{repop}        uint64_t t0 = vuro_pal_now_ns(); {call}; uint64_t t1 = vuro_pal_now_ns(); result = arg{ai}_buf[{slot}]; double ms = (double)(t1 - t0) * 1e-6; if (ms < best_ms) best_ms = ms;\n    }}", case.runs);
     } else {
         let _ = writeln!(o, "    for (int w = 0; w < 2; w++) {{\n{repop}        result = {call};\n    }}");
-        let _ = writeln!(o, "    double best_ms = 1e30;\n    for (int r = 0; r < {}; r++) {{\n{repop}        uint64_t t0 = vex_pal_now_ns(); result = {call}; uint64_t t1 = vex_pal_now_ns(); double ms = (double)(t1 - t0) * 1e-6; if (ms < best_ms) best_ms = ms;\n    }}", case.runs);
+        let _ = writeln!(o, "    double best_ms = 1e30;\n    for (int r = 0; r < {}; r++) {{\n{repop}        uint64_t t0 = vuro_pal_now_ns(); result = {call}; uint64_t t1 = vuro_pal_now_ns(); double ms = (double)(t1 - t0) * 1e-6; if (ms < best_ms) best_ms = ms;\n    }}", case.runs);
     }
     match (&abi.ret_ty, res_slot) {
         (HirType::Void, Some(_)) | (HirType::I32, _) | (HirType::I64, _) => {
@@ -624,11 +624,11 @@ fn geomean(vals: &[f64]) -> f64 {
 
 fn compute_speedup_stats(outcomes: &[CaseOutcome]) -> SpeedupStats {
     let mut speedups = Vec::new();
-    let (mut total_v8, mut total_vex) = (0.0, 0.0);
+    let (mut total_v8, mut total_vuro) = (0.0, 0.0);
     for o in outcomes {
         if o.is_compute && o.native_executed && o.parity_ok {
-            if let (Some(v8), Some(vx), Some(sp)) = (o.v8_ms, o.vex_ms, o.speedup) {
-                speedups.push(sp); total_v8 += v8; total_vex += vx;
+            if let (Some(v8), Some(vx), Some(sp)) = (o.v8_ms, o.vuro_ms, o.speedup) {
+                speedups.push(sp); total_v8 += v8; total_vuro += vx;
             }
         }
     }
@@ -639,7 +639,7 @@ fn compute_speedup_stats(outcomes: &[CaseOutcome]) -> SpeedupStats {
     SpeedupStats {
         compute_cases: n, median_speedup: median, geomean_speedup: geomean(&speedups),
         mean_speedup: speedups.iter().sum::<f64>() / n as f64, min_speedup: speedups[0],
-        max_speedup: speedups[n - 1], total_v8_ms: total_v8, total_vex_ms: total_vex,
+        max_speedup: speedups[n - 1], total_v8_ms: total_v8, total_vuro_ms: total_vuro,
     }
 }
 
@@ -669,7 +669,7 @@ impl FuzzReceipt {
         let _ = writeln!(o, "{{\n  \"schema_version\": {},\n  \"execution_mode\": {},\n  \"host_os\": {},\n  \"host_arch\": {},", json_str(&self.schema_version), json_str(&self.execution_mode), json_str(&self.host_os), json_str(&self.host_arch));
         let _ = writeln!(o, "  \"node_version\": {},\n  \"mlir_opt_path\": {},\n  \"seed_range\": [{}, {}],", json_opt_str(self.node_version.as_deref()), json_opt_str(self.mlir_opt_path.as_deref()), self.start_seed, self.end_seed_exclusive);
         let _ = writeln!(o, "  \"total_cases\": {},\n  \"passed_cases\": {},\n  \"mismatch_count\": {},\n  \"f64_rel_tol\": {:.1e},\n  \"total_wall_ms\": {:.2},", self.total_cases, self.passed_cases, self.mismatch_count, self.f64_rel_tol, self.total_wall_ms);
-        let _ = writeln!(o, "  \"speedup_summary\": {{\n    \"compute_cases\": {}, \"median_speedup\": {:.4}, \"geomean_speedup\": {:.4}, \"mean_speedup\": {:.4}, \"min_speedup\": {:.4}, \"max_speedup\": {:.4}, \"total_v8_ms\": {:.4}, \"total_vex_ms\": {:.4}\n  }},", sp.compute_cases, sp.median_speedup, sp.geomean_speedup, sp.mean_speedup, sp.min_speedup, sp.max_speedup, sp.total_v8_ms, sp.total_vex_ms);
+        let _ = writeln!(o, "  \"speedup_summary\": {{\n    \"compute_cases\": {}, \"median_speedup\": {:.4}, \"geomean_speedup\": {:.4}, \"mean_speedup\": {:.4}, \"min_speedup\": {:.4}, \"max_speedup\": {:.4}, \"total_v8_ms\": {:.4}, \"total_vuro_ms\": {:.4}\n  }},", sp.compute_cases, sp.median_speedup, sp.geomean_speedup, sp.mean_speedup, sp.min_speedup, sp.max_speedup, sp.total_v8_ms, sp.total_vuro_ms);
         o.push_str("  \"family_counts\": {");
         for (i, (k, v)) in self.family_counts.iter().enumerate() { let _ = write!(o, "{}{}: {}", if i > 0 { ", " } else { "" }, json_str(k), v); }
         o.push_str("},\n  \"family_geomean_speedup\": {");
@@ -679,12 +679,12 @@ impl FuzzReceipt {
             let comma = if i + 1 < self.outcomes.len() { "," } else { "" };
             let _ = writeln!(
                 o,
-                "    {{\"seed\": {}, \"family\": {}, \"variant\": {}, \"output_kind\": {}, \"is_compute\": {}, \"structural_ok\": {}, \"native_executed\": {}, \"parity_ok\": {}, \"soa_promotions\": {}, \"mlir_bytes\": {}, \"compile_ms\": {:.2}, \"v8_value\": {}, \"vex_value\": {}, \"abs_err\": {}, \"rel_err\": {}, \"v8_ms\": {}, \"vex_ms\": {}, \"speedup\": {}, \"error\": {}}}{}",
+                "    {{\"seed\": {}, \"family\": {}, \"variant\": {}, \"output_kind\": {}, \"is_compute\": {}, \"structural_ok\": {}, \"native_executed\": {}, \"parity_ok\": {}, \"soa_promotions\": {}, \"mlir_bytes\": {}, \"compile_ms\": {:.2}, \"v8_value\": {}, \"vuro_value\": {}, \"abs_err\": {}, \"rel_err\": {}, \"v8_ms\": {}, \"vuro_ms\": {}, \"speedup\": {}, \"error\": {}}}{}",
                 c.seed, json_str(c.family.as_str()), json_str(&c.variant), json_str(c.output_kind.as_str()), c.is_compute,
                 c.structural_ok, c.native_executed, c.parity_ok, c.soa_promotions, c.mlir_bytes, c.compile_ms,
                 json_opt_str(c.v8_value.as_ref().map(|v| v.display_str()).as_deref()),
-                json_opt_str(c.vex_value.as_ref().map(|v| v.display_str()).as_deref()),
-                json_opt_sci(c.abs_err), json_opt_sci(c.rel_err), json_opt_f64(c.v8_ms), json_opt_f64(c.vex_ms),
+                json_opt_str(c.vuro_value.as_ref().map(|v| v.display_str()).as_deref()),
+                json_opt_sci(c.abs_err), json_opt_sci(c.rel_err), json_opt_f64(c.v8_ms), json_opt_f64(c.vuro_ms),
                 json_opt_f64(c.speedup), json_opt_str(c.error.as_deref()), comma
             );
         }
@@ -696,7 +696,7 @@ impl FuzzReceipt {
 fn make_temp_dir(tag: &str) -> Result<PathBuf, String> {
     static SEQ: AtomicUsize = AtomicUsize::new(0);
     let base = if Path::new("/dev/shm").is_dir() { PathBuf::from("/dev/shm") } else { env::temp_dir() };
-    let dir = base.join(format!("vex_{tag}_{}_{}", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
+    let dir = base.join(format!("vuro_{tag}_{}_{}", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
     fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
     Ok(dir)
 }

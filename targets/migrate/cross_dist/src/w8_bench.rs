@@ -1,6 +1,6 @@
 //! `W8` 100k-LOC Self-Compilation Benchmark & Statistical Receipt Verifier (`N=7` Trials).
 //!
-//! Executes fresh `vex bench-w8` subprocesses in Dev (`-O0`) and Release (`-O3 -flto=thin`) modes
+//! Executes fresh `vuro bench-w8` subprocesses in Dev (`-O0`) and Release (`-O3 -flto=thin`) modes
 //! (100 modules, 100,828 LOC, 5,800 fns), computes sample mean, SD, and Student's t 95% CI,
 //! asserts Dev upper 95% CI `< 1.5s` and Release upper 95% CI `< 6.0s`, and writes
 //! `w8_cross_receipt_sansha249.json`.
@@ -11,7 +11,7 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use vex_mlir_backend::TargetConfig;
+use vuro_mlir_backend::TargetConfig;
 
 use crate::{atomic_write_file, json_escape};
 
@@ -25,7 +25,7 @@ pub struct W8BenchConfig {
     pub modules: usize,
     pub target_loc: usize,
     pub threads: Option<usize>,
-    pub vex_bin: Option<PathBuf>,
+    pub vuro_bin: Option<PathBuf>,
     pub out_path: PathBuf,
     pub dev_budget_s: f64,
     pub release_budget_s: f64,
@@ -34,7 +34,7 @@ pub struct W8BenchConfig {
 impl Default for W8BenchConfig {
     fn default() -> Self {
         Self {
-            trials: 7, modules: 100, target_loc: 100_000, threads: None, vex_bin: None,
+            trials: 7, modules: 100, target_loc: 100_000, threads: None, vuro_bin: None,
             out_path: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("w8_cross_receipt_sansha249.json"),
             dev_budget_s: W8_DEV_BUDGET_S, release_budget_s: W8_RELEASE_BUDGET_S,
         }
@@ -116,29 +116,29 @@ pub fn compute_mode_stats(mode: &str, trials: &[W8Trial], budget_s: f64) -> Resu
     })
 }
 
-pub fn discover_vex_bin(explicit: Option<&Path>) -> Result<PathBuf, String> {
+pub fn discover_vuro_bin(explicit: Option<&Path>) -> Result<PathBuf, String> {
     if let Some(p) = explicit {
-        return p.is_file().then(|| p.to_path_buf()).ok_or_else(|| format!("missing --vex-bin {}", p.display()));
+        return p.is_file().then(|| p.to_path_buf()).ok_or_else(|| format!("missing --vuro-bin {}", p.display()));
     }
-    if let Ok(v) = env::var("VEX_BIN") {
+    if let Ok(v) = env::var("VURO_BIN") {
         let p = PathBuf::from(v.trim());
         if p.is_file() { return Ok(p); }
     }
-    let mut cands = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../platform/mlir_backend/target/release/vex")];
-    if let Ok(h) = env::var("HOME") { cands.push(PathBuf::from(h).join("vex-work/platform/mlir_backend/target/release/vex")); }
+    let mut cands = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../platform/mlir_backend/target/release/vuro")];
+    if let Ok(h) = env::var("HOME") { cands.push(PathBuf::from(h).join("vuro-work/platform/mlir_backend/target/release/vuro")); }
     cands.into_iter().find(|p| p.is_file())
-        .ok_or_else(|| "could not locate release `vex` binary (pass --vex-bin)".into())
+        .ok_or_else(|| "could not locate release `vuro` binary (pass --vuro-bin)".into())
 }
 
 pub fn run_w8_benchmark(cfg: &W8BenchConfig) -> Result<W8Receipt, String> {
     if cfg.trials < 2 { return Err("W8 statistical receipt requires >= 2 trials (default N=7)".into()); }
-    let vex_bin = discover_vex_bin(cfg.vex_bin.as_deref())?;
-    let threads = cfg.threads.unwrap_or_else(|| vex_pal::sync::cpu_count().max(1));
+    let vuro_bin = discover_vuro_bin(cfg.vuro_bin.as_deref())?;
+    let threads = cfg.threads.unwrap_or_else(|| vuro_pal::sync::cpu_count().max(1));
 
     let mut dev_trials = Vec::with_capacity(cfg.trials);
-    for i in 1..=cfg.trials { dev_trials.push(run_trial(&vex_bin, false, cfg.modules, cfg.target_loc, threads, i)?); }
+    for i in 1..=cfg.trials { dev_trials.push(run_trial(&vuro_bin, false, cfg.modules, cfg.target_loc, threads, i)?); }
     let mut release_trials = Vec::with_capacity(cfg.trials);
-    for i in 1..=cfg.trials { release_trials.push(run_trial(&vex_bin, true, cfg.modules, cfg.target_loc, threads, i)?); }
+    for i in 1..=cfg.trials { release_trials.push(run_trial(&vuro_bin, true, cfg.modules, cfg.target_loc, threads, i)?); }
 
     let dev_stats = compute_mode_stats("dev", &dev_trials, cfg.dev_budget_s)?;
     let release_stats = compute_mode_stats("release", &release_trials, cfg.release_budget_s)?;
@@ -146,7 +146,7 @@ pub fn run_w8_benchmark(cfg: &W8BenchConfig) -> Result<W8Receipt, String> {
     if first.loc < W8_MIN_LOC { return Err(format!("W8 LOC {} < {W8_MIN_LOC}", first.loc)); }
 
     let receipt = W8Receipt {
-        schema_version: "vex-w8-cross-receipt/v1".into(),
+        schema_version: "vuro-w8-cross-receipt/v1".into(),
         host: first_line("hostname", &[]).unwrap_or_else(|| "sansha-249".into()),
         host_triple: TargetConfig::host_triple().into(),
         cpu_threads: threads,
@@ -168,12 +168,12 @@ pub fn run_w8_benchmark(cfg: &W8BenchConfig) -> Result<W8Receipt, String> {
     Ok(receipt)
 }
 
-fn run_trial(vex: &Path, rel: bool, modules: usize, loc: usize, threads: usize, idx: usize) -> Result<W8Trial, String> {
-    let out = Command::new(vex)
+fn run_trial(vuro: &Path, rel: bool, modules: usize, loc: usize, threads: usize, idx: usize) -> Result<W8Trial, String> {
+    let out = Command::new(vuro)
         .args(["bench-w8", if rel { "--release" } else { "--dev" }, "--modules", &modules.to_string(), "--loc", &loc.to_string(), "--threads", &threads.to_string()])
-        .output().map_err(|e| format!("spawn {}: {e}", vex.display()))?;
+        .output().map_err(|e| format!("spawn {}: {e}", vuro.display()))?;
     if !out.status.success() {
-        return Err(format!("vex bench-w8 trial #{idx} (rel={rel}) failed:\n{}", String::from_utf8_lossy(&out.stderr)));
+        return Err(format!("vuro bench-w8 trial #{idx} (rel={rel}) failed:\n{}", String::from_utf8_lossy(&out.stderr)));
     }
     parse_w8_stdout(&String::from_utf8_lossy(&out.stdout), idx)
 }

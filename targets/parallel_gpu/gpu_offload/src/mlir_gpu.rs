@@ -1,7 +1,7 @@
 //! Real MLIR 20.1.2 `gpu` Dialect Emitter & Dual-Target Lowering Driver (`C-MLIR` Rules 7 & 8).
 //!
 //! Emits target-neutral `gpu.module` / `gpu.func ... kernel` (plus host `gpu.launch` IR for
-//! `--gpu-kernel-outlining`) from `GpuModuleIr` / `vex_hir::HirProgram`, and drives pinned
+//! `--gpu-kernel-outlining`) from `GpuModuleIr` / `vuro_hir::HirProgram`, and drives pinned
 //! LLVM/MLIR 20.1.2 tools to produce:
 //! 1. **CUDA NVVM -> LLVM NVPTX IR -> PTX (`sm_86`)** via `mlir-opt-20`, `mlir-translate-20`, `llc-20`, `ptxas`.
 //! 2. **Vulkan SPIR-V (`spirv.module` -> `.spv` binary `0x07230203`)** via `mlir-opt-20`, `mlir-translate-20`.
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use vex_hir::{HirBinOp, HirUnaryOp, ReductionKind};
+use vuro_hir::{HirBinOp, HirUnaryOp, ReductionKind};
 
 use crate::kernel_ir::{GpuBlock, GpuExpr, GpuKernelIr, GpuModuleIr, GpuScalarType, GpuStmt};
 
@@ -97,7 +97,7 @@ pub fn emit_dual_target_gpu_mlir(module: &GpuModuleIr) -> String {
     let mut out = String::with_capacity(4096);
     writeln!(
         out,
-        "// VEX Unified Heterogeneous GPU MLIR 20.1.2 (NVVM/PTX sm_86 + Vulkan SPIR-V)"
+        "// VURO Unified Heterogeneous GPU MLIR 20.1.2 (NVVM/PTX sm_86 + Vulkan SPIR-V)"
     )
     .unwrap();
     writeln!(out, "module attributes {{").unwrap();
@@ -128,7 +128,7 @@ pub fn emit_dual_target_gpu_mlir(module: &GpuModuleIr) -> String {
 /// Emits host `func.func` + `gpu.launch` MLIR for real `--gpu-kernel-outlining` lowering (`C-MLIR` Rule 7).
 pub fn emit_gpu_launch_mlir(module: &GpuModuleIr) -> String {
     let mut out = String::with_capacity(4096);
-    writeln!(out, "// VEX Explicit Parallel gpu.launch MLIR (input to --gpu-kernel-outlining)").unwrap();
+    writeln!(out, "// VURO Explicit Parallel gpu.launch MLIR (input to --gpu-kernel-outlining)").unwrap();
     writeln!(out, "module {{").unwrap();
 
     for k in &module.kernels {
@@ -717,7 +717,7 @@ fn find_tool(candidates: &[&str]) -> Option<PathBuf> {
 
 fn make_temp_dir(tag: &str) -> Result<PathBuf, String> {
     let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("vex_gpu_{tag}_{}_{seq}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vuro_gpu_{tag}_{}_{seq}", std::process::id()));
     fs::create_dir_all(&dir).map_err(|e| format!("create temp dir {}: {e}", dir.display()))?;
     Ok(dir)
 }

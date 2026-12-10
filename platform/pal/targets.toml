@@ -1,5 +1,5 @@
-# VEX Cross-OS Target Matrix for sansha-249 (LLVM 20 / clang-20 + lld)
-# Governs cross-compilation of platform/pal (libvex_pal.a) and MLIR-lowered VEX binaries.
+# VURO Cross-OS Target Matrix for sansha-249 (LLVM 20 / clang-20 + lld)
+# Governs cross-compilation of platform/pal (libvuro_pal.a) and MLIR-lowered VURO binaries.
 
 [toolchain]
 host = "sansha-249"
@@ -26,7 +26,7 @@ clang_native_host_flags = ["-march=native", "-mavx512f", "-mavx512vl", "-mavx512
 linker_driver = "ld.lld"
 linker_path = "/usr/lib/llvm-20/bin/ld.lld"
 linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-Wl,--as-needed", "-luring", "-lpthread", "-ldl"]
-sysroot_env = "VEX_SYSROOT_LINUX_X86_64"
+sysroot_env = "VURO_SYSROOT_LINUX_X86_64"
 static_lib_ext = "a"
 exe_ext = ""
 
@@ -44,7 +44,7 @@ clang_flags = ["-target", "aarch64-unknown-linux-gnu", "-mcpu=generic", "-O3", "
 linker_driver = "ld.lld"
 linker_path = "/usr/lib/llvm-20/bin/ld.lld"
 linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-Wl,--as-needed", "-luring", "-lpthread", "-ldl"]
-sysroot_env = "VEX_SYSROOT_LINUX_AARCH64"
+sysroot_env = "VURO_SYSROOT_LINUX_AARCH64"
 static_lib_ext = "a"
 exe_ext = ""
 
@@ -62,7 +62,7 @@ clang_flags = ["-target", "riscv64-unknown-linux-gnu", "-march=rv64gc", "-mabi=l
 linker_driver = "ld.lld"
 linker_path = "/usr/lib/llvm-20/bin/ld.lld"
 linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-Wl,--as-needed", "-luring", "-lpthread", "-ldl"]
-sysroot_env = "VEX_SYSROOT_LINUX_RISCV64"
+sysroot_env = "VURO_SYSROOT_LINUX_RISCV64"
 static_lib_ext = "a"
 exe_ext = ""
 
@@ -80,7 +80,7 @@ clang_flags = ["-target", "x86_64-pc-windows-gnu", "-march=x86-64-v2", "-O3"]
 linker_driver = "lld-link"
 linker_path = "/usr/lib/llvm-20/bin/lld-link"
 linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-lkernel32", "-lsynchronization", "-lbcrypt"]
-sysroot_env = "VEX_SYSROOT_WINDOWS_X86_64"
+sysroot_env = "VURO_SYSROOT_WINDOWS_X86_64"
 static_lib_ext = "a"
 exe_ext = ".exe"
 
@@ -98,7 +98,7 @@ clang_flags = ["-target", "aarch64-apple-darwin", "-mcpu=apple-m1", "-O3", "-fPI
 linker_driver = "ld64.lld"
 linker_path = "/usr/lib/llvm-20/bin/ld64.lld"
 linker_flags = ["-fuse-ld=lld", "-Wl,-dead_strip", "-lSystem"]
-sysroot_env = "VEX_SYSROOT_MACOS_SDK"
+sysroot_env = "VURO_SYSROOT_MACOS_SDK"
 static_lib_ext = "a"
 exe_ext = ""
 
@@ -116,7 +116,7 @@ clang_flags = ["-target", "aarch64-apple-ios16.0", "-mcpu=apple-a14", "-O3", "-f
 linker_driver = "ld64.lld"
 linker_path = "/usr/lib/llvm-20/bin/ld64.lld"
 linker_flags = ["-fuse-ld=lld", "-Wl,-dead_strip", "-lSystem"]
-sysroot_env = "VEX_SYSROOT_IOS_SDK"
+sysroot_env = "VURO_SYSROOT_IOS_SDK"
 static_lib_ext = "a"
 exe_ext = ""
 
@@ -134,7 +134,7 @@ clang_flags = ["-target", "aarch64-linux-android31", "-O3", "-fPIC"]
 linker_driver = "ld.lld"
 linker_path = "/usr/lib/llvm-20/bin/ld.lld"
 linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-llog", "-ldl"]
-sysroot_env = "VEX_SYSROOT_ANDROID_NDK"
+sysroot_env = "VURO_SYSROOT_ANDROID_NDK"
 static_lib_ext = "a"
 exe_ext = ""
 
@@ -152,6 +152,6 @@ clang_flags = ["-target", "wasm32-wasip2", "-O3", "-msimd128"]
 linker_driver = "wasm-ld"
 linker_path = "/usr/lib/llvm-20/bin/wasm-ld"
 linker_flags = ["-fuse-ld=lld", "-Wl,--gc-sections", "-Wl,--strip-debug"]
-sysroot_env = "VEX_SYSROOT_WASI_SDK"
+sysroot_env = "VURO_SYSROOT_WASI_SDK"
 static_lib_ext = "a"
 exe_ext = ".wasm"

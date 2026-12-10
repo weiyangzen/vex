@@ -6,31 +6,31 @@ use std::mem::size_of;
 use std::ptr;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use vex_runtime_mem::{align_up, CACHE_LINE_ALIGN};
+use vuro_runtime_mem::{align_up, CACHE_LINE_ALIGN};
 
 use crate::arena_slab::{SharedArenaSlab, SlabError, SlabTicket};
 use crate::crc32::crc32_ieee;
 use crate::shm::{ShmError, ShmRegion};
 use crate::{
-    VexFrameDesc, VexShmRingHdr, VEX_CAP_RING_DEFAULT, VEX_CAP_RING_RECV, VEX_CAP_RING_SEND,
-    VEX_CAP_SLAB_ALLOC, VEX_CHANNEL_CLOSED, VEX_CHANNEL_OPEN, VEX_FRAME_FLAG_CRC32,
-    VEX_FRAME_FLAG_INLINE, VEX_FRAME_FLAG_LEASE_REF, VEX_FRAME_FLAG_SLAB_SLOT,
-    VEX_FRAME_INLINE_CAP, VEX_HOST_ABI_V2_VERSION, VEX_RING_FLAG_CRC32,
-    VEX_RING_FLAG_ZERO_COPY_SLAB, VEX_RING_MODE_MPSC, VEX_RING_MODE_SPSC, VEX_SHM_RING_MAGIC,
-    VEX_SLAB_SLOT_NONE, VEX_SLAB_STATE_ALLOCATED, VEX_SLAB_STATE_PUBLISHED,
+    VuroFrameDesc, VuroShmRingHdr, VURO_CAP_RING_DEFAULT, VURO_CAP_RING_RECV, VURO_CAP_RING_SEND,
+    VURO_CAP_SLAB_ALLOC, VURO_CHANNEL_CLOSED, VURO_CHANNEL_OPEN, VURO_FRAME_FLAG_CRC32,
+    VURO_FRAME_FLAG_INLINE, VURO_FRAME_FLAG_LEASE_REF, VURO_FRAME_FLAG_SLAB_SLOT,
+    VURO_FRAME_INLINE_CAP, VURO_HOST_ABI_V2_VERSION, VURO_RING_FLAG_CRC32,
+    VURO_RING_FLAG_ZERO_COPY_SLAB, VURO_RING_MODE_MPSC, VURO_RING_MODE_SPSC, VURO_SHM_RING_MAGIC,
+    VURO_SLAB_SLOT_NONE, VURO_SLAB_STATE_ALLOCATED, VURO_SLAB_STATE_PUBLISHED,
 };
 
 #[repr(u16)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RingMode {
-    Spsc = VEX_RING_MODE_SPSC,
-    Mpsc = VEX_RING_MODE_MPSC,
+    Spsc = VURO_RING_MODE_SPSC,
+    Mpsc = VURO_RING_MODE_MPSC,
 }
 
 impl RingMode {
     #[inline]
     pub const fn from_u16(v: u16) -> Option<Self> {
-        match v { VEX_RING_MODE_SPSC => Some(Self::Spsc), VEX_RING_MODE_MPSC => Some(Self::Mpsc), _ => None }
+        match v { VURO_RING_MODE_SPSC => Some(Self::Spsc), VURO_RING_MODE_MPSC => Some(Self::Mpsc), _ => None }
     }
 }
 
@@ -46,10 +46,10 @@ pub struct RingConfig {
 
 impl RingConfig {
     pub const fn spsc_default(ring_capacity: u32, slab_slot_size: u32, enable_crc32: bool) -> Self {
-        Self { mode: RingMode::Spsc, ring_capacity, slab_slot_count: ring_capacity * 2, slab_slot_size, enable_crc32, capabilities: VEX_CAP_RING_DEFAULT }
+        Self { mode: RingMode::Spsc, ring_capacity, slab_slot_count: ring_capacity * 2, slab_slot_size, enable_crc32, capabilities: VURO_CAP_RING_DEFAULT }
     }
     pub const fn mpsc_default(ring_capacity: u32, slab_slot_size: u32, enable_crc32: bool) -> Self {
-        Self { mode: RingMode::Mpsc, ring_capacity, slab_slot_count: ring_capacity * 2, slab_slot_size, enable_crc32, capabilities: VEX_CAP_RING_DEFAULT }
+        Self { mode: RingMode::Mpsc, ring_capacity, slab_slot_count: ring_capacity * 2, slab_slot_size, enable_crc32, capabilities: VURO_CAP_RING_DEFAULT }
     }
 }
 
@@ -99,8 +99,8 @@ pub fn compute_ring_layout(ring_capacity: u32, slab_slot_count: u32, slab_slot_s
         u32::try_from(s).map_err(|_| RingError::InvalidConfig("slab_slot_size exceeds u32::MAX"))?
     };
 
-    let desc_offset = size_of::<VexShmRingHdr>();
-    let desc_bytes = (ring_capacity as usize).checked_mul(size_of::<VexFrameDesc>()).ok_or(RingError::InvalidConfig("desc overflow"))?;
+    let desc_offset = size_of::<VuroShmRingHdr>();
+    let desc_bytes = (ring_capacity as usize).checked_mul(size_of::<VuroFrameDesc>()).ok_or(RingError::InvalidConfig("desc overflow"))?;
     let slab_ctrl_offset = align_up(desc_offset.checked_add(desc_bytes).ok_or(RingError::InvalidConfig("ctrl overflow"))?, CACHE_LINE_ALIGN)
         .ok_or(RingError::InvalidConfig("ctrl align overflow"))?;
     let ctrl_bytes = (slab_slot_count as usize).checked_mul(size_of::<AtomicU64>()).ok_or(RingError::InvalidConfig("ctrl bytes overflow"))?;
@@ -114,8 +114,8 @@ pub fn compute_ring_layout(ring_capacity: u32, slab_slot_count: u32, slab_slot_s
 }
 
 pub struct ShmRing<'a> {
-    hdr: &'a VexShmRingHdr,
-    descs: &'a [VexFrameDesc],
+    hdr: &'a VuroShmRingHdr,
+    descs: &'a [VuroFrameDesc],
     slab: SharedArenaSlab<'a>,
     mode: RingMode,
     caller_caps: u32,
@@ -125,13 +125,13 @@ impl<'a> ShmRing<'a> {
     pub fn init_in_shm(shm: &'a ShmRegion, ring_offset: usize, cfg: RingConfig) -> Result<Self, RingError> {
         let layout = compute_ring_layout(cfg.ring_capacity, cfg.slab_slot_count, cfg.slab_slot_size)?;
         let base = shm.validate_range(ring_offset, layout.total_bytes, CACHE_LINE_ALIGN)?;
-        let init_flags = (if cfg.enable_crc32 { VEX_RING_FLAG_CRC32 } else { 0 })
-            | (if cfg.slab_slot_count > 0 { VEX_RING_FLAG_ZERO_COPY_SLAB } else { 0 });
+        let init_flags = (if cfg.enable_crc32 { VURO_RING_FLAG_CRC32 } else { 0 })
+            | (if cfg.slab_slot_count > 0 { VURO_RING_FLAG_ZERO_COPY_SLAB } else { 0 });
 
         unsafe {
             ptr::write_bytes(base, 0, layout.total_bytes);
-            let h = &mut *(base as *mut VexShmRingHdr);
-            h.abi_version = VEX_HOST_ABI_V2_VERSION;
+            let h = &mut *(base as *mut VuroShmRingHdr);
+            h.abi_version = VURO_HOST_ABI_V2_VERSION;
             h.mode = cfg.mode as u16;
             h.capabilities = cfg.capabilities;
             h.init_flags = init_flags;
@@ -142,13 +142,13 @@ impl<'a> ShmRing<'a> {
             h.slab_ctrl_offset = layout.slab_ctrl_offset as u64;
             h.slab_data_offset = layout.slab_data_offset as u64;
             h.total_shm_bytes = layout.total_bytes as u64;
-            h.channel_state.store(VEX_CHANNEL_OPEN, Ordering::Relaxed);
+            h.channel_state.store(VURO_CHANNEL_OPEN, Ordering::Relaxed);
 
-            let desc_base = base.add(layout.desc_offset) as *mut VexFrameDesc;
+            let desc_base = base.add(layout.desc_offset) as *mut VuroFrameDesc;
             for i in 0..(cfg.ring_capacity as usize) {
                 let d = &mut *desc_base.add(i);
                 d.seq.store(i as u64, Ordering::Relaxed);
-                d.slab_slot_idx = VEX_SLAB_SLOT_NONE;
+                d.slab_slot_idx = VURO_SLAB_SLOT_NONE;
             }
             let slab = SharedArenaSlab::from_raw_parts(
                 base.add(layout.slab_ctrl_offset) as *const AtomicU64,
@@ -158,18 +158,18 @@ impl<'a> ShmRing<'a> {
             );
             slab.reset_all();
             std::sync::atomic::fence(Ordering::Release);
-            ptr::write_volatile(&mut h.magic, VEX_SHM_RING_MAGIC);
+            ptr::write_volatile(&mut h.magic, VURO_SHM_RING_MAGIC);
         }
         Self::attach_in_shm(shm, ring_offset, cfg.capabilities)
     }
 
     pub fn attach_in_shm(shm: &'a ShmRegion, ring_offset: usize, caller_caps: u32) -> Result<Self, RingError> {
-        let hdr_ptr = shm.validate_range(ring_offset, size_of::<VexShmRingHdr>(), CACHE_LINE_ALIGN)? as *const VexShmRingHdr;
+        let hdr_ptr = shm.validate_range(ring_offset, size_of::<VuroShmRingHdr>(), CACHE_LINE_ALIGN)? as *const VuroShmRingHdr;
         let hdr = unsafe { &*hdr_ptr };
         std::sync::atomic::fence(Ordering::Acquire);
         let magic = unsafe { ptr::read_volatile(&hdr.magic) };
-        if magic != VEX_SHM_RING_MAGIC { return Err(RingError::BadMagic { found: magic }); }
-        if hdr.abi_version != VEX_HOST_ABI_V2_VERSION {
+        if magic != VURO_SHM_RING_MAGIC { return Err(RingError::BadMagic { found: magic }); }
+        if hdr.abi_version != VURO_HOST_ABI_V2_VERSION {
             return Err(RingError::UnsupportedVersion { found: hdr.abi_version });
         }
         let mode = RingMode::from_u16(hdr.mode).ok_or(RingError::InvalidConfig("unknown ring mode"))?;
@@ -183,7 +183,7 @@ impl<'a> ShmRing<'a> {
         }
         let base = shm.validate_range(ring_offset, layout.total_bytes, CACHE_LINE_ALIGN)?;
         unsafe {
-            let descs = std::slice::from_raw_parts(base.add(layout.desc_offset) as *const VexFrameDesc, hdr.ring_capacity as usize);
+            let descs = std::slice::from_raw_parts(base.add(layout.desc_offset) as *const VuroFrameDesc, hdr.ring_capacity as usize);
             let slab = SharedArenaSlab::from_raw_parts(
                 base.add(layout.slab_ctrl_offset) as *const AtomicU64,
                 base.add(layout.slab_data_offset),
@@ -194,15 +194,15 @@ impl<'a> ShmRing<'a> {
         }
     }
 
-    #[inline] pub const fn header(&self) -> &'a VexShmRingHdr { self.hdr }
+    #[inline] pub const fn header(&self) -> &'a VuroShmRingHdr { self.hdr }
     #[inline] pub const fn mode(&self) -> RingMode { self.mode }
     #[inline] pub const fn capacity(&self) -> u32 { self.hdr.ring_capacity }
     #[inline] pub const fn capabilities(&self) -> u32 { self.caller_caps }
     #[inline] pub fn max_payload_len(&self) -> usize {
-        if self.slab.slot_count() > 0 { self.slab.slot_size() as usize } else { VEX_FRAME_INLINE_CAP }
+        if self.slab.slot_count() > 0 { self.slab.slot_size() as usize } else { VURO_FRAME_INLINE_CAP }
     }
-    #[inline] pub fn close(&self) { self.hdr.channel_state.store(VEX_CHANNEL_CLOSED, Ordering::Release); }
-    #[inline] pub fn is_closed(&self) -> bool { self.hdr.channel_state.load(Ordering::Acquire) != VEX_CHANNEL_OPEN }
+    #[inline] pub fn close(&self) { self.hdr.channel_state.store(VURO_CHANNEL_CLOSED, Ordering::Release); }
+    #[inline] pub fn is_closed(&self) -> bool { self.hdr.channel_state.load(Ordering::Acquire) != VURO_CHANNEL_OPEN }
 
     #[inline]
     fn require_caps(&self, req: u32) -> Result<(), RingError> {
@@ -216,40 +216,40 @@ impl<'a> ShmRing<'a> {
 
     pub fn try_send_zero_copy_with<F>(&self, msg_type: u32, payload_len: usize, writer: F) -> Result<(), RingError>
     where F: FnOnce(&mut [u8]) {
-        self.require_caps(VEX_CAP_RING_SEND)?;
+        self.require_caps(VURO_CAP_RING_SEND)?;
         if self.is_closed() { return Err(RingError::RingClosed); }
         let max_len = self.max_payload_len();
         if payload_len > max_len {
             return Err(RingError::PayloadTooLarge { len: payload_len, max_supported: max_len });
         }
 
-        let crc_enabled = (self.hdr.init_flags & VEX_RING_FLAG_CRC32) != 0;
-        let mut inline_buf = [0u8; VEX_FRAME_INLINE_CAP];
+        let crc_enabled = (self.hdr.init_flags & VURO_RING_FLAG_CRC32) != 0;
+        let mut inline_buf = [0u8; VURO_FRAME_INLINE_CAP];
         let mut frame_flags: u32;
         let mut crc_val = 0u32;
         let mut slab_ticket: Option<SlabTicket> = None;
 
-        if payload_len <= VEX_FRAME_INLINE_CAP {
-            frame_flags = VEX_FRAME_FLAG_INLINE;
+        if payload_len <= VURO_FRAME_INLINE_CAP {
+            frame_flags = VURO_FRAME_FLAG_INLINE;
             writer(&mut inline_buf[..payload_len]);
             if crc_enabled {
-                frame_flags |= VEX_FRAME_FLAG_CRC32;
+                frame_flags |= VURO_FRAME_FLAG_CRC32;
                 crc_val = crc32_ieee(&inline_buf[..payload_len]);
             }
         } else {
-            self.require_caps(VEX_CAP_SLAB_ALLOC)?;
-            frame_flags = VEX_FRAME_FLAG_SLAB_SLOT;
+            self.require_caps(VURO_CAP_SLAB_ALLOC)?;
+            frame_flags = VURO_FRAME_FLAG_SLAB_SLOT;
             let ticket = self.slab.try_alloc(&self.hdr.slab_alloc_cursor, payload_len)?;
             let written = match self.slab.write_allocated(ticket, payload_len, writer) {
                 Ok(s) => s,
-                Err(e) => { self.slab.abort_ticket(ticket, VEX_SLAB_STATE_ALLOCATED); return Err(RingError::Slab(e)); }
+                Err(e) => { self.slab.abort_ticket(ticket, VURO_SLAB_STATE_ALLOCATED); return Err(RingError::Slab(e)); }
             };
             if crc_enabled {
-                frame_flags |= VEX_FRAME_FLAG_CRC32;
+                frame_flags |= VURO_FRAME_FLAG_CRC32;
                 crc_val = crc32_ieee(written);
             }
             if let Err(e) = self.slab.publish(ticket) {
-                self.slab.abort_ticket(ticket, VEX_SLAB_STATE_ALLOCATED);
+                self.slab.abort_ticket(ticket, VURO_SLAB_STATE_ALLOCATED);
                 return Err(RingError::Slab(e));
             }
             slab_ticket = Some(ticket);
@@ -258,14 +258,14 @@ impl<'a> ShmRing<'a> {
         let pos = match self.claim_producer_slot() {
             Ok(p) => p,
             Err(e) => {
-                if let Some(t) = slab_ticket { self.slab.abort_ticket(t, VEX_SLAB_STATE_PUBLISHED); }
+                if let Some(t) = slab_ticket { self.slab.abort_ticket(t, VURO_SLAB_STATE_PUBLISHED); }
                 return Err(e);
             }
         };
 
         let mask = (self.hdr.ring_capacity as usize) - 1;
         unsafe {
-            let d = &mut *(self.descs.as_ptr().add((pos as usize) & mask) as *mut VexFrameDesc);
+            let d = &mut *(self.descs.as_ptr().add((pos as usize) & mask) as *mut VuroFrameDesc);
             d.msg_type = msg_type;
             d.flags = frame_flags;
             d.payload_len = payload_len as u32;
@@ -274,7 +274,7 @@ impl<'a> ShmRing<'a> {
                 d.slab_slot_idx = t.slot_idx;
                 d.slab_gen = t.aba_gen;
             } else {
-                d.slab_slot_idx = VEX_SLAB_SLOT_NONE;
+                d.slab_slot_idx = VURO_SLAB_SLOT_NONE;
                 d.slab_gen = 0;
                 d.inline_data = inline_buf;
             }
@@ -286,26 +286,26 @@ impl<'a> ShmRing<'a> {
     }
 
     pub fn try_send_lease_ref(&self, msg_type: u32, lease_ctrl_offset: u64, lease_epoch_low32: u32, inline_meta: &[u8]) -> Result<(), RingError> {
-        self.require_caps(VEX_CAP_RING_SEND)?;
+        self.require_caps(VURO_CAP_RING_SEND)?;
         if self.is_closed() { return Err(RingError::RingClosed); }
-        if inline_meta.len() > VEX_FRAME_INLINE_CAP {
-            return Err(RingError::PayloadTooLarge { len: inline_meta.len(), max_supported: VEX_FRAME_INLINE_CAP });
+        if inline_meta.len() > VURO_FRAME_INLINE_CAP {
+            return Err(RingError::PayloadTooLarge { len: inline_meta.len(), max_supported: VURO_FRAME_INLINE_CAP });
         }
         let pos = self.claim_producer_slot()?;
-        let mut inline_buf = [0u8; VEX_FRAME_INLINE_CAP];
+        let mut inline_buf = [0u8; VURO_FRAME_INLINE_CAP];
         inline_buf[..inline_meta.len()].copy_from_slice(inline_meta);
-        let crc_enabled = (self.hdr.init_flags & VEX_RING_FLAG_CRC32) != 0;
-        let flags = VEX_FRAME_FLAG_LEASE_REF | VEX_FRAME_FLAG_INLINE | if crc_enabled { VEX_FRAME_FLAG_CRC32 } else { 0 };
+        let crc_enabled = (self.hdr.init_flags & VURO_RING_FLAG_CRC32) != 0;
+        let flags = VURO_FRAME_FLAG_LEASE_REF | VURO_FRAME_FLAG_INLINE | if crc_enabled { VURO_FRAME_FLAG_CRC32 } else { 0 };
         let crc_val = if crc_enabled { crc32_ieee(inline_meta) } else { 0 };
 
         let mask = (self.hdr.ring_capacity as usize) - 1;
         unsafe {
-            let d = &mut *(self.descs.as_ptr().add((pos as usize) & mask) as *mut VexFrameDesc);
+            let d = &mut *(self.descs.as_ptr().add((pos as usize) & mask) as *mut VuroFrameDesc);
             d.msg_type = msg_type;
             d.flags = flags;
             d.payload_len = inline_meta.len() as u32;
             d.payload_crc32 = crc_val;
-            d.slab_slot_idx = VEX_SLAB_SLOT_NONE;
+            d.slab_slot_idx = VURO_SLAB_SLOT_NONE;
             d.slab_gen = lease_epoch_low32;
             d.lease_offset = lease_ctrl_offset;
             d.inline_data = inline_buf;
@@ -362,7 +362,7 @@ impl<'a> ShmRing<'a> {
 
     pub fn try_recv_zero_copy<'b>(&'b self) -> Result<ZeroCopyFrame<'b>, RingError>
     where 'a: 'b {
-        self.require_caps(VEX_CAP_RING_RECV)?;
+        self.require_caps(VURO_CAP_RING_RECV)?;
         let cap = self.hdr.ring_capacity as u64;
         let mask = (self.hdr.ring_capacity as usize) - 1;
         let pos = self.hdr.tail_seq.load(Ordering::Relaxed);
@@ -380,8 +380,8 @@ impl<'a> ShmRing<'a> {
         self.hdr.tail_seq.store(pos.wrapping_add(1), Ordering::Release);
         self.hdr.cons_dequeued.fetch_add(1, Ordering::Relaxed);
 
-        let verify_crc = ((self.hdr.init_flags & VEX_RING_FLAG_CRC32) != 0) || ((flags & VEX_FRAME_FLAG_CRC32) != 0);
-        if (flags & VEX_FRAME_FLAG_SLAB_SLOT) != 0 {
+        let verify_crc = ((self.hdr.init_flags & VURO_RING_FLAG_CRC32) != 0) || ((flags & VURO_FRAME_FLAG_CRC32) != 0);
+        if (flags & VURO_FRAME_FLAG_SLAB_SLOT) != 0 {
             let slab_bytes = self.slab.read_published(slab_slot_idx, slab_gen, payload_len)?;
             let frame = ZeroCopyFrame {
                 ring: self, msg_type, flags, payload_len, lease_offset, lease_epoch_low32: 0,
@@ -397,7 +397,7 @@ impl<'a> ShmRing<'a> {
             }
             Ok(frame)
         } else {
-            if payload_len > VEX_FRAME_INLINE_CAP {
+            if payload_len > VURO_FRAME_INLINE_CAP {
                 return Err(RingError::CorruptDescriptor("inline payload_len exceeds 24 bytes"));
             }
             if verify_crc {
@@ -416,7 +416,7 @@ impl<'a> ShmRing<'a> {
 }
 
 enum FrameBacking<'a> {
-    Inline([u8; VEX_FRAME_INLINE_CAP]),
+    Inline([u8; VURO_FRAME_INLINE_CAP]),
     Slab { bytes: &'a [u8], slot_idx: u32, aba_gen: u32 },
 }
 
@@ -440,7 +440,7 @@ impl<'a> ZeroCopyFrame<'a> {
     }
     #[inline]
     pub const fn lease_reference(&self) -> Option<(u64, u32)> {
-        if (self.flags & VEX_FRAME_FLAG_LEASE_REF) != 0 { Some((self.lease_offset, self.lease_epoch_low32)) } else { None }
+        if (self.flags & VURO_FRAME_FLAG_LEASE_REF) != 0 { Some((self.lease_offset, self.lease_epoch_low32)) } else { None }
     }
 }
 

@@ -103,7 +103,7 @@ pub fn emit_appcontainer_manifest(
     let _ = writeln!(xml, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
     let _ = writeln!(
         xml,
-        "<VexAppContainerPolicy schemaVersion=\"1\" moniker=\"{package_moniker}\" sid=\"{sid}\">"
+        "<VuroAppContainerPolicy schemaVersion=\"1\" moniker=\"{package_moniker}\" sid=\"{sid}\">"
     );
     let _ = writeln!(
         xml,
@@ -147,7 +147,7 @@ pub fn emit_appcontainer_manifest(
         );
     }
     let _ = writeln!(xml, "  </FilesystemDacl>");
-    let _ = writeln!(xml, "</VexAppContainerPolicy>");
+    let _ = writeln!(xml, "</VuroAppContainerPolicy>");
     Ok(xml)
 }
 
@@ -165,13 +165,13 @@ pub fn validate_appcontainer_manifest(
             "XML DTD/ENTITY declarations are forbidden in AppContainer manifests".to_string(),
         ));
     }
-    if !xml.contains("<VexAppContainerPolicy ") || !xml.trim_end().ends_with("</VexAppContainerPolicy>") {
+    if !xml.contains("<VuroAppContainerPolicy ") || !xml.trim_end().ends_with("</VuroAppContainerPolicy>") {
         return Err(SandboxError::ManifestInvalid(
-            "missing root <VexAppContainerPolicy> element".to_string(),
+            "missing root <VuroAppContainerPolicy> element".to_string(),
         ));
     }
 
-    let root_line = find_tag_line(xml, "<VexAppContainerPolicy ")?;
+    let root_line = find_tag_line(xml, "<VuroAppContainerPolicy ")?;
     let moniker = extract_attr(root_line, "moniker")?;
     let sid = extract_attr(root_line, "sid")?;
     let expected_sid = derive_appcontainer_sid(&moniker)?;
@@ -410,17 +410,17 @@ mod tests {
             "SHA-256 NIST vector mismatch"
         );
 
-        let sid_upper = derive_appcontainer_sid("Vex.Worker.Sandbox").unwrap();
-        let sid_lower = derive_appcontainer_sid("vex.worker.sandbox").unwrap();
+        let sid_upper = derive_appcontainer_sid("Vuro.Worker.Sandbox").unwrap();
+        let sid_lower = derive_appcontainer_sid("vuro.worker.sandbox").unwrap();
         assert_eq!(sid_upper, sid_lower);
         assert!(sid_upper.starts_with("S-1-15-2-"));
         assert_eq!(sid_upper.split('-').count(), 11);
 
         let mut pol = SandboxPolicy::strict_compute();
-        pol.allow_read_path("/opt/vex/ro").unwrap();
-        pol.allow_write_path("/tmp/vex/rw").unwrap();
+        pol.allow_read_path("/opt/vuro/ro").unwrap();
+        pol.allow_write_path("/tmp/vuro/rw").unwrap();
 
-        let xml = emit_appcontainer_manifest(&pol, "Vex.Worker.Sandbox").unwrap();
+        let xml = emit_appcontainer_manifest(&pol, "Vuro.Worker.Sandbox").unwrap();
         let parsed = validate_appcontainer_manifest(&xml, Some(&pol)).unwrap();
         assert_eq!(parsed.appcontainer_sid, sid_upper);
         assert!(parsed.capabilities.is_empty());
@@ -439,7 +439,7 @@ mod tests {
             allow_network: true,
             ..pol.clone()
         };
-        let net_xml = emit_appcontainer_manifest(&net_pol, "Vex.Worker.Sandbox").unwrap();
+        let net_xml = emit_appcontainer_manifest(&net_pol, "Vuro.Worker.Sandbox").unwrap();
         assert!(validate_appcontainer_manifest(&net_xml, Some(&net_pol)).is_ok());
         assert!(validate_appcontainer_manifest(&net_xml, Some(&pol)).is_err());
     }

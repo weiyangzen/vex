@@ -3,12 +3,12 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HARD_DIR="$REPO_ROOT/platform/hardening"
-HEADER="$HARD_DIR/include/vex_hardening.h"
+HEADER="$HARD_DIR/include/vuro_hardening.h"
 C_TEST="$HARD_DIR/tests/c_abi_smoke.c"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_DIR="${VEX_REMOTE_HARDENING_DIR:-vex-work/platform/hardening}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_DIR="${VURO_REMOTE_HARDENING_DIR:-vuro-work/platform/hardening}"
 
-echo "=== [PLT-009] VEX Runtime Hardening Substrate Gate ==="
+echo "=== [PLT-009] VURO Runtime Hardening Substrate Gate ==="
 
 # 1. Verify all required files exist
 for f in \
@@ -82,7 +82,7 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 cargo test --manifest-path "$HARD_DIR/Cargo.toml" --release -- --nocapture
 cargo build --manifest-path "$HARD_DIR/Cargo.toml" --release
 
-LOCAL_LIB="$HARD_DIR/target/release/libvex_hardening.a"
+LOCAL_LIB="$HARD_DIR/target/release/libvuro_hardening.a"
 if [[ ! -f "$LOCAL_LIB" ]]; then
   echo "FAIL: static archive missing: $LOCAL_LIB" >&2
   exit 1
@@ -90,24 +90,24 @@ fi
 
 NM_SYMS="$(nm -g "$LOCAL_LIB" 2>/dev/null || true)"
 for sym in \
-  vex_quota_create \
-  vex_quota_reserve \
-  vex_quota_arm_oom_countdown \
-  vex_stack_guard_create \
-  vex_stack_guard_poll \
-  vex_buffer_create_attached \
-  vex_buffer_acquire_lease \
-  vex_buffer_detach \
-  vex_buffer_wasm_grow \
-  vex_buffer_atomic_load_u8 \
-  vex_double_to_i32 \
-  vex_double_to_u32 \
-  vex_to_uint8_clamp \
-  vex_f64_to_f16 \
-  vex_checked_div_i64 \
-  vex_json_validate_strict \
-  vex_validate_typed_array \
-  vex_seeded_hash64; do
+  vuro_quota_create \
+  vuro_quota_reserve \
+  vuro_quota_arm_oom_countdown \
+  vuro_stack_guard_create \
+  vuro_stack_guard_poll \
+  vuro_buffer_create_attached \
+  vuro_buffer_acquire_lease \
+  vuro_buffer_detach \
+  vuro_buffer_wasm_grow \
+  vuro_buffer_atomic_load_u8 \
+  vuro_double_to_i32 \
+  vuro_double_to_u32 \
+  vuro_to_uint8_clamp \
+  vuro_f64_to_f16 \
+  vuro_checked_div_i64 \
+  vuro_json_validate_strict \
+  vuro_validate_typed_array \
+  vuro_seeded_hash64; do
   if ! grep -Fq "$sym" <<< "$NM_SYMS"; then
     echo "FAIL: $LOCAL_LIB missing exported C-ABI symbol '$sym'" >&2
     exit 1
@@ -146,7 +146,7 @@ if [[ "$(uname -s)" != "Linux" ]] && ssh -o BatchMode=yes -o ConnectTimeout=5 "$
     echo \"[REMOTE] \$(uname -srm) | \$(rustc --version) | \$(\$CC_REM --version | head -n 1)\"
     cargo test --manifest-path \"\$HOME/$REMOTE_DIR/Cargo.toml\" --release -- --nocapture
     cargo build --manifest-path \"\$HOME/$REMOTE_DIR/Cargo.toml\" --release
-    LIB=\"\$HOME/$REMOTE_DIR/target/release/libvex_hardening.a\"
+    LIB=\"\$HOME/$REMOTE_DIR/target/release/libvuro_hardening.a\"
     test -f \"\$LIB\"
     \"\$CC_REM\" -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
       -I \"\$HOME/$REMOTE_DIR/include\" \

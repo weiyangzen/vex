@@ -1,5 +1,5 @@
 /-!
-# VEX Formal Specification — Generational `Pool<T>` / `Handle<T>` Memory Safety
+# VURO Formal Specification — Generational `Pool<T>` / `Handle<T>` Memory Safety
 
 Read-only contract specification proving:
 1. Zero Use-After-Free (UAF): freeing a handle immediately invalidates lookup.
@@ -157,7 +157,7 @@ def AllocPreservesLiveHandlesSpec : Prop :=
     poolGet p h ≠ none →
     poolGet (poolAlloc p v).1 h = poolGet p h
 
-/-- Master contract for VEX generational handle safety. -/
+/-- Master contract for VURO generational handle safety. -/
 def HandleSafetySpec : Prop :=
   FreeInvalidatesHandleSpec ∧
   ReallocRejectsStaleHandleSpec ∧

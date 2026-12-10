@@ -1,13 +1,13 @@
-//! 3-Way Semantic Differential Check (`Lean4 VexCoreSem` == `VEX Native / MLIR-20 ELF` == `Node v22 V8 JS + Wasm`).
+//! 3-Way Semantic Differential Check (`Lean4 VuroCoreSem` == `VURO Native / MLIR-20 ELF` == `Node v22 V8 JS + Wasm`).
 
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use vex_hardening::numerics::{
+use vuro_hardening::numerics::{
     checked_div_i64, double_to_i32, js_add_f64, js_eq_f64, to_uint8_clamp, NumericError,
 };
-use vex_runtime_mem::table::{ColType, SoaTable};
+use vuro_runtime_mem::table::{ColType, SoaTable};
 
 use crate::json_mini::{parse_json, JsonVal};
 use crate::oracle::OracleClient;
@@ -73,17 +73,17 @@ const SOA_CASES: [[i64; 7]; 4] = [
 fn eval_lean4(oracle: &mut OracleClient) -> Result<DiffBundle, String> {
     let mut d2i = Vec::with_capacity(D2I_BITS.len());
     for &b in &D2I_BITS {
-        let r = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"doubleToInt32","bits":{b}}}"#), None)?;
+        let r = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"doubleToInt32","bits":{b}}}"#), None)?;
         d2i.push(r.state.get_i32("value").ok_or("lean d2i missing value")?);
     }
     let mut u8c = Vec::with_capacity(CLAMP_BITS.len());
     for &b in &CLAMP_BITS {
-        let r = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"toUint8Clamp","bits":{b}}}"#), None)?;
+        let r = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"toUint8Clamp","bits":{b}}}"#), None)?;
         u8c.push(r.state.get_u64("value").ok_or("lean clamp missing value")? as u8);
     }
     let mut div = Vec::with_capacity(DIV_PAIRS.len());
     for &(a, b) in &DIV_PAIRS {
-        let r = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"checkedDivI64","a":{a},"b":{b}}}"#), None)?;
+        let r = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"checkedDivI64","a":{a},"b":{b}}}"#), None)?;
         match r.outcome.as_str() {
             "okQuotient" => div.push(DivOut { status: "ok".into(), q: r.state.get_i64("quotient").ok_or("missing q")? }),
             "errDivByZero" => div.push(DivOut { status: "div0".into(), q: 0 }),
@@ -93,12 +93,12 @@ fn eval_lean4(oracle: &mut OracleClient) -> Result<DiffBundle, String> {
     }
     let mut shift = Vec::with_capacity(SHIFT_PAIRS.len());
     for &(y, w) in &SHIFT_PAIRS {
-        let r = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"maskedShift","y":{y},"width":{w}}}"#), None)?;
+        let r = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"maskedShift","y":{y},"width":{w}}}"#), None)?;
         shift.push(r.state.get_u64("amount").ok_or("missing amount")?);
     }
     let mut fsem = Vec::with_capacity(FSEM_BITS.len());
     for &b in &FSEM_BITS {
-        let r = oracle.step_raw(&format!(r#"{{"machine":"VexCoreSem","op":"floatSem","bits":{b}}}"#), None)?;
+        let r = oracle.step_raw(&format!(r#"{{"machine":"VuroCoreSem","op":"floatSem","bits":{b}}}"#), None)?;
         let is_nan = r.state.get_bool("is_nan").ok_or("missing is_nan")?;
         let eq_self = r.state.get_bool("ieee_eq_self").ok_or("missing ieee_eq_self")?;
         let p0 = if is_nan { 0x7FF8_0000_0000_0000 } else { r.state.get_u64("add_pos_zero_bits").ok_or("missing p0")? };
@@ -107,7 +107,7 @@ fn eval_lean4(oracle: &mut OracleClient) -> Result<DiffBundle, String> {
     let mut soa = Vec::with_capacity(SOA_CASES.len());
     for c in &SOA_CASES {
         let req = format!(
-            r#"{{"machine":"VexCoreSem","op":"aosSoaCheck","dt":{},"m0":{},"v0":{},"m1":{},"v1":{},"m2":{},"v2":{}}}"#,
+            r#"{{"machine":"VuroCoreSem","op":"aosSoaCheck","dt":{},"m0":{},"v0":{},"m1":{},"v1":{},"m2":{},"v2":{}}}"#,
             c[0], c[1], c[2], c[3], c[4], c[5], c[6]
         );
         let r = oracle.step_raw(&req, None)?;
@@ -212,7 +212,7 @@ pub fn run_three_way_diff(
     let wasm = eval_node_wasm(node_bin, &mbt_root.join("diff3/node_wasm_oracle.mjs"))?;
 
     if lean != native {
-        return Err(format!("3-way diff FAILED: Lean4 != VEX Native Rust:\n  lean  ={lean:?}\n  native={native:?}"));
+        return Err(format!("3-way diff FAILED: Lean4 != VURO Native Rust:\n  lean  ={lean:?}\n  native={native:?}"));
     }
     if lean != wasm {
         return Err(format!("3-way diff FAILED: Lean4 != Node v22 V8+Wasm:\n  lean={lean:?}\n  wasm={wasm:?}"));
@@ -223,7 +223,7 @@ pub fn run_three_way_diff(
         let raw = fs::read_to_string(p).map_err(|e| format!("failed to read {}: {e}", p.display()))?;
         let mlir = parse_external_bundle(&raw)?;
         if lean != mlir {
-            return Err(format!("3-way diff FAILED: Lean4 != VEX MLIR-20 Native ELF:\n  lean={lean:?}\n  mlir={mlir:?}"));
+            return Err(format!("3-way diff FAILED: Lean4 != VURO MLIR-20 Native ELF:\n  lean={lean:?}\n  mlir={mlir:?}"));
         }
         mlir_verified = true;
     }

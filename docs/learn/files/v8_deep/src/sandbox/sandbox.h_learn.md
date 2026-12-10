@@ -26,7 +26,7 @@
 - driver: Containing pervasive in-process V8 memory corruption exploits across heterogeneous 64-bit CPUs (x64, ARM64, RISC-V, Loong64) without paying syscall or per-process IPC latency.
 - alternatives: OS process-per-isolate isolation (too slow for synchronous DOM/embedder calls and memory-heavy) or mandatory hardware MPK/CHERI enforcement (unavailable across most ARM64/older x64 fleets).
 - tradeoff: Consumes >1 TB of virtual address space per cage, requires 64-bit hosts, forces `MADV_DONTDUMP` handling on Linux, and leaves read-side-channel attacks outside the threat model (`src/sandbox/README.md:17-20`).
-- significance: Demonstrates that deterministic spatial containment inside a single process requires reserving explicit unmapped guard windows and banning executable pages (`kReadWrite` max) inside untrusted cages, which directly informs VEX multi-tenant edge worker isolation.
+- significance: Demonstrates that deterministic spatial containment inside a single process requires reserving explicit unmapped guard windows and banning executable pages (`kReadWrite` max) inside untrusted cages, which directly informs VURO multi-tenant edge worker isolation.
 - level: V (`src/sandbox/sandbox.h:26-61`, `src/sandbox/sandbox.cc:453-460`, `src/sandbox/README.md:5-28`)
 
 ### Separate `Contains` vs `ReservationContains` Predicates for Partially-Reserved Fallback
@@ -47,14 +47,14 @@
 - driver: Eliminating trivial code-injection pivot paths inside the sandbox (and avoiding multi-second macOS `MAP_JIT` `fork()` stalls) while catching 32-bit Smi/integer-as-pointer type confusions in hardware without branch checks.
 - alternatives: Allowing JIT/Wasm code inside the sandbox with W^X `mprotect` toggling and inserting software tag-checks on every pointer dereference — worse: attacker write primitives inside the sandbox race W^X windows, and extra branches regress hot-loop throughput.
 - tradeoff: Requires separating executable code and trusted metadata into out-of-sandbox spaces referenced through indirect tables (`CodePointerTable`, `TrustedPointerTable`) and relies on the embedder/OS to reserve the 0..4 GB zero segment.
-- significance: Validates VEX's `DECIDE dyn_lane=none` (zero JIT/W^X inside tenant heaps) while exposing VEX's need for out-of-band allocator metadata outside any tenant memory region.
+- significance: Validates VURO's `DECIDE dyn_lane=none` (zero JIT/W^X inside tenant heaps) while exposing VURO's need for out-of-band allocator metadata outside any tenant memory region.
 - level: V (`src/sandbox/sandbox.h:127-134,352-357`, `src/sandbox/sandbox.cc:453-460,576-580`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-- **Gap 1 — Inline Allocator Metadata Inside Mapped User Memory (`platform/pal/src/vmem.rs:21-28,71-80`)**: VEX's `vmem::alloc_aligned` stores `AllocHeader { magic, map_base, map_len, user_size, align }` inline at `user_addr - 64`, immediately adjacent to user payload bytes. Unlike V8's out-of-sandbox metadata separation, an underflow bug inside untrusted tenant/FFI code can forge `map_base`/`map_len` and corrupt `free_aligned` (`vmem.rs:95-101`).
+- **Gap 1 — Inline Allocator Metadata Inside Mapped User Memory (`platform/pal/src/vmem.rs:21-28,71-80`)**: VURO's `vmem::alloc_aligned` stores `AllocHeader { magic, map_base, map_len, user_size, align }` inline at `user_addr - 64`, immediately adjacent to user payload bytes. Unlike V8's out-of-sandbox metadata separation, an underflow bug inside untrusted tenant/FFI code can forge `map_base`/`map_len` and corrupt `free_aligned` (`vmem.rs:95-101`).
 - **Gap 2 — No Virtual Address Cage / Guard-Region Subspace in PAL (`platform/pal/src/vmem.rs:104-146`)**: `vmem.rs` provides flat `reserve_pages`/`commit_pages`/`decommit_pages`/`release_pages` without a `VirtualCage` abstraction (no front/back `PROT_NONE` guard regions, no `[base, end)` vs `[res_base, res_end)` containment predicates, no `MADV_DONTDUMP` on Linux, no zero-segment detection, and no weak-ref page allocator lifecycle for outliving backing stores).
-- **Gap 3 — No Hardware Tag-Mask / MPK Integration**: VEX has no `IsTaggingMaskCompatible`-equivalent check when packing metadata bits into upper pointer bits on x64 LAM / ARM64 TBI, nor optional MPK domain isolation for multi-tenant edge workers (`W2`).
+- **Gap 3 — No Hardware Tag-Mask / MPK Integration**: VURO has no `IsTaggingMaskCompatible`-equivalent check when packing metadata bits into upper pointer bits on x64 LAM / ARM64 TBI, nor optional MPK domain isolation for multi-tenant edge workers (`W2`).
 - **Lean 4 Obligation (`Specs.VirtualCageSafety`)**: Formalize a cage state machine over `CageState := { resBase, resSize, base, size, guardFront, guardBack : Nat, fullyReserved : Bool, mappings : Nat -> PagePerm }` with transitions `reserveCage`, `commitPage`, `decommitPage`, `tearDown` and prove:
   1. **Guard-Region Disjointness**: `fullyReserved = true → ∀ a ∈ [resBase, base) ∪ [base + size, resBase + resSize), mappings a = .NoAccess`.
   2. **Non-Executable Cage Invariant**: `∀ a ∈ [base, base + size), mappings a ≠ .Exec ∧ mappings a ≠ .ReadWriteExec`.

@@ -29,7 +29,7 @@
 
 ## How to Apply
 
-### Applicable Conditions & Concrete Rules for VEX
+### Applicable Conditions & Concrete Rules for VURO
 
 - **`PLT-003` (Minimal Cross-OS PAL `< 3k LOC`)**:
   - **Rule 1 (Uniform Completion/Proactor Interface)**: Expose one zero-allocation completion-based PAL (`Completion`, `submit`, `run`, `run_for_ns`) dispatching at compile time to Linux `io_uring`, macOS/iOS `kqueue` (`EV.ONESHOT` emulation), and Windows `IOCP` (`GetQueuedCompletionStatusEx`), plus a simulation backend (`IOTest`).
@@ -41,8 +41,8 @@
   - **Rule 6 (Single-Seed Deterministic Simulation)**: Drive the DST harness exclusively from a 64-bit seed using integer-only PRNG (`Ratio` probabilities, zero floats) with simulated time (`TimeSim`), simulated packet delays/drops/reordering, and simulated storage faults—replaying any failure bit-for-bit from `(git_sha, seed)`.
 - **`CIO-002` (Compile-Time SIMD JSON/HTTP/Binary Codecs)**:
   - **Rule 7 (Aligned Pre-Allocated Slabs & Explicit Limits)**: Operate SIMD parsers/encoders directly over caller-owned, 4 KiB-aligned (`sector_size`) / cache-line-aligned fixed buffers with explicit compile-time maximum bounds (`Put a limit on everything`), zero per-request `malloc`/`free`, and paired pre/postcondition assertions on slice bounds and UTF-8 invariants.
-- **`MIG-002` (V8 vs. VEX Differential Fuzzer)**:
-  - **Rule 8 (Seeded Deterministic Replay & Always-On Invariant Checks)**: Parameterize differential fuzzing with integer-only PRNG seeds and keep contract/boundary assertions enabled in `ReleaseSafe`-equivalent test builds so any V8-vs-VEX divergence or memory-safety violation crashes immediately with a reproducible seed.
+- **`MIG-002` (V8 vs. VURO Differential Fuzzer)**:
+  - **Rule 8 (Seeded Deterministic Replay & Always-On Invariant Checks)**: Parameterize differential fuzzing with integer-only PRNG seeds and keep contract/boundary assertions enabled in `ReleaseSafe`-equivalent test builds so any V8-vs-VURO divergence or memory-safety violation crashes immediately with a reproducible seed.
 
 ### Common Misreadings & Pitfalls
 
@@ -59,5 +59,5 @@
 ## Why Authoritative
 
 - **Battle-Tested Blueprint for Zero-GC High-Throughput Async Systems**: TigerBeetle achieves extreme throughput and sub-millisecond p99 tail latency in production financial infrastructure without garbage collection, runtime heap allocation, or multi-threaded lock contention—the exact failure modes that bottleneck V8 on `W2` (1,000-instance RSS) and `W3` (HTTP/JSON RPS & p99 latency).
-- **Direct Architectural Match with VEX**: TigerBeetle's `StaticAllocator` + `IOPSType` + intrusive `QueueType(Completion)` concrete patterns map directly onto VEX's `route_x_mvs_pool_arena` memory paradigm (`docs/00_Master_Blueprint.md:20`), while VOPR's `TimeSim` + integer `PRNG` + swappable `IO` directly blueprint VEX's `CIO-001` DST oracle and `MIG-002` differential fuzzer.
-- **Alternatives Rejected**: Readiness-only reactors with blocking thread pools (e.g., libuv/Node.js model — forfeits `io_uring` batching, adds cross-thread overhead, and breaks single-threaded determinism) or heap-boxed async futures per I/O op (e.g., naive `Box<dyn Future>` — introduces allocator latency spikes and violates VEX's zero-GC density targets).
+- **Direct Architectural Match with VURO**: TigerBeetle's `StaticAllocator` + `IOPSType` + intrusive `QueueType(Completion)` concrete patterns map directly onto VURO's `route_x_mvs_pool_arena` memory paradigm (`docs/00_Master_Blueprint.md:20`), while VOPR's `TimeSim` + integer `PRNG` + swappable `IO` directly blueprint VURO's `CIO-001` DST oracle and `MIG-002` differential fuzzer.
+- **Alternatives Rejected**: Readiness-only reactors with blocking thread pools (e.g., libuv/Node.js model — forfeits `io_uring` batching, adds cross-thread overhead, and breaks single-threaded determinism) or heap-boxed async futures per I/O op (e.g., naive `Box<dyn Future>` — introduces allocator latency spikes and violates VURO's zero-GC density targets).

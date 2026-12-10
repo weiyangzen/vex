@@ -1,9 +1,9 @@
-//! 50-snippet benchmark corpus of realistic broken LLM-generated `.vx` programs (`>= 98%` 1-pass heal SLA).
+//! 50-snippet benchmark corpus of realistic broken LLM-generated `.vuro` programs (`>= 98%` 1-pass heal SLA).
 
 use std::time::Instant;
 
-use vex_lsp_lite::json::JsonValue;
-use vex_v12::compile_source;
+use vuro_lsp_lite::json::JsonValue;
+use vuro_v12::compile_source;
 
 use crate::json_fix::{apply_fix_suggestions, check_and_fix};
 
@@ -42,7 +42,7 @@ impl CorpusBenchmarkReport {
                 ("detail", JsonValue::Str(o.failure_detail.clone().unwrap_or_default())),
             ])).collect();
         JsonValue::obj(vec![
-            ("schema_version", JsonValue::Str("vex-vibe-corpus-bench/v1".into())),
+            ("schema_version", JsonValue::Str("vuro-vibe-corpus-bench/v1".into())),
             ("total_cases", JsonValue::Int(self.total_cases as i64)),
             ("initially_broken_cases", JsonValue::Int(self.initially_broken_cases as i64)),
             ("healed_cases", JsonValue::Int(self.healed_cases as i64)),
@@ -82,7 +82,7 @@ pub const LLM_BROKEN_CORPUS_50: [BrokenSnippetCase; 50] = [
     c("case_23_compare_u32_lt_u64", "scalar_width", "module llm::w7;\nfn within(idx: u32, cap: u64) -> bool effect(pure) { return idx < cap; }"),
     c("case_24_call_arg_i32_to_u64", "scalar_width", "module llm::w8;\nfn alloc_bytes(n: u64) -> u64 effect(pure) { return n; }\nfn caller(k: i32) -> u64 effect(pure) { return alloc_bytes(k); }"),
     c("case_25_for_range_mixed_i32_i64", "scalar_width", "module llm::w9;\nfn sum_to(n: i64) -> i64 effect(pure) { let mut s: i64 = 0i64; for i in 0i32..n { s += i; } return s; }"),
-    c("case_26_pure_calling_io_extern", "effect_lattice", "module llm::eff1;\nextern host fn vex_print_i64(v: i64) -> void effect(io);\nfn report(v: i64) -> i64 effect(pure) { vex_print_i64(v); return v; }"),
+    c("case_26_pure_calling_io_extern", "effect_lattice", "module llm::eff1;\nextern host fn vuro_print_i64(v: i64) -> void effect(io);\nfn report(v: i64) -> i64 effect(pure) { vuro_print_i64(v); return v; }"),
     c("case_27_pure_calling_async_extern", "effect_lattice", "module llm::eff2;\nextern host fn fetch_tick(id: u64) -> i64 effect(async);\nfn poll_one(id: u64) -> i64 effect(pure) { return fetch_tick(id); }"),
     c("case_28_io_calling_async_fn", "effect_lattice", "module llm::eff3;\nextern host fn net_recv() -> i64 effect(async);\nfn handler() -> i64 effect(io) { return net_recv(); }"),
     c("case_29_transitive_3hop_effect_upgrade", "effect_lattice", "module llm::eff4;\nextern host fn emit_metric(x: f64) -> void effect(io);\nfn leaf(x: f64) -> void effect(pure) { emit_metric(x); }\nfn mid(x: f64) -> f64 effect(pure) { leaf(x); return x; }\nfn top(x: f64) -> f64 effect(pure) { return mid(x); }"),
@@ -105,8 +105,8 @@ pub const LLM_BROKEN_CORPUS_50: [BrokenSnippetCase; 50] = [
     c("case_46_lexical_lease_premature_detach", "v12_memory", "module llm::mem2;\nfn drain(buf: inout Buffer<u8>) -> u64 effect(pure) { let mut n: u64 = 0u64; lease(buf) |view| { n = view.len(); buf.detach(); } return n; }"),
     c("case_47_uncatchable_terminate_match_arm", "v12_result", "module llm::res1;\nfn unwrap_or_zero(r: Result<i64, i32>) -> i64 effect(pure) { match r { ok(v) -> { return v; }, err(_e) -> { return 0i64; }, !Terminate -> { return -1i64; }, } }"),
     c("case_48_compound_vibe_physics_step", "compound_vibe", "struct Particle { x: f64, vx: f64 }\nfn advance(p: inout Particle, dt: f32) { p.x += p.vx * dt; }\nfn sim() -> f64 { let p = Particle { x: 0, vx: 2 }; advance(p, 0.5f); return p.x; }"),
-    c("case_49_compound_vibe_telemetry_io", "compound_vibe", "extern host fn vex_print_f64(v: f64) -> void effect(io);\nsignal threshold: f64 = 10.0f64;\npub fn record(sample: i32) -> bool effect(pure) { let scaled = to_f64(sample) * 1.5; if sample { threshold.set(scaled); vex_print_f64(scaled); } return scaled > 0; }"),
-    c("case_50_compound_vibe_soa_table_pipeline", "compound_vibe", "extern host fn vex_table_new_Row(cap: u64) -> Table<Row> effect(io);\nstruct Row { weight: f64, active: bool }\nfn build_and_sum(n: i32) -> f64 effect(pure) { let rows: Table<Row> = vex_table_new_Row(n); let i = 0; while i < n { rows.push(Row { weight: 2, active: true }); i += 1; } return rows.where(r -> r.active).map(r -> r.weight).sum(w -> w); }"),
+    c("case_49_compound_vibe_telemetry_io", "compound_vibe", "extern host fn vuro_print_f64(v: f64) -> void effect(io);\nsignal threshold: f64 = 10.0f64;\npub fn record(sample: i32) -> bool effect(pure) { let scaled = to_f64(sample) * 1.5; if sample { threshold.set(scaled); vuro_print_f64(scaled); } return scaled > 0; }"),
+    c("case_50_compound_vibe_soa_table_pipeline", "compound_vibe", "extern host fn vuro_table_new_Row(cap: u64) -> Table<Row> effect(io);\nstruct Row { weight: f64, active: bool }\nfn build_and_sum(n: i32) -> f64 effect(pure) { let rows: Table<Row> = vuro_table_new_Row(n); let i = 0; while i < n { rows.push(Row { weight: 2, active: true }); i += 1; } return rows.where(r -> r.active).map(r -> r.weight).sum(w -> w); }"),
 ];
 
 pub fn run_50_case_benchmark() -> CorpusBenchmarkReport {
@@ -115,7 +115,7 @@ pub fn run_50_case_benchmark() -> CorpusBenchmarkReport {
     let mut outcomes = Vec::with_capacity(LLM_BROKEN_CORPUS_50.len());
 
     for case in &LLM_BROKEN_CORPUS_50 {
-        let filename = format!("{}.vx", case.id);
+        let filename = format!("{}.vuro", case.id);
         let initially_broken = !compile_source(&filename, case.broken_vx).is_ok();
         if initially_broken { initially_broken_cases += 1; }
 

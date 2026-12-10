@@ -1,7 +1,7 @@
 /-!
-# VEX HIR Translation Validation Spec 1 — Deforestation Pass (`DeforestationSpec`)
+# VURO HIR Translation Validation Spec 1 — Deforestation Pass (`DeforestationSpec`)
 
-Formalizes executable and relational semantics for `VexHIR` stream/table
+Formalizes executable and relational semantics for `VuroHIR` stream/table
 deforestation on `Table<Body>`:
 1. Multi-pass un-fused `.where(pred).update(upd)` (Pass 1: indexed selection
    materialization, Pass 2: mapped update over selected rows, Pass 3: indexed
@@ -13,7 +13,7 @@ deforestation on `Table<Body>`:
    `fusedUpdateThenSum` when `upd` preserves `pred` (`∀ r, pred (upd r) = pred r`,
    e.g. `mass ≥ minMass` across `x := x + vx * dtScaled`).
 4. Decidable witness checker `checkDeforestationWitness` verified sound in
-   `VexHirTV.DeforestationProof`.
+   `VuroHirTV.DeforestationProof`.
 -/
 
 namespace Specs.HirTV.DeforestationSpec
@@ -125,7 +125,7 @@ def fusedUpdateThenSum (pred : BodyRow → Bool) (upd : BodyRow → BodyRow)
 
 /-! ### 4. Decidable Translation Validation Witness Checker -/
 
-/-- Witness payload emitted by `VexHIR` deforestation pass (`schema_version = 1`). -/
+/-- Witness payload emitted by `VuroHIR` deforestation pass (`schema_version = 1`). -/
 structure DeforestationWitness where
   elemCount       : Nat
   dtScaled        : Int
@@ -137,7 +137,7 @@ structure DeforestationWitness where
   expectedSum     : Option Int := none
   deriving Repr, DecidableEq
 
-/-- Decidable translation-validation witness check for `VexHIR` deforestation. -/
+/-- Decidable translation-validation witness check for `VuroHIR` deforestation. -/
 def checkDeforestationWitness (w : DeforestationWitness) : Bool :=
   let pred := massPred w.predMinMass
   let upd  := stepBody w.dtScaled
@@ -217,7 +217,7 @@ def DeforestationCheckerSoundSpec : Prop :=
     (∀ s : Int, w.expectedSum = some s →
       (fusedUpdateThenSum (massPred w.predMinMass) (stepBody w.dtScaled) projX w.rows).2 = s)
 
-/-- Master formal contract for the `VexHIR` Deforestation pass. -/
+/-- Master formal contract for the `VuroHIR` Deforestation pass. -/
 def DeforestationSpec : Prop :=
   FusedWhereUpdateEquivSpec ∧
   FusedWhereUpdateLengthSpec ∧

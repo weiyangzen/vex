@@ -1,6 +1,6 @@
-//! Parallel AST -> `VexHIR` lowering (`std::thread::scope`).
+//! Parallel AST -> `VuroHIR` lowering (`std::thread::scope`).
 //!
-//! Lowers `vex_frontend::TypedProgram` across modules in parallel into dense
+//! Lowers `vuro_frontend::TypedProgram` across modules in parallel into dense
 //! `HirFunction` arenas, preserving `pre`/`post` contracts, `inout` MVS attributes,
 //! `Pool<T>`, `Arena` scopes, counted `for` loops, and `Table<T>` pipeline chains.
 
@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use vex_frontend::{
+use vuro_frontend::{
     AssignOp, BinOp, Block, BuiltinMethod, CallArg, Effect, ElseBranch, Expr, ExprKind, FnDecl,
     PipelineStage, PrimType, Resolution, Span, Stmt, StructInfo, SymId, TypeId, TypeKind,
     TypedFnInfo, TypedModule, TypedProgram, UnaryOp,

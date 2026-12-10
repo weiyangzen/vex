@@ -1,5 +1,5 @@
-//! VEX MLIR `linalg` / `vector` Auto-Tiling & AVX-512 / NEON / SVE2 SIMD Micro-Kernel Lowering
-//! (`vex-simd-tiling`, blueprint item `GPU-002`, canon `C-MLIR`).
+//! VURO MLIR `linalg` / `vector` Auto-Tiling & AVX-512 / NEON / SVE2 SIMD Micro-Kernel Lowering
+//! (`vuro-simd-tiling`, blueprint item `GPU-002`, canon `C-MLIR`).
 //!
 //! Provides:
 //! - [`tiling`]: Cache-aware L1d / L2 / L3 tile & register micro-tile planner for Zen 5 AVX-512
@@ -8,7 +8,7 @@
 //! - [`emit_vector_mlir`]: Textual MLIR 20.1.2 emitter producing upstream `linalg.matmul`,
 //!   `linalg.generic`, `vector.load` / `vector.transfer_read`, `vector.fma`,
 //!   `vector.store` / `vector.transfer_write`, `vector.reduction <add>`, and peeled scalar
-//!   epilogues from both `vex_hir::HirProgram` and explicit [`KernelDesc`] specs.
+//!   epilogues from both `vuro_hir::HirProgram` and explicit [`KernelDesc`] specs.
 //! - [`pipeline`]: Monotonic `mlir-opt-20` -> `mlir-translate-20` -> `clang-20` driver with
 //!   `llvm-objdump` SIMD instruction verification and `llvm-mca` static IPC analysis.
 
@@ -31,12 +31,12 @@ pub use tiling::{
     CacheSpec, ElemType, GemmTilePlan, KernelKind, TileConfig,
 };
 
-use vex_frontend::{compile_workspace, CompileConfig};
-use vex_hir::{compile_to_hir_with_config, HirConfig, HirProgram};
+use vuro_frontend::{compile_workspace, CompileConfig};
+use vuro_hir::{compile_to_hir_with_config, HirConfig, HirProgram};
 
-/// End-to-end helper: compiles VEX source modules through `vex-frontend` -> `vex-hir` ->
-/// `vex-simd-tiling` and returns `(HirProgram, HirVectorEmitResult)`.
-pub fn compile_vex_sources_to_vector_mlir(
+/// End-to-end helper: compiles VURO source modules through `vuro-frontend` -> `vuro-hir` ->
+/// `vuro-simd-tiling` and returns `(HirProgram, HirVectorEmitResult)`.
+pub fn compile_vuro_sources_to_vector_mlir(
     sources: Vec<(String, String)>,
     opts: &VectorEmitOptions,
 ) -> Result<(HirProgram, HirVectorEmitResult), String> {

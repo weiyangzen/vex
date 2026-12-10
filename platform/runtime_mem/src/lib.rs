@@ -1,12 +1,12 @@
-//! VEX Zero-GC Memory Substrate (`vex-runtime-mem`).
+//! VURO Zero-GC Memory Substrate (`vuro-runtime-mem`).
 //!
-//! Pure-Rust, zero-dependency runtime substrate implementing VEX v1.0 memory
-//! semantics with direct C-ABI exports (`libvex_runtime_mem.a` + `include/vex_rt.h`):
+//! Pure-Rust, zero-dependency runtime substrate implementing VURO v1.0 memory
+//! semantics with direct C-ABI exports (`libvuro_runtime_mem.a` + `include/vuro_rt.h`):
 //! - [`arena`]: 64-byte cache-line / AVX-512 aligned lexical bump allocator with O(1) bulk reset and scoped rewind.
 //! - [`pool`]: Generational `Pool<T>` / `Handle<T>` (runtime mirror of `Specs.HandleSafety`), 4-byte `RawHandle<T>`, and cold `SideTable`.
 //! - [`table`]: 64-byte aligned columnar SoA `ColumnSlab<T>`, branchless SIMD `ActiveMask`, and dynamic `SoaTable`.
 //! - [`perceus`]: Koka-style zero-based signed 32-bit refcounting, `ReuseToken` FBIP in-place reuse, and stackless deep drop.
-//! - [`utf8`]: Native UTF-8 zero-copy `VexStr`, 7-byte inline `SmallString`, and arena-backed `StringInterner`.
+//! - [`utf8`]: Native UTF-8 zero-copy `VuroStr`, 7-byte inline `SmallString`, and arena-backed `StringInterner`.
 
 pub mod arena;
 pub mod c_abi;
@@ -25,7 +25,7 @@ pub const CACHE_LINE_ALIGN: usize = 64;
 /// Maximum supported explicit allocation alignment (64 KiB).
 pub const MAX_ALIGN: usize = 65_536;
 
-/// Unified error type for VEX memory substrate operations.
+/// Unified error type for VURO memory substrate operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemError {
     /// Alignment is zero, not a power of two, or exceeds [`MAX_ALIGN`].
@@ -108,14 +108,14 @@ pub(crate) unsafe fn dealloc_aligned(ptr: NonNull<u8>, size: usize, align: usize
     }
 }
 
-// Compile-time ABI & memory-density layout assertions (VEX v1.0 spec + C-SOA).
+// Compile-time ABI & memory-density layout assertions (VURO v1.0 spec + C-SOA).
 const _: () = {
     assert!(core::mem::size_of::<pool::RawHandle<u64>>() == 4);
     assert!(core::mem::size_of::<Option<pool::RawHandle<u64>>>() == 4);
     assert!(core::mem::size_of::<pool::Handle<u64>>() == 8);
     assert!(core::mem::align_of::<pool::Handle<u64>>() == 8);
-    assert!(core::mem::size_of::<utf8::VexStr>() == 16);
-    assert!(core::mem::align_of::<utf8::VexStr>() == 8);
+    assert!(core::mem::size_of::<utf8::VuroStr>() == 16);
+    assert!(core::mem::align_of::<utf8::VuroStr>() == 8);
     assert!(core::mem::size_of::<utf8::SmallString>() == 8);
     assert!(core::mem::size_of::<utf8::InternedSym>() == 4);
     assert!(core::mem::size_of::<Option<utf8::InternedSym>>() == 4);
@@ -127,4 +127,4 @@ pub use arena::{Arena, ArenaMark};
 pub use perceus::{PerceusBox, PerceusHeader, PerceusList, PerceusStats, PerceusTree, ReuseToken};
 pub use pool::{Handle, Pool, RawHandle, RawPool, SideTable};
 pub use table::{ActiveMask, ColType, ColumnSlab, SoaTable};
-pub use utf8::{InternedSym, SmallString, StringInterner, VexStr};
+pub use utf8::{InternedSym, SmallString, StringInterner, VuroStr};

@@ -4,7 +4,7 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap};
 use std::fmt::Write as _;
-use vex_host_abi_v2::crc32_ieee;
+use vuro_host_abi_v2::crc32_ieee;
 
 use crate::crypto::{SHA256_LEN, Sha256};
 use crate::tls13_stream::Tls13Stream;
@@ -103,7 +103,7 @@ impl DstNetworkOracle {
         }
         let mut rng = SplitMix64::new(seed.0);
         let mut trace = Sha256::new();
-        trace.update(b"VEX-PLT019-DST-TRACE-V1");
+        trace.update(b"VURO-PLT019-DST-TRACE-V1");
         trace.update(&seed.0.to_le_bytes()); trace.update(&(peer_count as u32).to_le_bytes());
 
         let mut peers = Vec::with_capacity(peer_count);
@@ -112,7 +112,7 @@ impl DstNetworkOracle {
             let (mut c_sk, mut c_rnd, mut s_sk, mut s_rnd) = ([0u8; 32], [0u8; 32], [0u8; 32], [0u8; 32]);
             rng.fill_bytes(&mut c_sk); rng.fill_bytes(&mut c_rnd);
             rng.fill_bytes(&mut s_sk); rng.fill_bytes(&mut s_rnd);
-            let ctls = Tls13Stream::new_client_deterministic(format!("peer-{sid}.dst.vex.example"), c_sk, c_rnd, None)?;
+            let ctls = Tls13Stream::new_client_deterministic(format!("peer-{sid}.dst.vurolang.example"), c_sk, c_rnd, None)?;
             let stls = Tls13Stream::new_server_deterministic(s_sk, s_rnd, None);
             for (id, partner, tls) in [(cid, sid, ctls), (sid, cid, stls)] {
                 peers.push(DstVirtualPeer {

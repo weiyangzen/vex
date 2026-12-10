@@ -1,5 +1,5 @@
-#ifndef VEX_PAL_URING_H
-#define VEX_PAL_URING_H
+#ifndef VURO_PAL_URING_H
+#define VURO_PAL_URING_H
 
 #include <stdint.h>
 
@@ -35,4 +35,4 @@ int pal_uring_poll_cqes(struct pal_uring *u, struct pal_uring_cqe *out,
 }
 #endif
 
-#endif /* VEX_PAL_URING_H */
+#endif /* VURO_PAL_URING_H */

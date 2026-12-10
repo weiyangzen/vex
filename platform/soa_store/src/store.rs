@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::slice;
 use std::sync::atomic::{AtomicI32, Ordering};
 
-use vex_runtime_mem::{ActiveMask, CACHE_LINE_ALIGN};
+use vuro_runtime_mem::{ActiveMask, CACHE_LINE_ALIGN};
 
 use crate::crc32c::{crc32c, crc32c_update};
 use crate::fts::{FtsHit, FtsIndex, SEG_KIND_FTS};

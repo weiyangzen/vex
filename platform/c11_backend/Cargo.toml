@@ -1,22 +1,22 @@
 [package]
-name = "vex-c11"
+name = "vuro-c11"
 version = "0.1.2"
 edition = "2021"
-description = "Zero-dependency VexHIR v1.2 to ISO C11 fallback backend and unified vex CLI"
+description = "Zero-dependency VuroHIR v1.2 to ISO C11 fallback backend and unified vuro CLI"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_c11"
+name = "vuro_c11"
 path = "src/lib.rs"
 
 [[bin]]
-name = "vex"
+name = "vuro"
 path = "src/main.rs"
 
 [dependencies]
-vex-v12 = { path = "../vex_v12" }
-vex-frontend = { path = "../frontend" }
-vex-hardening = { path = "../hardening" }
+vuro-v12 = { path = "../vuro_v12" }
+vuro-frontend = { path = "../frontend" }
+vuro-hardening = { path = "../hardening" }
 
 [profile.release]
 opt-level = 3

@@ -5,7 +5,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use vex_v12::{write_witness_dir, HirV12Program};
+use vuro_v12::{write_witness_dir, HirV12Program};
 
 use crate::{compile_vx_to_c11, BackendChoice, C11EmitOptions, TargetKind};
 
@@ -49,7 +49,7 @@ pub fn detect_best_backend() -> BackendChoice {
 }
 
 pub fn select_c_compiler(resolved: BackendChoice) -> String {
-    if let Ok(cc) = std::env::var("VEX_CC") { if !cc.trim().is_empty() { return cc; } }
+    if let Ok(cc) = std::env::var("VURO_CC") { if !cc.trim().is_empty() { return cc; } }
     if resolved == BackendChoice::Mlir {
         let direct = Path::new("/usr/lib/llvm-20/bin/clang");
         if is_exec(direct) { return direct.to_string_lossy().into_owned(); }
@@ -78,7 +78,7 @@ fn fnv1a_64(parts: &[&[u8]]) -> u64 {
 }
 
 fn unique_temp_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("vex_c11_{tag}_{}_{}", std::process::id(), TEMP_SEQ.fetch_add(1, Ordering::Relaxed)));
+    let dir = std::env::temp_dir().join(format!("vuro_c11_{tag}_{}_{}", std::process::id(), TEMP_SEQ.fetch_add(1, Ordering::Relaxed)));
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
@@ -113,24 +113,24 @@ pub fn compile_and_run_c11(path: &str, src: &str, backend: BackendChoice, entry_
     let (_hir, c_source) = compile_vx_to_c11(path, src, &opts)?;
     let compiler = select_c_compiler(active);
     let opt_flag = "-O2";
-    let use_cache = std::env::var("VEX_NO_CACHE").map_or(true, |v| v != "1");
+    let use_cache = std::env::var("VURO_NO_CACHE").map_or(true, |v| v != "1");
 
     let (bin_path, compile_ms, cache_hit, cleanup) = if use_cache {
-        let cdir = std::env::temp_dir().join("vex_c11_cache");
+        let cdir = std::env::temp_dir().join("vuro_c11_cache");
         let _ = std::fs::create_dir_all(&cdir);
         let key = fnv1a_64(&[c_source.as_bytes(), compiler.as_bytes(), opt_flag.as_bytes(), b"v1.2"]);
-        let cached = cdir.join(format!("vex_{key:016x}"));
+        let cached = cdir.join(format!("vuro_{key:016x}"));
         if is_exec(&cached) {
             (cached, 0.0, true, None)
         } else {
-            let tmp_bin = cdir.join(format!("vex_{key:016x}.{}.{}.tmp", std::process::id(), TEMP_SEQ.fetch_add(1, Ordering::Relaxed)));
+            let tmp_bin = cdir.join(format!("vuro_{key:016x}.{}.{}.tmp", std::process::id(), TEMP_SEQ.fetch_add(1, Ordering::Relaxed)));
             let ms = compile_c11_source_opt(&c_source, &tmp_bin, &compiler, opt_flag, false, true)?;
             if std::fs::rename(&tmp_bin, &cached).is_err() { let _ = std::fs::remove_file(&tmp_bin); }
             (if is_exec(&cached) { cached } else { tmp_bin }, ms, false, None)
         }
     } else {
         let tmp = unique_temp_dir("run");
-        let bp = tmp.join("vex_app");
+        let bp = tmp.join("vuro_app");
         let ms = compile_c11_source_opt(&c_source, &bp, &compiler, opt_flag, false, true)?;
         (bp, ms, false, Some(tmp))
     };

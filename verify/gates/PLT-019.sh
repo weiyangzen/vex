@@ -4,7 +4,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CRATE_DIR="$REPO_ROOT/platform/async_net_tls"
 GATE_PATH="$REPO_ROOT/verify/gates/PLT-019.sh"
-HEADER="$CRATE_DIR/include/vex_async_net_tls.h"
+HEADER="$CRATE_DIR/include/vuro_async_net_tls.h"
 C_TEST="$CRATE_DIR/tests/c11_abi_test.c"
 
 echo "=== [PLT-019] Production Multi-Op Async Network & TLS 1.3 Reactor Gate ==="
@@ -79,16 +79,16 @@ print(f"[OK] Boundary Law & Apache-2.0 purity verified across {len(owned_files)}
 # Cargo.toml zero external crates.io dependencies check
 manifest = tomllib.loads((crate_dir / "Cargo.toml").read_text(encoding="utf-8"))
 pkg = manifest.get("package", {})
-assert pkg.get("name") == "vex-async-net-tls", f"unexpected package name: {pkg.get('name')}"
+assert pkg.get("name") == "vuro-async-net-tls", f"unexpected package name: {pkg.get('name')}"
 assert pkg.get("license") == "Apache-2.0", f"unexpected license: {pkg.get('license')}"
 assert "dev-dependencies" not in manifest, "forbidden [dev-dependencies] in Cargo.toml"
 assert "build-dependencies" not in manifest, "forbidden [build-dependencies] in Cargo.toml"
 
 allowed_deps = {
-    "vex-pal": "../pal",
-    "vex-hardening": "../hardening",
-    "vex-host-abi-v2": "../host_abi_v2",
-    "vex-os-sandbox": "../os_sandbox",
+    "vuro-pal": "../pal",
+    "vuro-hardening": "../hardening",
+    "vuro-host-abi-v2": "../host_abi_v2",
+    "vuro-os-sandbox": "../os_sandbox",
 }
 deps = manifest.get("dependencies", {})
 for name, spec in deps.items():
@@ -106,25 +106,25 @@ PY
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$CRATE_DIR/Cargo.toml" --release -- --nocapture
 RUSTFLAGS="-D warnings" cargo build --manifest-path "$CRATE_DIR/Cargo.toml" --release
 
-REACTOR_BIN="$CRATE_DIR/target/release/vex-net-reactor"
-STATIC_LIB="$CRATE_DIR/target/release/libvex_async_net_tls.a"
+REACTOR_BIN="$CRATE_DIR/target/release/vuro-net-reactor"
+STATIC_LIB="$CRATE_DIR/target/release/libvuro_async_net_tls.a"
 test -x "$REACTOR_BIN"
 test -f "$STATIC_LIB"
 
 # 4. Verify exported C-ABI symbols & run strict ISO C11 verification
 NM_OUT="$(nm -g "$STATIC_LIB" 2>/dev/null || true)"
 for sym in \
-  vex_net_reactor_create \
-  vex_net_reactor_destroy \
-  vex_net_reactor_backend_kind \
-  vex_net_reactor_submit_nop \
-  vex_net_reactor_arm_timer_ms \
-  vex_net_reactor_poll \
-  vex_ssrf_check_addr_str \
-  vex_tls13_derive_traffic_keys \
-  vex_tls13_seal_record \
-  vex_tls13_open_record \
-  vex_dst_run_oracle; do
+  vuro_net_reactor_create \
+  vuro_net_reactor_destroy \
+  vuro_net_reactor_backend_kind \
+  vuro_net_reactor_submit_nop \
+  vuro_net_reactor_arm_timer_ms \
+  vuro_net_reactor_poll \
+  vuro_ssrf_check_addr_str \
+  vuro_tls13_derive_traffic_keys \
+  vuro_tls13_seal_record \
+  vuro_tls13_open_record \
+  vuro_dst_run_oracle; do
   if ! grep -Fq "$sym" <<< "$NM_OUT"; then
     echo "FAIL: missing exported C11 ABI symbol '$sym' in $STATIC_LIB" >&2
     exit 1

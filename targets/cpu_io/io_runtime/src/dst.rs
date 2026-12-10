@@ -4,7 +4,7 @@
 //! (zero floating-point ops) guaranteeing bit-exact cross-architecture replay.
 
 use crate::ring::{BufferLease, IoReactor, ReactorConfig, SimBackend};
-use crate::{vex_inv, vex_post, vex_pre, IoError, IoResult};
+use crate::{vuro_inv, vuro_post, vuro_pre, IoError, IoResult};
 
 const MAX_SIM_PACKETS: usize = 128;
 const MAX_SIM_DISK_OPS: usize = 64;
@@ -48,7 +48,7 @@ impl SplitMix64 {
 
     #[inline]
     pub fn range_inclusive(&mut self, min: u64, max: u64) -> u64 {
-        vex_pre!(min <= max, "SplitMix64 range requires min <= max");
+        vuro_pre!(min <= max, "SplitMix64 range requires min <= max");
         let span = max - min;
         if span == u64::MAX { self.next_u64() } else { min + (self.next_u64() % (span + 1)) }
     }
@@ -86,7 +86,7 @@ impl SimClock {
         let jitter = if self.jitter_max_ns > 0 { prng.range_inclusive(0, self.jitter_max_ns) } else { 0 };
         self.now_ns = prev.saturating_add(self.base_step_ns).saturating_add(jitter);
         self.tick += 1;
-        vex_post!(self.now_ns >= prev, "SimClock regressed");
+        vuro_post!(self.now_ns >= prev, "SimClock regressed");
         self.now_ns
     }
 }
@@ -242,7 +242,7 @@ fn expected_payload(seed: u64, seq_id: u16, out: &mut [u8; MAX_PAYLOAD_BYTES]) -
 }
 
 fn encode_frame(out: &mut [u8; MAX_FRAME_BYTES], kind: u8, epoch: u16, seq: u16, payload: &[u8], csum: u64) -> usize {
-    vex_pre!(payload.len() <= MAX_PAYLOAD_BYTES, "frame payload too large");
+    vuro_pre!(payload.len() <= MAX_PAYLOAD_BYTES, "frame payload too large");
     out[0] = FRAME_MAGIC_0; out[1] = FRAME_MAGIC_1; out[2] = kind; out[3] = payload.len() as u8;
     out[4..6].copy_from_slice(&epoch.to_le_bytes());
     out[6..8].copy_from_slice(&seq.to_le_bytes());
@@ -330,10 +330,10 @@ impl DstWorld {
 
     /// Always-on `pre`/`post` tick invariant verification (`C-TB` Rule 6 & Rule 8).
     pub fn check_invariants(&self) -> IoResult<()> {
-        vex_inv!(self.clock.now_ns() >= self.last_checked_ns, "virtual clock regressed");
+        vuro_inv!(self.clock.now_ns() >= self.last_checked_ns, "virtual clock regressed");
         self.reactor.check_invariants();
         let active_disk = self.disk_ops.iter().filter(|op| op.active).count();
-        vex_inv!(self.reactor.slab().leased_count() == 2 + active_disk, "buffer leak detected");
+        vuro_inv!(self.reactor.slab().leased_count() == 2 + active_disk, "buffer leak detected");
 
         let (mut counted_acked, mut expected) = (0usize, [0u8; MAX_PAYLOAD_BYTES]);
         for seq in 0..self.config.target_messages {
@@ -347,7 +347,7 @@ impl DstWorld {
                 if !sec.committed { return Err(IoError::SimulationInvariant); }
             }
         }
-        vex_inv!(counted_acked == self.acked_count, "acked_count diverged");
+        vuro_inv!(counted_acked == self.acked_count, "acked_count diverged");
         Ok(())
     }
 
@@ -606,7 +606,7 @@ impl DstWorld {
         let mut state_h = FNV_OFFSET ^ self.seed;
         for seq in 0..self.config.target_messages {
             let sec = &self.disk[seq];
-            vex_inv!(sec.committed && self.client_msgs[seq].acked, "missing durable commit");
+            vuro_inv!(sec.committed && self.client_msgs[seq].acked, "missing durable commit");
             state_h = fnv1a_bytes(fnv1a_u64(state_h, sec.checksum), &sec.payload[..sec.payload_len as usize]);
         }
         self.report.state_hash = fnv1a_u64(fnv1a_u64(state_h, self.report.ticks_executed), self.report.final_clock_ns);
@@ -623,7 +623,7 @@ impl DstRunner {
 
     pub fn verify_deterministic_replay(seed: u64, config: DstConfig) -> IoResult<DstReport> {
         let (a, b) = (Self::run_seed(seed, config)?, Self::run_seed(seed, config)?);
-        vex_post!(a == b, "DST replay diverged for seed {seed}");
+        vuro_post!(a == b, "DST replay diverged for seed {seed}");
         Ok(a)
     }
 
@@ -633,7 +633,7 @@ impl DstRunner {
             let seed = base_seed.wrapping_add((i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
             let cfg = DstConfig { target_messages, max_ticks: 12_000, rto_ns: 2_500_000, faults: FaultConfig::randomized_from_seed(seed) };
             let rep = Self::run_seed(seed, cfg)?;
-            vex_post!(rep.messages_committed == target_messages, "seed {seed} lost data");
+            vuro_post!(rep.messages_committed == target_messages, "seed {seed} lost data");
             s.seeds_run += 1;
             s.total_ticks += rep.ticks_executed;
             s.total_messages_committed += rep.messages_committed as u64;

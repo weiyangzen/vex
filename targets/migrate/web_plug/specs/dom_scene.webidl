@@ -1,5 +1,5 @@
-// VEX WebIDL Specification: DOM & Native Compositor Scene Bridge
-// Targets both Chrome/Safari/Firefox Wasm host glue and future native VEX browser C-ABI.
+// VURO WebIDL Specification: DOM & Native Compositor Scene Bridge
+// Targets both Chrome/Safari/Firefox Wasm host glue and future native VURO browser C-ABI.
 
 enum NodeKind {
     "root",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR CC0-1.0
-// VEX Open Protocol IDL: Semantic Membrane (WASI Component Model WIT)
+// VURO Open Protocol IDL: Semantic Membrane (WASI Component Model WIT)
 
-package vex:semantic-membrane@0.1.0;
+package vuro:semantic-membrane@0.1.0;
 
 interface membrane {
     /// Monotonic information-flow taint lattice ordered from most trusted to quarantined.

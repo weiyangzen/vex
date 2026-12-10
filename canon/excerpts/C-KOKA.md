@@ -20,20 +20,20 @@ Koka demonstrates two production-grade compiler/runtime foundations verified at 
 
 ## How to apply
 
-### Conditions & Governed VEX Rules
+### Conditions & Governed VURO Rules
 1. **Language Spec & Effect Soundness (`PLT-002`)**:
    - Make effect rows explicit on every function signature (`effect(pure)` vs named capability effects such as `IO`, `Alloc`, `Throw`, `Async`).
-   - Require `Core.AnalysisResume`-style static resumption classification (`ResumeTail`, `ResumeNever`, `ResumeOnce`, `ResumeNormal`) in the VEX core calculus so tail-resumptive and aborting handlers have a formal zero-continuation semantics (`src/Core/AnalysisResume.hs:34-140`, `lib/std/core/hnd.kk:679-696`).
+   - Require `Core.AnalysisResume`-style static resumption classification (`ResumeTail`, `ResumeNever`, `ResumeOnce`, `ResumeNormal`) in the VURO core calculus so tail-resumptive and aborting handlers have a formal zero-continuation semantics (`src/Core/AnalysisResume.hs:34-140`, `lib/std/core/hnd.kk:679-696`).
    - Specify `fip` / `fbip` / `fip(n)` as checkable function contracts verifying linear use of owned arguments and bounded constructor allocation (`src/Core/CheckFBIP.hs:76-118`, `samples/learn/fip.kk:21-75`).
 2. **Zero-GC Memory Substrate (`PLT-004`)**:
    - Adopt Koka's **zero-based signed 32-bit RC header** for Perceus-managed immutable/tree values: `0` = unique (`kk_block_is_unique` is a single relaxed `== 0` check), positive `[1..INT32_MAX]` = non-atomic thread-local RC, negative = atomic thread-shared RC growing downward with sticky overflow guard (`kklib/include/kklib.h:102-148,306-312`, `kklib/src/refcount.c:98-149`).
    - Adopt `kk_block_fast_drop_free` tail-loop freeing (`scan_fsize <= 2`) plus pointer-reversal stackless freeing for deep trees so dropping a million-node list never overflows the C/native call stack (`kklib/src/refcount.c:43-94`).
    - Adopt `kk_block_alloc_at(reuse_token, ...)` fast-path in-place overwrite (`kklib/include/kklib.h:624-641`).
-   - **Intentional VEX Boundary**: Never use Perceus RC for cyclic mutable graphs; route cyclic/graph entities strictly to generational `Pool<T>/Handle<T>` (`C-SOA`).
+   - **Intentional VURO Boundary**: Never use Perceus RC for cyclic mutable graphs; route cyclic/graph entities strictly to generational `Pool<T>/Handle<T>` (`C-SOA`).
 3. **Frontend Effect & FBIP Checking (`PLT-005`)**:
    - Track per-parameter ownership (`Borrow` vs `Own`, matching `src/Core/Borrowed.hs:49-93`) coupled with Hylo MVS `let`/`sink` (`C-MVS`) so read-only calls never emit `dup`/`drop`.
    - Enforce `CheckFBIP` statically on functions marked with in-place contracts and emit machine-readable JSON fix-hints when statement ordering breaks uniqueness (e.g., use-after-reuse hazards as in `samples/learn/fip.kk:57-61`).
-4. **`VexHIR` Semantic Optimizer (`PLT-006`)**:
+4. **`VuroHIR` Semantic Optimizer (`PLT-006`)**:
    - Keep Perceus lowering strictly three-stage: (1) reverse-order exact-liveness `dup`/`drop` insertion (preserving pattern guard free variables, `Parc.hs:262-273`), (2) forward size-matched `drop_reuse` -> `alloc_at` token pairing (`ParcReuse.hs:244-319`), and (3) partial-field reuse specialization skipping unchanged fields (`ParcReuseSpec.hs:38-75`).
    - Eliminate all evidence-vector lookups and monadic yield checks on `effect(pure)` and statically monomorphized `ResumeTail` functions (`src/Compile/Optimize.hs:113-118`, `lib/std/core/hnd.kk:682-690`).
 5. **Multi-Core Work-Stealing & Auto-Parallelism (`GPU-001`)**:
@@ -64,4 +64,4 @@ Koka demonstrates two production-grade compiler/runtime foundations verified at 
   - `lib/std/core/hnd.kk:20-75,679-696`, `lib/std/core/inline/hnd.h:17-130`
   - `kklib/include/kklib.h:102-148,306-312,624-641`, `kklib/src/refcount.c:43-149`
   - `samples/learn/fip.kk:1-75`
-- **Authority scope**: Koka is the origin implementation of both Perceus/FBIP (PLDI'21 / ICFP'23 / PLDI'24) and Generalized Evidence Passing (ICFP'21), making its pass decomposition, signed RC state machine, and resumption lattice directly authoritative for VEX's zero-GC memory substrate (`PLT-004`), optimizer (`PLT-006`), and `pure` parallel scheduler (`GPU-001`).
+- **Authority scope**: Koka is the origin implementation of both Perceus/FBIP (PLDI'21 / ICFP'23 / PLDI'24) and Generalized Evidence Passing (ICFP'21), making its pass decomposition, signed RC state machine, and resumption lattice directly authoritative for VURO's zero-GC memory substrate (`PLT-004`), optimizer (`PLT-006`), and `pure` parallel scheduler (`GPU-001`).

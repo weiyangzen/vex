@@ -1,12 +1,12 @@
 [package]
-name = "vex-hardening"
+name = "vuro-hardening"
 version = "0.1.0"
 edition = "2021"
-description = "VEX Runtime Hardening Substrate (virtual guard cage, finite-gen tagged handles, atomic stack guard, sandbox quotas, buffer leases, total numerics, strict JSON security, fair futex queue, SipHash-1-3)"
+description = "VURO Runtime Hardening Substrate (virtual guard cage, finite-gen tagged handles, atomic stack guard, sandbox quotas, buffer leases, total numerics, strict JSON security, fair futex queue, SipHash-1-3)"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_hardening"
+name = "vuro_hardening"
 path = "src/lib.rs"
 crate-type = ["rlib", "staticlib"]
 

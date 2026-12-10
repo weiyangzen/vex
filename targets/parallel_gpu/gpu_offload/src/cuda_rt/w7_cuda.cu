@@ -1,5 +1,5 @@
 /*
- * VEX W7 Heterogeneous GPU Offload Native Benchmark (CUDA sm_86 Ampere — RTX 3090).
+ * VURO W7 Heterogeneous GPU Offload Native Benchmark (CUDA sm_86 Ampere — RTX 3090).
  *
  * Exact mathematical parity with `benchmarks/v8/W7_gpu_compute.mjs`:
  *   - Deterministic SplitMix32 f32 input generation (a[N], b[N], query[64]) BEFORE t0

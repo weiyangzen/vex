@@ -1,11 +1,11 @@
-//! `effect(pure)` auto-parallel lowering policy & MLIR `scf.parallel` -> `vex_par_*` emitter.
+//! `effect(pure)` auto-parallel lowering policy & MLIR `scf.parallel` -> `vuro_par_*` emitter.
 //!
-//! Enforces VEX's algebraic-effect safety contract (`C-KOKA`, `C-MLIR`): only loops
+//! Enforces VURO's algebraic-effect safety contract (`C-KOKA`, `C-MLIR`): only loops
 //! statically proven `effect(pure)` (no I/O, no aliased global mutation, no exceptions)
-//! are eligible for work-stealing CPU lowering via `vex_par_for` / `vex_par_reduce_f64`.
+//! are eligible for work-stealing CPU lowering via `vuro_par_for` / `vuro_par_reduce_f64`.
 
 use std::fmt::Write as _;
-use vex_pal::sync::TopologyInfo;
+use vuro_pal::sync::TopologyInfo;
 
 /// Default inline-vs-parallel crossover threshold (elements).
 pub const DEFAULT_ADAPTIVE_THRESHOLD: usize = 4096;
@@ -40,9 +40,9 @@ impl EffectSet {
 /// Loop kernel pattern recognized by the `effect(pure)` auto-parallelizer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PureLoopKind {
-    /// Element-wise / index-parallel map or gather kernel (`vex_par_for`).
+    /// Element-wise / index-parallel map or gather kernel (`vuro_par_for`).
     ParallelFor { body_symbol: String },
-    /// Associative `f64` reduction kernel (`vex_par_reduce_f64`).
+    /// Associative `f64` reduction kernel (`vuro_par_reduce_f64`).
     ParallelReduceF64 {
         map_symbol: String,
         combine_symbol: Option<String>,
@@ -61,7 +61,7 @@ pub struct PureLoopSpec {
     pub kind: PureLoopKind,
 }
 
-/// Reason a loop stays sequential instead of dispatching to `VexPool`.
+/// Reason a loop stays sequential instead of dispatching to `VuroPool`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SequentialReason {
     ImpureEffects,
@@ -116,8 +116,8 @@ pub fn analyze_pure_loop(spec: &PureLoopSpec, topo: TopologyInfo) -> LoweringPla
         topo.cache_line_bytes,
     );
     let runtime_symbol = match spec.kind {
-        PureLoopKind::ParallelFor { .. } => "vex_par_for",
-        PureLoopKind::ParallelReduceF64 { .. } => "vex_par_reduce_f64",
+        PureLoopKind::ParallelFor { .. } => "vuro_par_for",
+        PureLoopKind::ParallelReduceF64 { .. } => "vuro_par_reduce_f64",
     };
     LoweringPlan::WorkStealingCpu {
         runtime_symbol,
@@ -128,10 +128,10 @@ pub fn analyze_pure_loop(spec: &PureLoopSpec, topo: TopologyInfo) -> LoweringPla
 }
 
 /// Emits MLIR textual IR lowering an `effect(pure)` loop through `scf.parallel`
-/// into an adaptive runtime dispatch call targeting `libvex_multicore.a`.
+/// into an adaptive runtime dispatch call targeting `libvuro_multicore.a`.
 pub fn emit_mlir_lowering(spec: &PureLoopSpec, plan: &LoweringPlan) -> String {
     let mut out = String::with_capacity(768);
-    let _ = writeln!(out, "// VEX effect(pure) auto-parallel lowering for @{}", spec.kernel_name);
+    let _ = writeln!(out, "// VURO effect(pure) auto-parallel lowering for @{}", spec.kernel_name);
     match plan {
         LoweringPlan::InlineScalar { reason } => {
             let _ = writeln!(out, "// Kept inline scalar: {:?}", reason);
@@ -159,7 +159,7 @@ pub fn emit_mlir_lowering(spec: &PureLoopSpec, plan: &LoweringPlan) -> String {
                 PureLoopKind::ParallelFor { body_symbol } => {
                     let _ = writeln!(
                         out,
-                        "func.func private @vex_par_for(index, index, !llvm.ptr, !llvm.ptr)"
+                        "func.func private @vuro_par_for(index, index, !llvm.ptr, !llvm.ptr)"
                     );
                     let _ = writeln!(out, "func.func @{}(%len: index, %ctx: !llvm.ptr) {{", spec.kernel_name);
                     let _ = writeln!(out, "  %c_chunk = arith.constant {} : index", chunk_size);
@@ -170,7 +170,7 @@ pub fn emit_mlir_lowering(spec: &PureLoopSpec, plan: &LoweringPlan) -> String {
                     let _ = writeln!(out, "    func.call @{}(%c0, %len, %c0, %ctx) : (index, index, index, !llvm.ptr) -> ()", body_symbol);
                     let _ = writeln!(out, "  }} else {{");
                     let _ = writeln!(out, "    %fn = llvm.mlir.addressof @{} : !llvm.ptr", body_symbol);
-                    let _ = writeln!(out, "    func.call @vex_par_for(%len, %c_chunk, %fn, %ctx) : (index, index, !llvm.ptr, !llvm.ptr) -> ()");
+                    let _ = writeln!(out, "    func.call @vuro_par_for(%len, %c_chunk, %fn, %ctx) : (index, index, !llvm.ptr, !llvm.ptr) -> ()");
                     let _ = writeln!(out, "  }}");
                     let _ = writeln!(out, "  return");
                     let _ = writeln!(out, "}}");
@@ -182,7 +182,7 @@ pub fn emit_mlir_lowering(spec: &PureLoopSpec, plan: &LoweringPlan) -> String {
                 } => {
                     let _ = writeln!(
                         out,
-                        "func.func private @vex_par_reduce_f64(index, index, f64, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> f64"
+                        "func.func private @vuro_par_reduce_f64(index, index, f64, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> f64"
                     );
                     let _ = writeln!(
                         out,
@@ -199,7 +199,7 @@ pub fn emit_mlir_lowering(spec: &PureLoopSpec, plan: &LoweringPlan) -> String {
                     }
                     let _ = writeln!(
                         out,
-                        "  %res = func.call @vex_par_reduce_f64(%len, %c_chunk, %id, %map_fn, %comb_fn, %ctx) : (index, index, f64, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> f64"
+                        "  %res = func.call @vuro_par_reduce_f64(%len, %c_chunk, %id, %map_fn, %comb_fn, %ctx) : (index, index, f64, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> f64"
                     );
                     let _ = writeln!(out, "  return %res : f64");
                     let _ = writeln!(out, "}}");
@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn small_pure_loops_stay_inline_large_lower_to_vex_par() {
+    fn small_pure_loops_stay_inline_large_lower_to_vuro_par() {
         let small = PureLoopSpec {
             kernel_name: "tiny_map".into(),
             effects: EffectSet::PURE,
@@ -260,18 +260,18 @@ mod tests {
         let plan = analyze_pure_loop(&big, fake_topo(32));
         match &plan {
             LoweringPlan::WorkStealingCpu { runtime_symbol, chunk_size, target_threads, .. } => {
-                assert_eq!(*runtime_symbol, "vex_par_for");
+                assert_eq!(*runtime_symbol, "vuro_par_for");
                 assert_eq!(*target_threads, 32);
                 assert!(*chunk_size >= 64 && *chunk_size % 8 == 0);
             }
             other => panic!("expected WorkStealingCpu, got {other:?}"),
         }
         let mlir = emit_mlir_lowering(&big, &plan);
-        assert!(mlir.contains("@vex_par_for") && mlir.contains("arith.cmpi slt"));
+        assert!(mlir.contains("@vuro_par_for") && mlir.contains("arith.cmpi slt"));
     }
 
     #[test]
-    fn pure_reduction_lowers_to_vex_par_reduce_f64() {
+    fn pure_reduction_lowers_to_vuro_par_reduce_f64() {
         let spec = PureLoopSpec {
             kernel_name: "sum_weights".into(),
             effects: EffectSet::PURE,
@@ -286,6 +286,6 @@ mod tests {
         };
         let plan = analyze_pure_loop(&spec, fake_topo(32));
         let mlir = emit_mlir_lowering(&spec, &plan);
-        assert!(mlir.contains("@vex_par_reduce_f64") && mlir.contains("@sum_chunk"));
+        assert!(mlir.contains("@vuro_par_reduce_f64") && mlir.contains("@sum_chunk"));
     }
 }

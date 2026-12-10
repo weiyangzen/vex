@@ -1,0 +1,52 @@
+module vuro::w4_bodies;
+
+struct Body {
+    x: f64,
+    y: f64,
+    vx: f64,
+    vy: f64,
+    mass: f64,
+    dt_inv_m: f64,
+}
+
+@export(napi, batch)
+fn step_bodies_vuro(bodies: inout Table<Body>, dt: f64, steps: i64) -> Result<f64, i32>
+    effect(pure)
+    pre(dt > 0.0)
+{
+    let checked_steps: i64 = div_checked(steps, 1i64)?;
+    let drag: f64 = 0.99609375;
+    let gy_dt: f64 = -9.8125 * dt;
+    let gm: f64 = -16.0;
+    let k_spring: f64 = -0.0625;
+    let soften: f64 = 1.0;
+
+    if checked_steps > 0i64 {
+        bodies.where(b -> b.mass > 0.0).update(b -> {
+            b.dt_inv_m = dt / b.mass;
+        });
+
+        for _s in 0i64..checked_steps {
+            bodies.update(b -> {
+                let xi: f64 = b.x;
+                let yi: f64 = b.y;
+                let r2: f64 = (xi * xi + yi * yi) + soften;
+                let inv_r: f64 = 1.0 / sqrt_pure(r2);
+                let inv_r3: f64 = (inv_r * inv_r) * inv_r;
+                let coeff: f64 = (gm * inv_r3 + k_spring) * b.dt_inv_m;
+                let vxi: f64 = (b.vx + xi * coeff) * drag;
+                let vyi: f64 = (b.vy + (yi * coeff + gy_dt)) * drag;
+                b.vx = vxi;
+                b.vy = vyi;
+                b.x = xi + vxi * dt;
+                b.y = yi + vyi * dt;
+            });
+        }
+    }
+
+    let ke: f64 = bodies
+        .where(b -> b.mass > 0.0)
+        .map(b -> 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy))
+        .sum(v -> v);
+    return ok(ke);
+}

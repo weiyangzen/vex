@@ -1,16 +1,16 @@
-//! CLI driver for `vex-shader-dogfood`:
-//!   vex-shader-dogfood compile <file.vx> --out-dir <dir> [--tv-bin <path/to/vex_hir_tv>]
+//! CLI driver for `vuro-shader-dogfood`:
+//!   vuro-shader-dogfood compile <file.vuro> --out-dir <dir> [--tv-bin <path/to/vuro_hir_tv>]
 
 use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use vex_shader_dogfood::{compile_vx_shader, write_bundle_outputs};
+use vuro_shader_dogfood::{compile_vuro_shader, write_bundle_outputs};
 
 fn usage() {
     eprintln!(
-        "usage: vex-shader-dogfood compile <file.vx> --out-dir <dir> [--tv-bin <path/to/vex_hir_tv>]"
+        "usage: vuro-shader-dogfood compile <file.vuro> --out-dir <dir> [--tv-bin <path/to/vuro_hir_tv>]"
     );
 }
 
@@ -67,7 +67,7 @@ fn main() -> ExitCode {
         .unwrap_or("shader")
         .to_string();
 
-    let bundle = match compile_vx_shader(&vx_path.display().to_string(), &src) {
+    let bundle = match compile_vuro_shader(&vx_path.display().to_string(), &src) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("compile error: {e}");

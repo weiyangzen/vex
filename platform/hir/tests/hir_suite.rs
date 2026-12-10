@@ -1,9 +1,9 @@
 use std::time::Instant;
 
-use vex_frontend::{
+use vuro_frontend::{
     check_sources, compile_workspace, generate_synthetic_workspace, CompileConfig, Effect,
 };
-use vex_hir::{
+use vuro_hir::{
     can_clone_merge_block, compile_to_hir, compile_to_hir_with_config, dump_hir,
     verify_ssa_dominance, BlockId, GpuOffloadEligible, HirBlock, HirConfig, HirFnId, HirFunction,
     HirOp, HirType, MultiCoreEligible, OpEffects, OpId, ParallelRejectReason, RcStrategy,
@@ -11,7 +11,7 @@ use vex_hir::{
     MAX_CLONE_MERGE_PREDS, SOA_COL_ALIGN,
 };
 
-fn compile_src(path: &str, src: &str) -> vex_hir::HirProgram {
+fn compile_src(path: &str, src: &str) -> vuro_hir::HirProgram {
     let out = check_sources(vec![(path.into(), src.into())]);
     assert!(!out.has_errors(), "frontend diagnostics in `{}`:\n{}", path, out.diagnostics_json());
     let hir = compile_to_hir(&out.program);
@@ -50,7 +50,7 @@ fn integrate(bodies: inout Table<Body>, dt: f32) -> f32
     return ke;
 }
 "#;
-    let hir = compile_src("physics/step.vex", src);
+    let hir = compile_src("physics/step.vuro", src);
 
     // 1. Auto-SoA: 6 contiguous 64-byte aligned columns for `Body`.
     let body_soa = hir.find_soa_table("Body").expect("expected SoaTableLayout for Body");
@@ -115,7 +115,7 @@ fn step_f64(p: inout Table<Particle>, dt: f64) -> f64 effect(pure) pre(dt > 0.0)
     return ke;
 }
 "#;
-    let hir = compile_src("physics/double.vex", src);
+    let hir = compile_src("physics/double.vuro", src);
     let func = hir.find_function("physics::double::step_f64").unwrap();
     let loops: Vec<_> = func.fused_loops().collect();
     assert_eq!(loops.len(), 2);
@@ -147,7 +147,7 @@ fn impure_table_and_for(bodies: inout Table<Body>, dt: f32, n: i64) -> i64 effec
     return acc;
 }
 "#;
-    let hir = compile_src("eff_io/negative.vex", src);
+    let hir = compile_src("eff_io/negative.vuro", src);
     let func = hir.find_function("eff_io::negative::impure_table_and_for").unwrap();
     assert_eq!(func.effect, Effect::Io);
 
@@ -182,7 +182,7 @@ fn pure_reduction_ok(n: i64) -> i64 effect(pure) {
     return total;
 }
 "#;
-    let hir = compile_src("dep/negative.vex", src);
+    let hir = compile_src("dep/negative.vuro", src);
 
     let (_, cl_cross) = hir.find_function("dep::negative::prefix_scan_cross_row").unwrap().counted_loops().next().unwrap();
     assert!(cl_cross.parallel_plan.simd.is_none() && cl_cross.parallel_plan.multicore.is_none() && cl_cross.parallel_plan.gpu.is_none());
@@ -228,7 +228,7 @@ fn no_reuse_when_live_after_alloc(n: Node, delta: f32) -> f32 effect(pure) {
     return n.weight + other.weight;
 }
 "#;
-    let hir = compile_src("mem/fbip.vex", src);
+    let hir = compile_src("mem/fbip.vuro", src);
     assert!(hir.stats.perceus.reuse_tokens_inserted >= 2, "{:?}", hir.stats.perceus);
     assert!(hir.stats.perceus.rc_ops_elided >= 1);
     assert!(hir.stats.perceus.unchanged_fields_skipped >= 2);
@@ -267,7 +267,7 @@ fn fold_and_dce(x: i64) -> i64 effect(pure) {
     return c2 + dup1 + dup2;
 }
 "#;
-    let hir = compile_src("opt/scalar.vex", src);
+    let hir = compile_src("opt/scalar.vuro", src);
     assert!(hir.stats.fusion.scalar_ops_folded >= 3);
     assert!(hir.stats.fusion.redundant_loads_eliminated >= 2);
     assert!(hir.stats.fusion.dead_ops_eliminated >= 1);
@@ -316,7 +316,7 @@ fn disjoint_updates(items: inout Table<Item>, k: f32) -> f32 effect(pure) {
     return total;
 }
 "#;
-    let hir = compile_src("graph/deps.vex", src);
+    let hir = compile_src("graph/deps.vuro", src);
     assert!(!hir.pure_dep_graph.kernel_deps.is_empty());
     assert!(hir.pure_dep_graph.fn_nodes.iter().any(|n| n.effect == Effect::Pure && !n.parallel_kernels.is_empty()));
 }
@@ -328,7 +328,7 @@ fn hir_output_byte_deterministic_across_thread_counts() {
     assert!(!fe.has_errors());
     let h1 = dump_hir(&compile_to_hir_with_config(&fe.program, &HirConfig { threads: 1 }));
     let h8 = dump_hir(&compile_to_hir_with_config(&fe.program, &HirConfig { threads: 8 }));
-    assert_eq!(h1, h8, "VexHIR textual output must be byte-identical across 1 vs 8 threads");
+    assert_eq!(h1, h8, "VuroHIR textual output must be byte-identical across 1 vs 8 threads");
 }
 
 #[test]

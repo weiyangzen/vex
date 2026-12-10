@@ -8,21 +8,21 @@
 | **Retrieval Date** | `2026-12-08` |
 | **Mode / Level** | `extracted` / `V` (primary-source verified; promotes manifest `I` upon Master lock) |
 | **License** | `MIT` |
-| **Governs VEX Items** | `M-001`, `PLT-003`, `PLT-005`, `PLT-007`, `CIO-003`, `CIO-004`, `MIG-003` *(also referenced in Wave 2 cross-OS release closure `M-003`)* |
+| **Governs VURO Items** | `M-001`, `PLT-003`, `PLT-005`, `PLT-007`, `CIO-003`, `CIO-004`, `MIG-003` *(also referenced in Wave 2 cross-OS release closure `M-003`)* |
 | **Companion Learn Note** | `Docs/learn/files/zig/internpool_compilation_learn.md` |
 
 ---
 
-## Authoritative Extracted Rules for VEX
+## Authoritative Extracted Rules for VURO
 
 ### Rule ZIG-1: Lock-Free-Read Sharded `InternPool` for 32-Thread Frontend (`PLT-005`, `W8`)
-1. VEX's parallel Rust frontend MUST partition interned types, canonical constants, symbols, and strings across per-thread local arenas (`locals[tid]`, cache-line isolated between shared-readable views and thread-owned mutable heads) plus power-of-two sharded hash tables (`shards[hash & mask]`, cache-line isolated per-shard mutexes)—never a single global `RwLock` or contended global allocator.
+1. VURO's parallel Rust frontend MUST partition interned types, canonical constants, symbols, and strings across per-thread local arenas (`locals[tid]`, cache-line isolated between shared-readable views and thread-owned mutable heads) plus power-of-two sharded hash tables (`shards[hash & mask]`, cache-line isolated per-shard mutexes)—never a single global `RwLock` or contended global allocator.
 2. Interned handles (`TypeId`, `ConstId`, `SymbolId`, `StringId`) MUST stay 32-bit, packing the owning worker `tid` in the top `tid_width` bits and a dense local slot index in the lower bits, enabling O(1) structural type equality via integer comparison and O(1) lock-free lookup on `Shard.Map` (acquire-load probe fast path, shard-lock insert slow path, release-store publish).
 3. String handles MUST index a sequential per-thread offset table (`strings[local_idx]` -> `string_bytes[offset..]`) rather than encoding raw byte offsets in the bit-packed 32-bit handle, preventing 32-bit overflow on large multi-threaded workspaces (Zig commit `906ce2ad7cb3`).
 4. Incremental invalidation edges MUST be tracked at fine-grained analysis-unit granularity (`AnalUnit`-style keys separating type signatures, declaration values, and function bodies) so incremental rebuilds avoid whole-module cascades.
 
 ### Rule ZIG-2: Prioritized Staged Work Queues & Atomic Content-Addressed Caching (`PLT-005`, `PLT-007`)
-1. `VexCore`'s compilation driver MUST separate type/contract resolution from backend MLIR/LLVM lowering across prioritized work stages (stage 0: type resolution, function analysis, and codegen dispatch ahead of ancillary tasks) so backend threads (`mlir-opt` / LLVM) begin lowering completed modules immediately while frontend threads continue checking independent acyclic DAG modules (`W8 < 1.5s` Dev / `< 6.0s` Release).
+1. `VuroCore`'s compilation driver MUST separate type/contract resolution from backend MLIR/LLVM lowering across prioritized work stages (stage 0: type resolution, function analysis, and codegen dispatch ahead of ancillary tasks) so backend threads (`mlir-opt` / LLVM) begin lowering completed modules immediately while frontend threads continue checking independent acyclic DAG modules (`W8 < 1.5s` Dev / `< 6.0s` Release).
 2. Prelink/background worker synchronization MUST use wait-group-style reference counting (initial count `1`, increment before spawn, decrement unconditionally on scope exit/error, final release after spawn loop) so early errors never deadlock the compiler driver (Zig commit `e17a050bc695`).
 3. Build caching MUST distinguish `none` (ephemeral direct CLI), `incremental` (in-place workspace iteration), and `whole` (content-addressed global artifacts such as runtime/PAL/CRT archives and release builds), writing outputs into `<cache>/tmp/` during input discovery and atomically promoting to `<cache>/o/<digest>/` only after manifest finalization.
 
@@ -35,7 +35,7 @@
    - **macOS / iOS**: Parse Apple TAPI `.tbd` v3/v4 YAML stubs for pure AOT Mach-O cross-linking (zero JIT / W^X).
 
 ### Rule ZIG-4: Cold-Start Binary Density & C-ABI / Wasm Interop Discipline (`CIO-003`, `CIO-004`)
-1. Cross-compiled VEX executables MUST default to static linking wherever the target OS ABI permits (`Linux musl`, `WASI`, standalone runtimes), compile all object units with per-function/per-data sections (`-ffunction-sections`, `-fdata-sections`), and invoke embedded LLD with `--gc-sections` and `-s` (strip in Release) to hit `W1 >= 20x` cold start and `W2 <= 1/15` RSS vs V8.
+1. Cross-compiled VURO executables MUST default to static linking wherever the target OS ABI permits (`Linux musl`, `WASI`, standalone runtimes), compile all object units with per-function/per-data sections (`-ffunction-sections`, `-fdata-sections`), and invoke embedded LLD with `--gc-sections` and `-s` (strip in Release) to hit `W1 >= 20x` cold start and `W2 <= 1/15` RSS vs V8.
 2. C-ABI and Wasm Component Model interop (`CIO-004`) MUST explicitly model WASI `command` vs `reactor` entry points (`crt1-command.o` vs `crt1-reactor.o`), explicit `import_memory`/`export_memory` exclusivity under dynamic/static link modes, and target-specific `libunwind` / PIC contracts enforced by `Config::resolve()`.
 
 ---
@@ -43,8 +43,8 @@
 ## How to Apply
 
 - **When this entry applies**:
-  - Implementing `VexCore`'s 32-thread parallel frontend interner and incremental invalidation store (`PLT-005`).
-  - Building `VexCore`'s parallel MLIR/LLVM driver, job queues, and Dev/Release artifact cache (`PLT-007`).
+  - Implementing `VuroCore`'s 32-thread parallel frontend interner and incremental invalidation store (`PLT-005`).
+  - Building `VuroCore`'s parallel MLIR/LLVM driver, job queues, and Dev/Release artifact cache (`PLT-007`).
   - Implementing the `< 3k LOC` cross-OS PAL target config (`PLT-003`) and single-host `sansha-249` cross-OS release matrix (`MIG-003`).
   - Tuning dead-stripped cold-start binary packaging (`CIO-003`) and C-ABI/WASI interop (`CIO-004`).
 - **Common misreadings to avoid**:

@@ -16,9 +16,9 @@ mkdir -p "$(dirname "$OUT_RECEIPT")" "$(dirname "$CERT_OUT")"
 echo "=== [M-007] Wave 5 Open-Core Systems & Vibe-Coder AI Tooling Closure (42/53 Accepted) ==="
 
 # 1. Zero proprietary leak audit across open-source repo
-FORBIDDEN_RE='\b(v''mat|zen''mail|z''mail)\b'
+FORBIDDEN_RE='\b(vuro''mat|v''mat|zen''mail|z''mail)\b'
 if grep -rniE --exclude-dir=.git --exclude-dir=target --exclude-dir=.lake "$FORBIDDEN_RE" "$REPO_ROOT/blueprint_stack.json" "$REPO_ROOT/docs/" "$REPO_ROOT/platform/" "$REPO_ROOT/verify/gates/"; then
-  echo "FAIL: Proprietary product name leaked into open-source weiyangzen/vex!" >&2
+  echo "FAIL: Proprietary product name leaked into open-source weiyangzen/vuro!" >&2
   exit 1
 fi
 echo "[OK] Open-core Apache-2.0 firewall clean (0 proprietary product mentions)"
@@ -29,7 +29,7 @@ python3 "$B3_EXEC/render_stack_gantt.py" "$REPO_ROOT/blueprint_stack.json" --rep
 
 B3ELEAN_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/b3ehive/b3elean"
 B3ELEAN_EXE="$B3ELEAN_CACHE/.lake/build/bin/b3elean"
-TMP_DIR="$(mktemp -d /tmp/vex_wave5_closure_XXXXXX)"
+TMP_DIR="$(mktemp -d /tmp/vuro_wave5_closure_XXXXXX)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 TMP_IR="$TMP_DIR/ir.json"
 
@@ -84,10 +84,10 @@ for cf in cargo_files:
                 continue
             assert "path =" in line or "path=" in line, f"External crates.io dep found in {cf}: {line}"
 
-exts = {".rs", ".c", ".h", ".lean", ".vx", ".wit", ".mjs", ".ts", ".html", ".sh", ".py", ".toml"}
+exts = {".rs", ".c", ".h", ".lean", ".vuro", ".wit", ".mjs", ".ts", ".html", ".sh", ".py", ".toml"}
 skip_dirs = {"target", ".lake", "dist", "node_modules", ".git"}
 wave5_dirs = [
-    "platform/vex_v13_bytes", "platform/host_abi_v2", "platform/soa_store",
+    "platform/vuro_v13_bytes", "platform/host_abi_v2", "platform/soa_store",
     "platform/os_sandbox", "platform/open_idls", "platform/async_net_tls",
     "platform/dev_compat_pack",
 ]
@@ -103,7 +103,7 @@ gate_loc = len((root / "verify/gates/M-007.sh").read_text(encoding="utf-8").spli
 assert gate_loc < 1500, f"M-007.sh exceeded budget: {gate_loc}"
 
 receipt = {
-    "schema_version": "vex-wave-receipt/v1",
+    "schema_version": "vuro-wave-receipt/v1",
     "wave": "Wave5_M-007_OpenCoreSystemsAndVibeCoderTooling",
     "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     "stack_counts": {

@@ -1,0 +1,25 @@
+[package]
+name = "vuro-v13-bytes"
+version = "0.1.0"
+edition = "2021"
+description = "VURO v1.3 zero-copy streaming ByteCursor, SWAR/NEON/SSE2 header & MIME boundary scanners, RFC 2047 decoder, streaming UTF-8 validator, and VuroHIR + Lean 4 TV byte kernels"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_v13_bytes"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "vuro-bytes-bench"
+path = "src/main.rs"
+
+[dependencies]
+vuro-v12 = { path = "../vuro_v12" }
+vuro-c11 = { path = "../c11_backend" }
+vuro-hardening = { path = "../hardening" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

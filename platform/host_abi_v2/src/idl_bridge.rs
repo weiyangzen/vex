@@ -1,16 +1,16 @@
-//! `WebIDL/WIT -> VEX/Rust/C11` zero-copy host boundary schema parser, code emitter,
+//! `WebIDL/WIT -> VURO/Rust/C11` zero-copy host boundary schema parser, code emitter,
 //! and Arena-backed zero-copy IPC call frame codec.
 
-use vex_hardening::{SeededHasher, TypedArrayKind};
-use vex_runtime_mem::{Arena, VexStr};
+use vuro_hardening::{SeededHasher, TypedArrayKind};
+use vuro_runtime_mem::{Arena, VuroStr};
 
 use crate::ring::{RingError, ShmRing};
-use crate::{VEX_CAP_BUF_READ, VEX_CAP_BUF_SAB_ATOMIC, VEX_CAP_RING_RECV, VEX_CAP_RING_SEND, VEX_CAP_SLAB_ALLOC};
+use crate::{VURO_CAP_BUF_READ, VURO_CAP_BUF_SAB_ATOMIC, VURO_CAP_RING_RECV, VURO_CAP_RING_SEND, VURO_CAP_SLAB_ALLOC};
 
 const IDL_HASH_K0: u64 = 0x5645_585F_484F_5354;
 const IDL_HASH_K1: u64 = 0x4142_495F_5632_0002;
 
-// Indexed by `TypedArrayKind as usize`: (vex_scalar, vex_slice, rust_scalar, c11_scalar)
+// Indexed by `TypedArrayKind as usize`: (vuro_scalar, vuro_slice, rust_scalar, c11_scalar)
 const WIDTH_NAMES: [(&str, &str, &str, &str); 12] = [
     ("u8", "Slice<u8>", "u8", "uint8_t"),
     ("u8_clamped", "Slice<u8_clamped>", "u8", "uint8_t"),
@@ -76,7 +76,7 @@ impl IdlType {
         Ok(Self::BufferView(kind))
     }
 
-    pub const fn vex_type_name(self) -> &'static str {
+    pub const fn vuro_type_name(self) -> &'static str {
         match self {
             Self::Void => "void", Self::Bool => "bool", Self::Utf8Str => "str",
             Self::SharedBuffer => "SharedSlice<u8>",
@@ -97,7 +97,7 @@ impl IdlType {
         match self {
             Self::Void => "void", Self::Bool => "bool",
             Self::Utf8Str | Self::BufferView(_) => "const uint8_t *",
-            Self::SharedBuffer => "const vex_buffer_lease_v2_t *",
+            Self::SharedBuffer => "const vuro_buffer_lease_v2_t *",
             Self::Scalar(k) => WIDTH_NAMES[k as usize].3,
         }
     }
@@ -124,12 +124,12 @@ pub fn compute_method_opcode(iface: &str, method: &str) -> u32 {
 }
 
 fn infer_method_caps(params: &[HostParamSpec], ret: IdlType) -> u32 {
-    let mut caps = VEX_CAP_RING_SEND | if ret != IdlType::Void { VEX_CAP_RING_RECV } else { 0 };
+    let mut caps = VURO_CAP_RING_SEND | if ret != IdlType::Void { VURO_CAP_RING_RECV } else { 0 };
     for p in params {
         match p.ty {
-            IdlType::Utf8Str => caps |= VEX_CAP_SLAB_ALLOC,
-            IdlType::BufferView(_) => caps |= VEX_CAP_SLAB_ALLOC | VEX_CAP_BUF_READ,
-            IdlType::SharedBuffer => caps |= VEX_CAP_BUF_SAB_ATOMIC,
+            IdlType::Utf8Str => caps |= VURO_CAP_SLAB_ALLOC,
+            IdlType::BufferView(_) => caps |= VURO_CAP_SLAB_ALLOC | VURO_CAP_BUF_READ,
+            IdlType::SharedBuffer => caps |= VURO_CAP_BUF_SAB_ATOMIC,
             _ => {}
         }
     }
@@ -204,18 +204,18 @@ impl HostInterfaceSpec {
         Ok(Self { dialect: IdlDialect::WebIdl, name: iface_name, methods })
     }
 
-    pub fn emit_vex_externs(&self, module_path: &str) -> String {
+    pub fn emit_vuro_externs(&self, module_path: &str) -> String {
         let mut out = format!("module {module_path};\n\n");
         for m in &self.methods {
-            let args: Vec<String> = m.params.iter().map(|p| format!("{}: {}", p.name, p.ty.vex_type_name())).collect();
-            out.push_str(&format!("// opcode={:#010x} caps={:#06x}\nextern host fn {}({}) -> {} effect(io);\n", m.opcode, m.required_caps, m.name, args.join(", "), m.ret.vex_type_name()));
+            let args: Vec<String> = m.params.iter().map(|p| format!("{}: {}", p.name, p.ty.vuro_type_name())).collect();
+            out.push_str(&format!("// opcode={:#010x} caps={:#06x}\nextern host fn {}({}) -> {} effect(io);\n", m.opcode, m.required_caps, m.name, args.join(", "), m.ret.vuro_type_name()));
         }
         out
     }
 
     pub fn emit_rust_bindings(&self) -> String {
         let prefix = sanitize_ident(&self.name).to_ascii_uppercase();
-        let mut out = String::from("// Auto-generated VexHostABI v2 Rust zero-copy boundary\n");
+        let mut out = String::from("// Auto-generated VuroHostABI v2 Rust zero-copy boundary\n");
         for m in &self.methods {
             let up = m.name.to_ascii_uppercase();
             out.push_str(&format!("pub const {prefix}_{up}_OPCODE: u32 = {:#010x};\npub const {prefix}_{up}_CAPS: u32 = {:#06x};\n", m.opcode, m.required_caps));
@@ -226,12 +226,12 @@ impl HostInterfaceSpec {
     pub fn emit_c11_header(&self) -> String {
         let prefix = sanitize_ident(&self.name).to_ascii_uppercase();
         let low = sanitize_ident(&self.name).to_ascii_lowercase();
-        let guard = format!("VEX_IDL_{prefix}_ABI_V2_H");
-        let mut out = format!("/* Auto-generated VexHostABI v2 C11 boundary */\n#ifndef {guard}\n#define {guard}\n\n#include \"vex_host_abi_v2.h\"\n\n");
+        let guard = format!("VURO_IDL_{prefix}_ABI_V2_H");
+        let mut out = format!("/* Auto-generated VuroHostABI v2 C11 boundary */\n#ifndef {guard}\n#define {guard}\n\n#include \"vuro_host_abi_v2.h\"\n\n");
         for m in &self.methods {
             let up = m.name.to_ascii_uppercase();
             out.push_str(&format!(
-                "#define VEX_OP_{prefix}_{up} {:#010x}u\n#define VEX_CAPS_{prefix}_{up} {:#06x}u\nstatic inline int32_t vex_call_{low}_{}_raw(const VexShmHandle *shm, size_t ring_off, const uint8_t *wire, uint32_t wire_len) {{\n    return vex_ring_try_send(shm, ring_off, VEX_CAPS_{prefix}_{up}, VEX_OP_{prefix}_{up}, wire, wire_len);\n}}\n\n",
+                "#define VURO_OP_{prefix}_{up} {:#010x}u\n#define VURO_CAPS_{prefix}_{up} {:#06x}u\nstatic inline int32_t vuro_call_{low}_{}_raw(const VuroShmHandle *shm, size_t ring_off, const uint8_t *wire, uint32_t wire_len) {{\n    return vuro_ring_try_send(shm, ring_off, VURO_CAPS_{prefix}_{up}, VURO_OP_{prefix}_{up}, wire, wire_len);\n}}\n\n",
                 m.opcode, m.required_caps, m.name
             ));
         }
@@ -278,7 +278,7 @@ pub fn encode_wire_into(args: &[IdlWireVal<'_>], out: &mut [u8]) {
             IdlWireVal::F64(v) => { out[pos] = 5; out[pos + 1..pos + 9].copy_from_slice(&v.to_bits().to_le_bytes()); pos += 9; }
             IdlWireVal::Utf8(s) => {
                 let b = s.as_bytes();
-                out[pos] = 6; out[pos + 1..pos + 5].copy_from_slice(&(VexStr::from_str(s).byte_len() as u32).to_le_bytes());
+                out[pos] = 6; out[pos + 1..pos + 5].copy_from_slice(&(VuroStr::from_str(s).byte_len() as u32).to_le_bytes());
                 out[pos + 5..pos + 5 + b.len()].copy_from_slice(b); pos += 5 + b.len();
             }
             IdlWireVal::Bytes(b) => {
@@ -312,7 +312,7 @@ pub fn decode_wire_zero_copy<'a>(wire: &'a [u8]) -> Result<Vec<IdlWireVal<'a>>, 
             6 => {
                 let n = u32::from_le_bytes(take(&mut pos, 4)?.try_into().unwrap()) as usize;
                 let raw = take(&mut pos, n)?;
-                let vs = unsafe { VexStr::from_raw_parts(raw.as_ptr(), raw.len()) }.map_err(|_| IdlError::WireInvalidUtf8)?;
+                let vs = unsafe { VuroStr::from_raw_parts(raw.as_ptr(), raw.len()) }.map_err(|_| IdlError::WireInvalidUtf8)?;
                 out.push(IdlWireVal::Utf8(unsafe { vs.as_str() }));
             }
             7 => {

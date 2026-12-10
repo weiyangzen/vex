@@ -1,6 +1,6 @@
-//! `VexHIR` Semantic Mid-End Optimizer (`vex-hir`).
+//! `VuroHIR` Semantic Mid-End Optimizer (`vuro-hir`).
 //!
-//! Transforms a type-, MVS-, effect-, and contract-verified `vex_frontend::TypedProgram`
+//! Transforms a type-, MVS-, effect-, and contract-verified `vuro_frontend::TypedProgram`
 //! into an optimized, contiguous Turboshaft-inspired `HirProgram` through four composable passes:
 //! 1. **Auto-SoA Columnar Layout Decomposition** (`soa`): 64-byte aligned `SoaTableLayout` & `ColLoad`/`ColStore`.
 //! 2. **Deforestation Pipeline Loop Fusion & Scalar Opts** (`fusion`): fuses chained/adjacent
@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-use vex_frontend::TypedProgram;
+use vuro_frontend::TypedProgram;
 
 pub use fusion::{
     can_clone_merge_block, compute_dominators, verify_ssa_dominance, SnapshotTable,
@@ -43,7 +43,7 @@ pub use ir::{
 pub use parallel::DEFAULT_GPU_BLOCK_SIZE;
 pub use printer::dump_hir;
 
-/// Configuration for the parallel `VexHIR` mid-end driver.
+/// Configuration for the parallel `VuroHIR` mid-end driver.
 #[derive(Debug, Clone)]
 pub struct HirConfig {
     pub threads: usize,
@@ -59,13 +59,13 @@ impl Default for HirConfig {
     }
 }
 
-/// Compiles a checked `vex_frontend::TypedProgram` into an optimized `HirProgram`
+/// Compiles a checked `vuro_frontend::TypedProgram` into an optimized `HirProgram`
 /// using all available CPU threads.
 pub fn compile_to_hir(program: &TypedProgram) -> HirProgram {
     compile_to_hir_with_config(program, &HirConfig::default())
 }
 
-/// Compiles a checked `vex_frontend::TypedProgram` into an optimized `HirProgram`
+/// Compiles a checked `vuro_frontend::TypedProgram` into an optimized `HirProgram`
 /// with an explicit thread count configuration.
 pub fn compile_to_hir_with_config(program: &TypedProgram, config: &HirConfig) -> HirProgram {
     let total_t0 = Instant::now();

@@ -1,7 +1,7 @@
 # `src/diagnostics/perf-jit.h` — Learn Note (`depth=why`)
 
 - **Upstream**: `https://github.com/v8/v8` @ `b280bda3e54ee506b401232b0e874aa23267fe8c` (`146` LOC; companion implementation `src/diagnostics/perf-jit.cc`, `566` LOC)
-- **Governs VEX**: `M-004`, `PLT-001` (`perf 7.0.14` harness on `sansha-249`), `PLT-007` (AOT DWARF/unwind emission), `MIG-003` (cross-OS ELF/Mach-O/PE), `MIG-004` (Wasm source maps)
+- **Governs VURO**: `M-004`, `PLT-001` (`perf 7.0.14` harness on `sansha-249`), `PLT-007` (AOT DWARF/unwind emission), `MIG-003` (cross-OS ELF/Mach-O/PE), `MIG-004` (Wasm source maps)
 
 ## What
 
@@ -24,7 +24,7 @@
 - driver: Compatibility with Linux `perf inject --jit` discovery protocol and multi-isolate V8 processes sharing a single OS PID.
 - alternatives: Creating one `jitdump` file per `Isolate` without `PROT_EXEC` `mmap` — worse: `perf` keys `jit-<pid>.dump` by process ID and ignores non-executable `MMAP` records when locating JIT dump files, so per-isolate files collide or go undiscovered; conversely, executing `mmap` on macOS adds latency unnecessary for `samply`'s `open()` interposition.
 - tradeoff: Serializes all isolates' code-emission logging behind one global `LazyRecursiveMutex`, leaves a live `PROT_EXEC` page mapping for the dump file on Linux, and couples cleanup to exact `reference_count_` balance.
-- significance: Highlights the OS-specific plumbing required purely to make JIT-generated code visible to hardware profilers—plumbing VEX's AOT pipeline avoids entirely when binaries carry standard ELF/Mach-O symbol and DWARF sections.
+- significance: Highlights the OS-specific plumbing required purely to make JIT-generated code visible to hardware profilers—plumbing VURO's AOT pipeline avoids entirely when binaries carry standard ELF/Mach-O symbol and DWARF sections.
 - level: V (`src/diagnostics/perf-jit.h:132-139`, `src/diagnostics/perf-jit.cc:156-218`)
 
 ### Strict Pre-Load Ordering of Debug Info, `.eh_frame` Unwinding, and `+kElfHeaderSize` PC Offset
@@ -41,11 +41,11 @@
 - significance: Reinforces why AOT binaries with immutable `.text` segments (`MIG-003`) provide strictly superior, zero-runtime-overhead `perf` fidelity compared to JIT engines.
 - level: V (`src/diagnostics/perf-jit.h:47-50,73-75`, `src/diagnostics/perf-jit.cc:183`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-1. **AOT DWARF Line Tables & Unwind Emission (`PLT-001`, `PLT-007`, `MIG-003`)**: Pure AOT (`DECIDE dyn_lane=none`) deletes V8's `jitdump` writer, `PROT_EXEC` marker `mmap`, and `CodeMoveEvent` hazards, **but** VEX only realizes this observability advantage if `platform/mlir_backend/` (`PLT-007`) preserves `VexHIR` source spans into MLIR `loc(...)` attributes and compiles release binaries with DWARF line tables (`-gline-tables-only` / split DWARF) plus `.eh_frame` / frame pointers so `perf 7.0.14` on `sansha-249` (`instruments.tsv`) annotates fused/SIMD loops directly to `.vex` lines.
-2. **Wasm `name` Section & Source-Map Emission for Live V8 Profiling (`MIG-004`)**: V8's `PerfJitLogger::LogWriteDebugInfo(const wasm::WasmCode*)` (`perf-jit.cc:432-501`) only emits source-line attribution when a `.wasm` binary carries non-anonymous function names and a valid `WasmModuleSourceMap` (`sourceMappingURL`). `vex-web` (`MIG-004`) must emit deterministic Wasm `name` custom sections and optional `.wasm.map` files so VEX kernels running inside V8 `perf` / Chrome DevTools never collapse into anonymous stubs.
-3. **Canonical Demangled Symbol & FFI-Wrapper Attribution (`PLT-007`, `CIO-005`)**: Unlike V8's `JS_TO_WASM`/`WASM_TO_JS` debug-info gap (`perf-jit.cc:247-254`), VEX's C-ABI/N-API (`CIO-005`) and `.wasm` wrappers should emit stable, human-readable symbol prefixes (`vex::<mod>::<fn>`, `vex_napi::<fn>`, `vex_wasm::<fn>`) so profiler flamegraphs separate kernel time from host-bridge marshaling overhead.
+1. **AOT DWARF Line Tables & Unwind Emission (`PLT-001`, `PLT-007`, `MIG-003`)**: Pure AOT (`DECIDE dyn_lane=none`) deletes V8's `jitdump` writer, `PROT_EXEC` marker `mmap`, and `CodeMoveEvent` hazards, **but** VURO only realizes this observability advantage if `platform/mlir_backend/` (`PLT-007`) preserves `VuroHIR` source spans into MLIR `loc(...)` attributes and compiles release binaries with DWARF line tables (`-gline-tables-only` / split DWARF) plus `.eh_frame` / frame pointers so `perf 7.0.14` on `sansha-249` (`instruments.tsv`) annotates fused/SIMD loops directly to `.vuro` lines.
+2. **Wasm `name` Section & Source-Map Emission for Live V8 Profiling (`MIG-004`)**: V8's `PerfJitLogger::LogWriteDebugInfo(const wasm::WasmCode*)` (`perf-jit.cc:432-501`) only emits source-line attribution when a `.wasm` binary carries non-anonymous function names and a valid `WasmModuleSourceMap` (`sourceMappingURL`). `vuro-web` (`MIG-004`) must emit deterministic Wasm `name` custom sections and optional `.wasm.map` files so VURO kernels running inside V8 `perf` / Chrome DevTools never collapse into anonymous stubs.
+3. **Canonical Demangled Symbol & FFI-Wrapper Attribution (`PLT-007`, `CIO-005`)**: Unlike V8's `JS_TO_WASM`/`WASM_TO_JS` debug-info gap (`perf-jit.cc:247-254`), VURO's C-ABI/N-API (`CIO-005`) and `.wasm` wrappers should emit stable, human-readable symbol prefixes (`vuro::<mod>::<fn>`, `vuro_napi::<fn>`, `vuro_wasm::<fn>`) so profiler flamegraphs separate kernel time from host-bridge marshaling overhead.
 4. **Formal / Mechanical Verification Obligations (`PLT-007`, `PLT-008`, `PLT-010`)**:
-   - `hir_span_provenance_preserved`: Structural invariant (modelled in `VexCoreSem` / `VexHIR` verifier) that every `VexHIR` rewrite pass (fusion, SoA transform, loop peeling, Perceus reuse) propagates a valid `SpanId ≠ 0` to every synthesized op, preventing `<unknown>:0` regressions.
-   - `artifact_symbol_and_unwind_gate`: Automated check in `PLT-007`/`MIG-003`/`MIG-004` gates verifying non-empty `.symtab` + `.eh_frame` (native ELF/Mach-O) and valid `name` custom section (`.wasm`) covering 100% of exported VEX functions.
+   - `hir_span_provenance_preserved`: Structural invariant (modelled in `VuroCoreSem` / `VuroHIR` verifier) that every `VuroHIR` rewrite pass (fusion, SoA transform, loop peeling, Perceus reuse) propagates a valid `SpanId ≠ 0` to every synthesized op, preventing `<unknown>:0` regressions.
+   - `artifact_symbol_and_unwind_gate`: Automated check in `PLT-007`/`MIG-003`/`MIG-004` gates verifying non-empty `.symtab` + `.eh_frame` (native ELF/Mach-O) and valid `name` custom section (`.wasm`) covering 100% of exported VURO functions.

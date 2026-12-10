@@ -1,21 +1,21 @@
 [package]
-name = "vex-shader-dogfood"
+name = "vuro-shader-dogfood"
 version = "0.1.0"
 edition = "2021"
-description = "VEX v1.2 @shader single-source-of-truth GPU compiler (PTX sm_86, WebGPU WGSL, SPIR-V 1.3)"
+description = "VURO v1.2 @shader single-source-of-truth GPU compiler (PTX sm_86, WebGPU WGSL, SPIR-V 1.3)"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_shader_dogfood"
+name = "vuro_shader_dogfood"
 path = "src/lib.rs"
 
 [[bin]]
-name = "vex-shader-dogfood"
+name = "vuro-shader-dogfood"
 path = "src/main.rs"
 
 [dependencies]
-vex-v12 = { path = "../../../platform/vex_v12" }
-vex-frontend = { path = "../../../platform/frontend" }
+vuro-v12 = { path = "../../../platform/vuro_v12" }
+vuro-frontend = { path = "../../../platform/frontend" }
 
 [profile.release]
 opt-level = 3

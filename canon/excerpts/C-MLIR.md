@@ -31,10 +31,10 @@
 
 ## How to Apply
 
-### Applicable Conditions & Concrete Rules for VEX
+### Applicable Conditions & Concrete Rules for VURO
 
-- **`PLT-006` (`VexHIR` Semantic Optimizer)**:
-  - **Rule 1 (Preserve Structured Ops & Destination-Passing Style)**: Lower VEX `Table<T>` SoA traversals, deforestation pipelines, and `effect(pure)` reductions to structured `linalg.generic` / named `linalg` ops with explicit `ins`/`outs` destination operands; never lower compute kernels to scalar `scf.for`/`cf` before `Linalg` fusion and tiling.
+- **`PLT-006` (`VuroHIR` Semantic Optimizer)**:
+  - **Rule 1 (Preserve Structured Ops & Destination-Passing Style)**: Lower VURO `Table<T>` SoA traversals, deforestation pipelines, and `effect(pure)` reductions to structured `linalg.generic` / named `linalg` ops with explicit `ins`/`outs` destination operands; never lower compute kernels to scalar `scf.for`/`cf` before `Linalg` fusion and tiling.
   - **Rule 2 (Invertible Maps for Fusion)**: Emit canonical invertible `AffineMap`s on producer outputs so `LinalgElementwiseOpFusion` eliminates intermediate buffers without heap allocation.
 - **`PLT-007` (Decoupled Typed Textual MLIR Emitter & Driver)**:
   - **Rule 3 (Strict Subprocess Separation)**: Emit verified textual `.mlir` from Rust and invoke pinned `mlir-opt` (dialect conversion + `-reconcile-unrealized-casts`) followed by `mlir-translate --mlir-to-llvmir` and `opt`/`llc`/`lld` (Dev `-O0` fast path; Release `-O3`/ThinLTO/PGO). Never introduce in-process MLIR C++/C-API link dependencies into the Rust frontend.
@@ -60,6 +60,6 @@
 
 ## Why Authoritative
 
-- **Primary Upstream Source of VEX's Backend Spine**: VEX's frozen `DECIDE compiler_spine=rust_hir_plus_decoupled_textual_mlir` (`docs/00_Master_Blueprint.md:18`) directly relies on upstream `mlir-opt` and `mlir-translate` pass semantics. Pinning `llvm/llvm-project` at `a09cfc29636b380b845db138f0c9164d84560df2` locks the exact pass names, type-conversion contracts, and target attribute schemas rather than relying on stale blog posts or outdated MLIR tutorials.
-- **Co-Design Alignment with VEX Invariants**: MLIR's `Linalg` destination-passing style (`BufferizableOpInterfaceImpl.cpp:25-92`) matches VEX's zero-GC Mutable Value Semantics + columnar `Table<T>` slabs (`PLT-004`/`PLT-006`); MLIR's `Vector` virtual-to-hardware layering (`Vector.md:35-118`, `ConvertVectorToLLVMPass.cpp:44-145`) saturates 9950X3D2 AVX-512 and ARM64 NEON/SVE (`W4`/`W5`); and MLIR's `GPU` outlining + target-attribute binary serialization (`GPUToNVVMPipeline.cpp`, `GPUToSPIRVPass.cpp`, `ModuleToBinary.cpp`) unifies RTX 3090 CUDA and cross-OS SPIR-V/Naga offload (`W7`) without duplicating frontend lowering.
+- **Primary Upstream Source of VURO's Backend Spine**: VURO's frozen `DECIDE compiler_spine=rust_hir_plus_decoupled_textual_mlir` (`docs/00_Master_Blueprint.md:18`) directly relies on upstream `mlir-opt` and `mlir-translate` pass semantics. Pinning `llvm/llvm-project` at `a09cfc29636b380b845db138f0c9164d84560df2` locks the exact pass names, type-conversion contracts, and target attribute schemas rather than relying on stale blog posts or outdated MLIR tutorials.
+- **Co-Design Alignment with VURO Invariants**: MLIR's `Linalg` destination-passing style (`BufferizableOpInterfaceImpl.cpp:25-92`) matches VURO's zero-GC Mutable Value Semantics + columnar `Table<T>` slabs (`PLT-004`/`PLT-006`); MLIR's `Vector` virtual-to-hardware layering (`Vector.md:35-118`, `ConvertVectorToLLVMPass.cpp:44-145`) saturates 9950X3D2 AVX-512 and ARM64 NEON/SVE (`W4`/`W5`); and MLIR's `GPU` outlining + target-attribute binary serialization (`GPUToNVVMPipeline.cpp`, `GPUToSPIRVPass.cpp`, `ModuleToBinary.cpp`) unifies RTX 3090 CUDA and cross-OS SPIR-V/Naga offload (`W7`) without duplicating frontend lowering.
 - **Alternatives Rejected**: Bypassing MLIR to emit raw LLVM IR directly from Rust (loses structured `Linalg` fusion/tiling and multi-target GPU outlining) or embedding MLIR via C++/C-API `melior` bindings (violates `W8` `< 1.5s` Dev compile speed and degrades textual `FileCheck` auditability).

@@ -18,9 +18,9 @@ Hylo implements Mutable Value Semantics (MVS) with **zero lifetime annotations (
 
 ## How to apply
 
-### Conditions & Governed VEX Rules
+### Conditions & Governed VURO Rules
 1. **Language Spec & Formal Soundness (`PLT-002`)**:
-   - Define VEX parameter passing strictly via canonical `AccessEffect` modes (`let`, `inout`, `set`, `sink`; no user-authored lifetime parameters `'a` and no escaping raw references).
+   - Define VURO parameter passing strictly via canonical `AccessEffect` modes (`let`, `inout`, `set`, `sink`; no user-authored lifetime parameters `'a` and no escaping raw references).
    - Model return values as caller-owned `set` output slots in the operational semantics and Lean 4 soundness proofs, matching `Sources/IR/Analysis/Module+Ownership.swift:327-338`.
    - Restrict borrowed projections (`subscript` / view accessors) to **second-class, non-escaping, single-yield** regions (`Sources/IR/Analysis/Module+CheckYieldCoherence.swift:30-103`, `Tests/HyloTests/TestCases/Lowering/ProjectionEscape.hylo:1-13`). Long-lived cross-entity edges MUST use generational `Handle<T>` (`C-SOA`), never escaping borrows.
 2. **Parallel Rust Frontend & MVS Checker (`PLT-005`)**:
@@ -30,8 +30,8 @@ Hylo implements Mutable Value Semantics (MVS) with **zero lifetime annotations (
    - Emit deterministic JSON fix-hints identifying the conflicting access span and earliest legal borrow-end point (`PLT-005`).
 3. **ABI & MLIR Lowering Alignment (`PLT-002`, downstream `PLT-007`)**:
    - Emit LLVM/MLIR `noalias`, `nofree`, and `nocapture` on every non-escaping aggregate parameter and `readonly` on `let` parameters (`Sources/CodeGen/LLVM/Transpilation.swift:599-638`).
-   - **Intentional VEX Departure**: Unlike Hylo's uniform pass-everything-by-pointer LLVM lowering (`Transpilation.swift:294-304,557`), VEX MUST pass trivially copyable scalars and 32-bit `Handle<T>` values as direct SSA register values in MLIR, reserving `noalias`/`readonly` pointer ABI for aggregates and `inout`/`set` places.
-4. **TS/JS -> VEX Migration Codemod (`MIG-001`)**:
+   - **Intentional VURO Departure**: Unlike Hylo's uniform pass-everything-by-pointer LLVM lowering (`Transpilation.swift:294-304,557`), VURO MUST pass trivially copyable scalars and 32-bit `Handle<T>` values as direct SSA register values in MLIR, reserving `noalias`/`readonly` pointer ABI for aggregates and `inout`/`set` places.
+4. **TS/JS -> VURO Migration Codemod (`MIG-001`)**:
    - Lower mutated JS object parameters to `inout` when mutation stays local and non-aliasing; when two parameters or closures may alias the same mutable JS object, rewrite the container to `Pool<T>` and pass 32-bit `Handle<T>` values by `let` instead of emitting illegal overlapping `inout` borrows.
 
 ### Common Misreadings
@@ -56,4 +56,4 @@ Hylo implements Mutable Value Semantics (MVS) with **zero lifetime annotations (
   - `Sources/CodeGen/LLVM/Transpilation.swift:294-304,551-638`
   - `Docs/Subscripts.md:1-125`, `Docs/DefiniteInitialization.md:39-120`, `Docs/LocalBindings.md:1-117`
   - `Tests/HyloTests/TestCases/Lowering/Ownership.hylo`, `Sink.hylo`, `ProjectionEscape.hylo`
-- **Authority scope**: Hylo is the reference production compiler formalizing Dave Abrahams / Dimi Racordon's Mutable Value Semantics without lifetime syntax; its verified pass ordering and `noalias`/`readonly` codegen guarantees directly govern VEX's `DECIDE memory_paradigm=route_x_mvs_pool_arena` and `DECIDE surface_paradigm=ai_native_canonical_zero_sugar`.
+- **Authority scope**: Hylo is the reference production compiler formalizing Dave Abrahams / Dimi Racordon's Mutable Value Semantics without lifetime syntax; its verified pass ordering and `noalias`/`readonly` codegen guarantees directly govern VURO's `DECIDE memory_paradigm=route_x_mvs_pool_arena` and `DECIDE surface_paradigm=ai_native_canonical_zero_sugar`.

@@ -1,7 +1,7 @@
 /-!
-# VEX HIR Translation Validation Spec 2 — Auto-SoA Columnar Transform (`AutoSoaSpec`)
+# VURO HIR Translation Validation Spec 2 — Auto-SoA Columnar Transform (`AutoSoaSpec`)
 
-Formalizes executable and relational semantics for `VexHIR` automatic
+Formalizes executable and relational semantics for `VuroHIR` automatic
 Array-of-Structs (AoS) to 64-byte-aligned Structure-of-Arrays (SoA) lowering:
 1. Generic rectangular table transposition `aosToSoa` / `soaToAos` on
    `List (List Int)` tables of uniform width `k > 0`.
@@ -12,7 +12,7 @@ Array-of-Structs (AoS) to 64-byte-aligned Structure-of-Arrays (SoA) lowering:
    `boundsCheckShift (off len bufLen shift : UInt64)` preventing `len * 2^shift`
    or `off + byteLen` wraparound in release builds.
 5. Decidable witness checker `checkAutoSoaWitness` verified sound in
-   `VexHirTV.AutoSoaProof`.
+   `VuroHirTV.AutoSoaProof`.
 -/
 
 namespace Specs.HirTV.AutoSoaSpec
@@ -88,7 +88,7 @@ def boundsCheckShift (off len bufLen shift : UInt64) : Bool :=
 
 /-! ### 3. Decidable Translation Validation Witness Checker -/
 
-/-- Witness payload emitted by `VexHIR` Auto-SoA pass (`schema_version = 1`). -/
+/-- Witness payload emitted by `VuroHIR` Auto-SoA pass (`schema_version = 1`). -/
 structure AutoSoaWitness where
   structName      : String
   colAlign        : Nat
@@ -113,7 +113,7 @@ def checkColumnBounds (widths : List Nat) (rowCount : Nat) : Bool :=
         let alignedBytes := ((byteNeed + 63) / 64) * 64
         boundsCheckShift 0 (UInt64.ofNat rowCount) (UInt64.ofNat alignedBytes) sh
 
-/-- Decidable translation-validation witness check for `VexHIR` Auto-SoA lowering. -/
+/-- Decidable translation-validation witness check for `VuroHIR` Auto-SoA lowering. -/
 def checkAutoSoaWitness (w : AutoSoaWitness) : Bool :=
   let k := w.fieldWidths.length
   let alignOk := w.colAlign == COL_ALIGN_BYTES
@@ -193,7 +193,7 @@ def BoundsCheckShiftRejectsOverflowSpec : Prop :=
     boundsCheckShift off len bufLen shift = false) ∧
   boundsCheckShift 0 0x2000000000000001 64 3 = false
 
-/-- Master formal contract for the `VexHIR` Auto-SoA pass. -/
+/-- Master formal contract for the `VuroHIR` Auto-SoA pass. -/
 def AutoSoaSpec : Prop :=
   SoaAosRoundtripSpec ∧
   AosSoaRoundtripSpec ∧

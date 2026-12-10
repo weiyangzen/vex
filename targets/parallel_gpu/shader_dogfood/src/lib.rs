@@ -1,6 +1,6 @@
-//! VEX v1.2 `@shader` Single-Source-of-Truth GPU Compiler (`vex-shader-dogfood`).
+//! VURO v1.2 `@shader` Single-Source-of-Truth GPU Compiler (`vuro-shader-dogfood`).
 //!
-//! Compiles real `.vx` `@shader(workgroup = N)` modules through `vex-v12` + Lean 4 `vex_hir_tv`
+//! Compiles real `.vuro` `@shader(workgroup = N)` modules through `vuro-v12` + Lean 4 `vuro_hir_tv`
 //! directly into CUDA PTX 8.0 (`sm_86`), WebGPU WGSL, and binary SPIR-V 1.3 (`.spv`).
 
 pub mod emit_ptx;
@@ -13,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use vex_v12::{compile_source, write_witness_dir, HirV12Program};
+use vuro_v12::{compile_source, write_witness_dir, HirV12Program};
 
 pub use emit_ptx::{emit_ptx, ptx_f32_hex, ptx_f64_hex};
 pub use emit_spirv::{emit_spirv, validate_spirv_binary, SpirvInspection, SPIRV_MAGIC, SPIRV_VERSION_1_3};
@@ -46,13 +46,13 @@ pub struct LeanTvReport {
     pub results: Vec<String>,
 }
 
-/// Compiles VEX `.vx` source directly to PTX (`sm_86`), WGSL, and validated SPIR-V 1.3.
-pub fn compile_vx_shader(source_path: &str, src: &str) -> Result<CompiledShaderBundle, String> {
+/// Compiles VURO `.vuro` source directly to PTX (`sm_86`), WGSL, and validated SPIR-V 1.3.
+pub fn compile_vuro_shader(source_path: &str, src: &str) -> Result<CompiledShaderBundle, String> {
     let out = compile_source(source_path, src);
     if !out.is_ok() {
-        return Err(format!("vex-v12 compilation failed:\n{}", out.diagnostics_json()));
+        return Err(format!("vuro-v12 compilation failed:\n{}", out.diagnostics_json()));
     }
-    let hir = out.hir.ok_or_else(|| "vex-v12 produced no HirV12Program".to_string())?;
+    let hir = out.hir.ok_or_else(|| "vuro-v12 produced no HirV12Program".to_string())?;
     let ir = extract_shader_module(&hir)?;
     let ptx = emit_ptx(&ir)?;
     let wgsl = emit_wgsl(&ir)?;
@@ -74,7 +74,7 @@ pub fn compile_vx_shader(source_path: &str, src: &str) -> Result<CompiledShaderB
     })
 }
 
-/// Emits HIR translation validation witnesses and optionally verifies every witness via `vex_hir_tv`.
+/// Emits HIR translation validation witnesses and optionally verifies every witness via `vuro_hir_tv`.
 pub fn emit_and_verify_witnesses(
     bundle: &CompiledShaderBundle,
     witness_dir: &Path,
@@ -100,7 +100,7 @@ pub fn emit_and_verify_witnesses(
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         if !output.status.success() || !stdout.starts_with("TV_PASS:") {
             return Err(format!(
-                "Lean 4 vex_hir_tv rejected witness '{}': status={:?} stdout='{}' stderr='{}'",
+                "Lean 4 vuro_hir_tv rejected witness '{}': status={:?} stdout='{}' stderr='{}'",
                 wp.display(), output.status.code(), stdout, stderr
             ));
         }
@@ -152,7 +152,7 @@ fn build_manifest_json(
     let mut s = String::with_capacity(1024);
     writeln!(s, "{{").unwrap();
     writeln!(s, "  \"schema_version\": 1,").unwrap();
-    writeln!(s, "  \"compiler\": \"vex-shader-dogfood/0.1.0\",").unwrap();
+    writeln!(s, "  \"compiler\": \"vuro-shader-dogfood/0.1.0\",").unwrap();
     writeln!(s, "  \"source_path\": {},", json_str(&b.source_path)).unwrap();
     writeln!(s, "  \"source_sha256\": {},", json_str(&b.source_sha256)).unwrap();
     writeln!(s, "  \"module\": {},", json_str(&b.ir.module_name)).unwrap();

@@ -1,5 +1,5 @@
 /-!
-# VEX Finite-Width Model 2 — `PerceusI32Model` (Gap G12)
+# VURO Finite-Width Model 2 — `PerceusI32Model` (Gap G12)
 
 Finite signed `Int32` Perceus FBIP reference-counting state machine:
 - `rc = 0`          : unique owner (fast non-atomic `dropReuse` and `writeUnique`)

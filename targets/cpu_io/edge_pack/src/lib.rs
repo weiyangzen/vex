@@ -1,7 +1,7 @@
-//! VEX Cold-Start Binary Layout Optimizer & Dead-Strip Edge Packer (`CIO-003`).
+//! VURO Cold-Start Binary Layout Optimizer & Dead-Strip Edge Packer (`CIO-003`).
 //!
 //! Zero external crate dependencies (`std` only). Compiles, dead-strips, and
-//! audits native VEX edge binaries (`W1_cold_start`, `W2_worker`, `W2_memory_density`,
+//! audits native VURO edge binaries (`W1_cold_start`, `W2_worker`, `W2_memory_density`,
 //! and MLIR-20-compiled `W4_ecs_soa`).
 
 pub mod builder;

@@ -3,9 +3,9 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-use vex_frontend::{compile_workspace, generate_synthetic_workspace, CompileConfig};
-use vex_hir::{compile_to_hir_with_config, HirConfig};
-use vex_mlir_backend::{
+use vuro_frontend::{compile_workspace, generate_synthetic_workspace, CompileConfig};
+use vuro_hir::{compile_to_hir_with_config, HirConfig};
+use vuro_mlir_backend::{
     compile_sources_to_mlir, compile_workspace_parallel, emit_gpu_mlir, emit_mlir_shard,
     partition_hir_into_shards, verify_mlir_syntax, verify_mlir_with_opt,
     verify_no_unrealized_casts, BuildMode, DriverConfig, EmitOptions, OutputKind, TargetConfig,
@@ -18,10 +18,10 @@ fn manifest_dir() -> PathBuf {
 
 #[test]
 fn emit_and_verify_fib_loop_example() {
-    let path = manifest_dir().join("examples/fib_loop.vx");
-    let src = fs::read_to_string(&path).expect("missing examples/fib_loop.vx");
+    let path = manifest_dir().join("examples/fib_loop.vuro");
+    let src = fs::read_to_string(&path).expect("missing examples/fib_loop.vuro");
     let (hir, mlir) = compile_sources_to_mlir(
-        vec![("examples/fib_loop.vx".into(), src)],
+        vec![("examples/fib_loop.vuro".into(), src)],
         &EmitOptions {
             emit_c_main: true,
             ..Default::default()
@@ -32,7 +32,7 @@ fn emit_and_verify_fib_loop_example() {
     assert_eq!(hir.functions.len(), 3);
     let rep = verify_mlir_syntax(&mlir)
         .unwrap_or_else(|e| panic!("verify_mlir_syntax failed: {e}\n{mlir}"));
-    assert!(rep.func_count >= 4, "expected 3 VEX fns + C @main wrapper");
+    assert!(rep.func_count >= 4, "expected 3 VURO fns + C @main wrapper");
     for needle in [
         "func.func @examples__fib__fib_iter(",
         "func.func @examples__fib__tri_sum(",
@@ -48,10 +48,10 @@ fn emit_and_verify_fib_loop_example() {
 
 #[test]
 fn emit_and_verify_w4_kernel_cpu_and_gpu() {
-    let path = manifest_dir().join("examples/w4_kernel.vx");
-    let src = fs::read_to_string(&path).expect("missing examples/w4_kernel.vx");
+    let path = manifest_dir().join("examples/w4_kernel.vuro");
+    let src = fs::read_to_string(&path).expect("missing examples/w4_kernel.vuro");
     let (hir, cpu_mlir) = compile_sources_to_mlir(
-        vec![("examples/w4_kernel.vx".into(), src)],
+        vec![("examples/w4_kernel.vuro".into(), src)],
         &EmitOptions::default(),
     )
     .expect("w4_kernel compile failed");
@@ -61,14 +61,14 @@ fn emit_and_verify_w4_kernel_cpu_and_gpu() {
     assert!(cpu_rep.func_count >= 5, "expected integrate_step + step_bodies + 3 fused kernels");
     for needle in [
         "func.func @bench__w4__step_bodies(%arg0: !llvm.ptr {llvm.noalias}, %arg1: f64) -> f64",
-        "func.func private @__vex_fused_bench__w4__integrate_step",
+        "func.func private @__vuro_fused_bench__w4__integrate_step",
         "{llvm.noalias}",
         "memref<?xf64>",
         "memref<?xi8>",
         "scf.for %i = %c0 to %n step %c1",
         "iter_args(%acc = %acc_init) -> (f64)",
         "arith.select",
-        "func.call @vex_soa_table_col_ptr",
+        "func.call @vuro_soa_table_col_ptr",
     ] {
         assert!(cpu_mlir.contains(needle), "missing `{needle}` in W4 CPU MLIR:\n{cpu_mlir}");
     }
@@ -78,8 +78,8 @@ fn emit_and_verify_w4_kernel_cpu_and_gpu() {
         .unwrap_or_else(|e| panic!("W4 GPU MLIR verify failed: {e}\n{gpu_mlir}"));
     assert!(gpu_rep.gpu_func_count >= 3, "expected >=3 GPU kernels for W4");
     for needle in [
-        "gpu.module @vex_gpu_kernels",
-        "gpu.func @__vex_gpu_bench__w4__integrate_step",
+        "gpu.module @vuro_gpu_kernels",
+        "gpu.func @__vuro_gpu_bench__w4__integrate_step",
         "gpu.block_id x",
         "gpu.block_dim x",
         "gpu.thread_id x",
@@ -128,8 +128,8 @@ fn use_pool(pool: inout Pool<Node>, h: Handle<Node>) -> f64 effect(pure) {
 "#;
     let (_hir, mlir) = compile_sources_to_mlir(
         vec![
-            ("util/math.vx".into(), m0.into()),
-            ("app/main.vx".into(), m1.into()),
+            ("util/math.vuro".into(), m0.into()),
+            ("app/main.vuro".into(), m1.into()),
         ],
         &EmitOptions::default(),
     )
@@ -139,9 +139,9 @@ fn use_pool(pool: inout Pool<Node>, h: Handle<Node>) -> f64 effect(pure) {
     for needle in [
         "func.func @util__math__nudge(%arg0: !llvm.ptr {llvm.noalias}, %arg1: !llvm.ptr {llvm.noalias}, %arg2: f64) -> f64",
         "llvm.getelementptr",
-        "func.call @vex_pool_get",
-        "func.call @vex_pool_alloc",
-        "func.call @vex_pool_free",
+        "func.call @vuro_pool_get",
+        "func.call @vuro_pool_alloc",
+        "func.call @vuro_pool_free",
     ] {
         assert!(mlir.contains(needle), "missing `{needle}` in MLIR:\n{mlir}");
     }
@@ -209,18 +209,18 @@ fn e2e_native_compile_and_run_fib_loop_dev_and_release() {
         eprintln!("[SKIP] mlir-opt-20/mlir-translate-20 not installed on host (expected on macOS)");
         return;
     };
-    let path = manifest_dir().join("examples/fib_loop.vx");
+    let path = manifest_dir().join("examples/fib_loop.vuro");
     let src = fs::read_to_string(&path).unwrap();
 
     for mode in [BuildMode::Dev, BuildMode::Release] {
         let out_bin = env::temp_dir().join(format!(
-            "vex_test_fib_{}_{}",
+            "vuro_test_fib_{}_{}",
             mode.as_str(),
             std::process::id()
         ));
         let cfg = DriverConfig::for_executable(out_bin.clone(), mode, None).unwrap();
         let rep = compile_workspace_parallel(
-            vec![("examples/fib_loop.vx".into(), src.clone())],
+            vec![("examples/fib_loop.vuro".into(), src.clone())],
             &cfg,
         )
         .unwrap_or_else(|e| panic!("fib_loop {mode:?} build failed: {e}"));
@@ -244,16 +244,16 @@ fn e2e_verify_gpu_mlir_with_mlir_opt_20() {
         eprintln!("[SKIP] mlir-opt-20 not installed on host");
         return;
     };
-    let path = manifest_dir().join("examples/w4_kernel.vx");
+    let path = manifest_dir().join("examples/w4_kernel.vuro");
     let src = fs::read_to_string(&path).unwrap();
     let (hir, _) =
-        compile_sources_to_mlir(vec![("examples/w4_kernel.vx".into(), src)], &EmitOptions::default())
+        compile_sources_to_mlir(vec![("examples/w4_kernel.vuro".into(), src)], &EmitOptions::default())
             .unwrap();
     let gpu_mlir = emit_gpu_mlir(&hir);
     let verified = verify_mlir_with_opt(&tc, &gpu_mlir, &["--canonicalize", "--cse"])
         .unwrap_or_else(|e| panic!("mlir-opt-20 failed on GPU MLIR:\n{e}\n{gpu_mlir}"));
-    assert!(verified.contains("gpu.module @vex_gpu_kernels"));
-    assert!(verified.contains("gpu.func @__vex_gpu_bench__w4__integrate_step"));
+    assert!(verified.contains("gpu.module @vuro_gpu_kernels"));
+    assert!(verified.contains("gpu.func @__vuro_gpu_bench__w4__integrate_step"));
 }
 
 #[test]
@@ -262,17 +262,17 @@ fn e2e_native_w4_kernel_checksum_parity_and_speedup() {
         eprintln!("[SKIP] mlir-opt-20 not installed on host");
         return;
     };
-    let vx_path = manifest_dir().join("examples/w4_kernel.vx");
+    let vx_path = manifest_dir().join("examples/w4_kernel.vuro");
     let c_path = manifest_dir().join("examples/w4_harness.c");
     let src = fs::read_to_string(&vx_path).unwrap();
 
     // First verify object-only compilation succeeds (checks OutputKind::ObjectFile).
-    let out_obj = env::temp_dir().join(format!("vex_test_w4_{}.o", std::process::id()));
+    let out_obj = env::temp_dir().join(format!("vuro_test_w4_{}.o", std::process::id()));
     let mut obj_cfg =
         DriverConfig::for_executable(out_obj.clone(), BuildMode::Release, None).unwrap();
     obj_cfg.output_kind = OutputKind::ObjectFile;
     let obj_rep = compile_workspace_parallel(
-        vec![("examples/w4_kernel.vx".into(), src.clone())],
+        vec![("examples/w4_kernel.vuro".into(), src.clone())],
         &obj_cfg,
     )
     .unwrap_or_else(|e| panic!("W4 object build failed: {e}"));
@@ -290,11 +290,11 @@ fn e2e_native_w4_kernel_checksum_parity_and_speedup() {
     }
     let _ = fs::remove_file(&out_obj);
 
-    // Full Release executable linking MLIR-compiled W4 VEX kernel + C harness + runtime_mem + pal.
-    let out_bin = env::temp_dir().join(format!("vex_test_w4_bin_{}", std::process::id()));
+    // Full Release executable linking MLIR-compiled W4 VURO kernel + C harness + runtime_mem + pal.
+    let out_bin = env::temp_dir().join(format!("vuro_test_w4_bin_{}", std::process::id()));
     let mut cfg = DriverConfig::for_executable(out_bin.clone(), BuildMode::Release, None).unwrap();
     cfg.extra_c_files = vec![c_path];
-    let rep = compile_workspace_parallel(vec![("examples/w4_kernel.vx".into(), src)], &cfg)
+    let rep = compile_workspace_parallel(vec![("examples/w4_kernel.vuro".into(), src)], &cfg)
         .unwrap_or_else(|e| panic!("W4 executable build failed: {e}"));
 
     let run = Command::new(&out_bin)
@@ -326,7 +326,7 @@ fn e2e_native_w4_kernel_checksum_parity_and_speedup() {
     let abs_diff = (checksum - v8_checksum).abs();
     assert!(
         abs_diff <= 1e-12,
-        "W4 f64 checksum mismatch: vex={checksum:.15} v8={v8_checksum:.15} diff={abs_diff:.3e}"
+        "W4 f64 checksum mismatch: vuro={checksum:.15} v8={v8_checksum:.15} diff={abs_diff:.3e}"
     );
     assert!(
         speedup >= 20.0,

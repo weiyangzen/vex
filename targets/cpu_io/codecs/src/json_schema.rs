@@ -1,11 +1,11 @@
 //! Compile-time schema-specialized zero-copy JSON parser/serializer, compact binary
-//! codec (`VEXB`), and SIMD-accelerated HTTP/1.1 framing backed by `vex_runtime_mem::Arena`.
+//! codec (`VUROB`), and SIMD-accelerated HTTP/1.1 framing backed by `vuro_runtime_mem::Arena`.
 
 use std::mem::{align_of, size_of};
 use std::slice;
 
-use vex_io_runtime::tcp::{HttpRequestRef, HttpResponseRef, ParseStatus};
-use vex_runtime_mem::Arena;
+use vuro_io_runtime::tcp::{HttpRequestRef, HttpResponseRef, ParseStatus};
+use vuro_runtime_mem::Arena;
 
 use crate::simd_scan::{
     count_byte_simd, find_crlfcrlf, parse_i64_fast, parse_u64_fast, write_i64_fast, write_u64_fast,
@@ -358,10 +358,10 @@ pub fn encode_records_json(records: &[SchemaRecord], out: &mut Vec<u8>) {
 }
 
 // ---------------------------------------------------------------------------
-// Compact VEX Binary Codec (`VEXB` framed zero-copy Arena decode)
+// Compact VURO Binary Codec (`VUROB` framed zero-copy Arena decode)
 // ---------------------------------------------------------------------------
 
-const BIN_MAGIC: [u8; 4] = *b"VEXB";
+const BIN_MAGIC: [u8; 4] = *b"VURB";
 const BIN_HDR: usize = 16;
 const BIN_REC: usize = 20;
 

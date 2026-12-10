@@ -26,34 +26,34 @@
 - driver: Untrusted JSON with tens of thousands of nested `[` or `{` triggers fatal C++ stack overflow in pure recursive-descent parsers, whereas pure iterative parsers pay extra state-machine dispatch and continuation-vector traffic on 99.9% of shallow inputs.
 - alternatives: Pure recursion with a fixed low depth cap (e.g., 512) or pure iterative parsing — worse: a low cap rejects valid deep ECMAScript inputs (`JSON.parse` spec imposes no small fixed limit), while pure iteration slows down common flat/shallow payloads.
 - tradeoff: Duplicates parsing control flow across `ParseJsonValueRecursive` (`ParseJsonObject`/`ParseJsonArray`) and `ParseJsonValue<should_track_json_source>` (`JsonContinuations`), requiring careful `HandleScope` teardown (`PopAndEscape` vs `CloseAndEscape`).
-- significance: Highlights a critical security defect in VEX's recursive `skip_json_value`, proving VEX must enforce either an explicit depth cap or an iterative work-stack for untrusted network JSON.
+- significance: Highlights a critical security defect in VURO's recursive `skip_json_value`, proving VURO must enforce either an explicit depth cap or an iterative work-stack for untrusted network JSON.
 - level: V (`src/json/json-parser.h:354-463,643-649`, `src/json/json-parser.cc:1438-1444,1499-1505,1618-1744`)
 
 ### `LocalCursor<Char>` Register Pinning + `GCEpilogueCallback` Pointer Relocation
 - driver: Storing `cursor_` as a member of `this` under `-fno-strict-aliasing` forces Clang to spill and reload `this->cursor_` around every cold bailout and stack push, destroying tight inner-loop throughput; yet caching raw `SeqString` pointers across allocations causes UAF when GC compacts the string.
 - alternatives: Indexing by `uint32_t offset` on every character load or pinning the source string in non-moving memory — worse: base+offset addressing increases register pressure and arithmetic per byte, and copying/pinning large JSON strings adds extra O(N) memory traffic.
 - tradeoff: Requires strict `V8_NODISCARD` discipline (`SuspendScope` before any GC-capable call) and explicit `AddGCEpilogueCallback`/`RemoveGCEpilogueCallback` lifecycle management.
-- significance: Demonstrates why VEX's zero-GC slice/Arena architecture (`&[u8]` never moves!) can achieve V8's `LocalCursor` register speed natively without `GCEpilogueCallback` or `SuspendScope` complexity.
+- significance: Demonstrates why VURO's zero-GC slice/Arena architecture (`&[u8]` never moves!) can achieve V8's `LocalCursor` register speed natively without `GCEpilogueCallback` or `SuspendScope` complexity.
 - level: V (`src/json/json-parser.h:207-324,705-723,761-769`, `src/json/json-parser.cc:434-450`)
 
 ### 9-Digit SWAR Smi Fast Path + `fast_float::chars_format::json` + Cold Error Reparser
 - driver: Most JSON numbers are small integers (`<= 9` digits), while general decimals demand exact IEEE-754 round-to-nearest-even (`fast_float`) and precise ECMAScript syntax error diagnostics (`kJsonParseNoNumberAfterMinusSign`, `kJsonParseUnterminatedFractionalNumber`, `kJsonParseExponentPartMissingNumber`).
 - alternatives: Routing every number through `fast_float` or implementing full IEEE-754 decimal conversion inline — worse: invoking general float parsing on small integers hurts latency, while rejecting `fast_float` risks Eisel-Lemire/Clinger rounding bugs on boundary decimals.
 - tradeoff: Adds a cold `V8_NOINLINE ReparseJsonDoubleForError` pass when `fast_float` reports `invalid_argument` or stops before a second `'e'`/`'E'` (`"1e1e"`), keeping error-message precision off the hot path.
-- significance: Exposes exact boundary cases (`-0` vs `0`, leading zeros, `1e1e`, trailing `.`, 10-digit Smi overflow) that VEX's `simd_scan.rs` / `json_schema.rs` currently mishandle.
+- significance: Exposes exact boundary cases (`-0` vs `0`, leading zeros, `1e1e`, trailing `.`, 10-digit Smi overflow) that VURO's `simd_scan.rs` / `json_schema.rs` currently mishandle.
 - level: V (`src/json/json-parser.h:616-638`, `src/json/json-parser.cc:150-170,1934-2083`)
 
 ### Bounded Heuristic Internalization + `DescriptorArray::FastIterableState` Key Guards
 - driver: Unbounded internalization of arbitrary JSON string values allows attackers to flood the global `StringTable` (memory + GC pause DoS), while unchecked map-feedback key matching on escaped, two-byte, or non-enumerable descriptors causes semantic corruption.
 - alternatives: Internalizing every parsed string or never internalizing non-key strings — worse: internalizing all strings enables OOM/table-thrash DoS, while never internalizing misses high-frequency enum/tag value deduplication.
 - tradeoff: Introduces per-parse budget `remaining_heuristic_internalizations_` (`length < 10`, 1-byte only; beyond budget, read-only `TryLookupKey` reuse) and tri-state `FastIterableState` (`kUnknown` → `kJsonFast`/`kJsonSlow`) bookkeeping.
-- significance: Directly guides VEX's schema-specialized `json_schema.rs` fast path (`try_parse_record_canonical`) and `InternPool` DoS protection boundaries.
+- significance: Directly guides VURO's schema-specialized `json_schema.rs` fast path (`try_parse_record_canonical`) and `InternPool` DoS protection boundaries.
 - level: V (`src/json/json-parser.h:650-666,770-772`, `src/json/json-common-inl.h:100-136`, `src/json/json-parser.cc:1268-1434,2135-2178`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-### Concrete Non-API Gaps Discovered in VEX
-- **Unbounded recursion stack-overflow DoS (`targets/cpu_io/codecs/src/json_schema.rs:119-158`)**: `skip_json_value` recurses directly on `{` and `[` with zero nesting-depth counter and no explicit work-stack; an adversarial `{"x":[[[[...` unknown field crashes VEX via native stack overflow.
+### Concrete Non-API Gaps Discovered in VURO
+- **Unbounded recursion stack-overflow DoS (`targets/cpu_io/codecs/src/json_schema.rs:119-158`)**: `skip_json_value` recurses directly on `{` and `[` with zero nesting-depth counter and no explicit work-stack; an adversarial `{"x":[[[[...` unknown field crashes VURO via native stack overflow.
 - **Escape, lone-surrogate, and UTF-8 validation bypass (`targets/cpu_io/codecs/src/json_schema.rs:105-117`)**: `parse_json_str` skips `\` via blind `p += 2` without validating escape characters (accepts illegal `\x`/`\0` and even `\` followed by a control byte `< 0x20`), never validates `\uXXXX` hex digits, does **not** decode surrogate pairs or reject **lone UTF-16 surrogates** (`\uD800..\uDFFF`, illegal in RFC 8259 UTF-8 / Rust `str`), and does not validate UTF-8 on non-ASCII string bytes.
 - **Number grammar, overflow, and silent truncation (`targets/cpu_io/codecs/src/json_schema.rs:58-72,151-155,172-186`)**: `parse_u64_inline` uses unchecked `val * 10 + d` (panics in debug / silently wraps in release) and accepts illegal leading zeros (`007`); `skip_json_value` accepts malformed `--..ee++` as a valid number; `parse_record_general` silently truncates `u64 as u32`, `i64 as i32`, and `u64 as u8`.
 - **Trailing garbage & key-escape bypass**: `json_schema.rs` must enforce strict `EOS` after trailing whitespace, decode escaped keys before matching schema field names (or reject escaped keys in fast path as V8 does via `GetKeyChars`), and enforce deterministic duplicate-key policy + max key/depth limits.

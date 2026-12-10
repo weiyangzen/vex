@@ -1,16 +1,16 @@
 use std::path::Path;
 
-use vex_gpu_offload::{
-    compile_vex_source_to_gpu_bundle, validate_spirv_binary, GpuToolchain, SPIRV_MAGIC,
+use vuro_gpu_offload::{
+    compile_vuro_source_to_gpu_bundle, validate_spirv_binary, GpuToolchain, SPIRV_MAGIC,
     SPIRV_VERSION_1_3,
 };
 
-const SAXPY_VX: &str = include_str!("../examples/saxpy_kernel.vx");
+const SAXPY_VX: &str = include_str!("../examples/saxpy_kernel.vuro");
 
 #[test]
 fn extracts_pure_kernels_and_rejects_impure_io() {
     let (_hir, bundle) =
-        compile_vex_source_to_gpu_bundle("saxpy_kernel.vx", SAXPY_VX).expect("compile saxpy_kernel.vx");
+        compile_vuro_source_to_gpu_bundle("saxpy_kernel.vuro", SAXPY_VX).expect("compile saxpy_kernel.vuro");
 
     assert_eq!(
         bundle.module_ir.kernels.len(),
@@ -43,10 +43,10 @@ fn extracts_pure_kernels_and_rejects_impure_io() {
 #[test]
 fn emits_valid_mlir_gpu_and_launch_ir() {
     let (_hir, bundle) =
-        compile_vex_source_to_gpu_bundle("saxpy_kernel.vx", SAXPY_VX).expect("compile saxpy_kernel.vx");
+        compile_vuro_source_to_gpu_bundle("saxpy_kernel.vuro", SAXPY_VX).expect("compile saxpy_kernel.vuro");
 
     // Cross-check platform emitter output as well.
-    assert!(bundle.platform_gpu_mlir.contains("gpu.module @vex_gpu_kernels"));
+    assert!(bundle.platform_gpu_mlir.contains("gpu.module @vuro_gpu_kernels"));
     assert!(bundle.platform_gpu_mlir.contains("gpu.func @"));
 
     // Dual-target GPU MLIR with SPIR-V target env + entry point ABI.
@@ -68,7 +68,7 @@ fn emits_valid_mlir_gpu_and_launch_ir() {
 #[test]
 fn emits_cross_os_shaders_spirv_metal_hlsl_cuda() {
     let (_hir, bundle) =
-        compile_vex_source_to_gpu_bundle("saxpy_kernel.vx", SAXPY_VX).expect("compile saxpy_kernel.vx");
+        compile_vuro_source_to_gpu_bundle("saxpy_kernel.vuro", SAXPY_VX).expect("compile saxpy_kernel.vuro");
 
     // 1. Standalone SPIR-V 1.3 binaries (magic 0x07230203 + structural framing).
     assert_eq!(bundle.spirv_binaries.len(), 2);
@@ -93,7 +93,7 @@ fn emits_cross_os_shaders_spirv_metal_hlsl_cuda() {
     assert!(bundle.dx12_hlsl.contains("SV_DispatchThreadID"));
     assert!(bundle.dx12_hlsl.contains("StructuredBuffer<float>"));
     assert!(bundle.dx12_hlsl.contains("RWStructuredBuffer<float>"));
-    assert!(bundle.dx12_hlsl.contains("cbuffer VexParams_0 : register(b0)"));
+    assert!(bundle.dx12_hlsl.contains("cbuffer VuroParams_0 : register(b0)"));
 
     // 4. NVIDIA CUDA C (.cu).
     assert!(bundle.cuda_src.contains("extern \"C\" __global__ void __launch_bounds__(256)"));
@@ -111,7 +111,7 @@ fn real_mlir20_nvvm_ptx_and_spirv_lowering_when_available() {
     }
 
     let (_hir, bundle) =
-        compile_vex_source_to_gpu_bundle("saxpy_kernel.vx", SAXPY_VX).expect("compile saxpy_kernel.vx");
+        compile_vuro_source_to_gpu_bundle("saxpy_kernel.vuro", SAXPY_VX).expect("compile saxpy_kernel.vuro");
 
     // 1. NVVM -> LLVM NVPTX IR -> llc-20 sm_86 PTX + ptxas CUBIN verification.
     let nvvm = tc

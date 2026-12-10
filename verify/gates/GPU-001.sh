@@ -5,14 +5,14 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MC_DIR="$REPO_ROOT/targets/parallel_gpu/multicore"
 PAL_DIR="$REPO_ROOT/platform/pal"
 MEM_DIR="$REPO_ROOT/platform/runtime_mem"
-HEADER="$MC_DIR/include/vex_par.h"
+HEADER="$MC_DIR/include/vuro_par.h"
 C_TEST="$MC_DIR/tests/c_abi_test.c"
 RECEIPT_LOCAL="$MC_DIR/w6_receipt_sansha249.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 SOURCE_REV="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo 'unknown')"
 
-echo "=== [GPU-001] VEX M:N Lock-Free Work-Stealing Scheduler & W6 Multi-Core Gate ==="
+echo "=== [GPU-001] VURO M:N Lock-Free Work-Stealing Scheduler & W6 Multi-Core Gate ==="
 
 # 1. Verify required crate files, C-ABI header, and benchmark binary source exist
 for f in \
@@ -30,7 +30,7 @@ for f in \
     exit 1
   fi
 done
-echo "[OK] Required vex-multicore modules, include/vex_par.h, C-ABI test, and W6 binary present"
+echo "[OK] Required vuro-multicore modules, include/vuro_par.h, C-ABI test, and W6 binary present"
 
 # 2. Boundary Law check inside targets/parallel_gpu/multicore/
 for forbidden in "targets/cpu_io" "targets/migrate"; do
@@ -73,7 +73,7 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 cargo test --manifest-path "$MC_DIR/Cargo.toml" --release -- --nocapture
 cargo build --manifest-path "$MC_DIR/Cargo.toml" --release
 
-LOCAL_LIB="$MC_DIR/target/release/libvex_multicore.a"
+LOCAL_LIB="$MC_DIR/target/release/libvuro_multicore.a"
 if [[ ! -f "$LOCAL_LIB" ]]; then
   echo "FAIL: static archive missing: $LOCAL_LIB" >&2
   exit 1
@@ -81,17 +81,17 @@ fi
 
 NM_SYMS="$(nm -g "$LOCAL_LIB" 2>/dev/null || true)"
 for sym in \
-  vex_par_init \
-  vex_par_threads \
-  vex_par_adaptive_threshold \
-  vex_par_for \
-  vex_par_reduce_f64; do
+  vuro_par_init \
+  vuro_par_threads \
+  vuro_par_adaptive_threshold \
+  vuro_par_for \
+  vuro_par_reduce_f64; do
   if ! grep -Fq "$sym" <<< "$NM_SYMS"; then
     echo "FAIL: $LOCAL_LIB missing exported C-ABI symbol '$sym'" >&2
     exit 1
   fi
 done
-echo "[OK] Local staticlib ($LOCAL_LIB) exports all required vex_par_* C-ABI symbols"
+echo "[OK] Local staticlib ($LOCAL_LIB) exports all required vuro_par_* C-ABI symbols"
 
 CC_BIN="${CC:-clang}"
 C_OUT="$MC_DIR/target/release/c_abi_test"
@@ -159,7 +159,7 @@ elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&
     echo \"[REMOTE] \$(uname -srm) | \$(rustc --version) | \$(\$CC_REM --version | head -n 1) | node \$(\$HOME/opt/node22/bin/node --version)\"
     cargo test --manifest-path \"\$MC_REM/Cargo.toml\" --release -- --nocapture
     cargo build --manifest-path \"\$MC_REM/Cargo.toml\" --release
-    LIB=\"\$MC_REM/target/release/libvex_multicore.a\"
+    LIB=\"\$MC_REM/target/release/libvuro_multicore.a\"
     test -f \"\$LIB\"
     \"\$CC_REM\" -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
       -I \"\$MC_REM/include\" \
@@ -169,7 +169,7 @@ elif ssh -o BatchMode=yes -o ConnectTimeout=5 "$REMOTE_HOST" true >/dev/null 2>&
       -o \"\$MC_REM/target/release/c_abi_test\"
     \"\$MC_REM/target/release/c_abi_test\"
     echo \"[OK] Remote Linux x86_64 Rust + C-ABI tests passed\"
-    flock /tmp/vex_bench.lock python3 \"\$HOME/$REMOTE_ROOT/verify/oracle/runner.py\" \
+    flock /tmp/vuro_bench.lock python3 \"\$HOME/$REMOTE_ROOT/verify/oracle/runner.py\" \
       --compare \"\$MC_REM/target/release\" \
       --workloads W6,W6_pool \
       --mode full \
@@ -214,7 +214,7 @@ for wid, req in targets.items():
     status = "PASS" if (ci_lo >= req and st["clears_contract_target"]) else "BELOW_TARGET"
     print(
         f"[{status}] {wid}: V8={st['baseline_stats']['mean']:.2f}ms (med={st['baseline_stats']['median']:.2f}ms) "
-        f"-> VEX={st['candidate_stats']['mean']:.2f}ms (med={st['candidate_stats']['median']:.2f}ms) "
+        f"-> VURO={st['candidate_stats']['mean']:.2f}ms (med={st['candidate_stats']['median']:.2f}ms) "
         f"| Geomean={gm:.3f}x 95% CI=[{ci_lo:.3f}x, {ci_hi:.3f}x] vs target >= {req:.1f}x "
         f"| verdict={st['verdict']} | correctness_passed={st['correctness_passed']}"
     )

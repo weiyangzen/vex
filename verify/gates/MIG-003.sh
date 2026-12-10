@@ -6,8 +6,8 @@ CROSS_DIR="$REPO_ROOT/targets/migrate/cross_dist"
 GATE_PATH="$REPO_ROOT/verify/gates/MIG-003.sh"
 TARGETS_TOML="$REPO_ROOT/platform/pal/targets.toml"
 RECEIPT_LOCAL="$CROSS_DIR/w8_cross_receipt_sansha249.json"
-REMOTE_HOST="${VEX_REMOTE_HOST:-sansha-249}"
-REMOTE_ROOT="${VEX_REMOTE_ROOT:-vex-work}"
+REMOTE_HOST="${VURO_REMOTE_HOST:-sansha-249}"
+REMOTE_ROOT="${VURO_REMOTE_ROOT:-vuro-work}"
 
 echo "=== [MIG-003] 9950X3D2 Single-Host Cross-OS Release Matrix & W8 Receipt Gate ==="
 
@@ -24,8 +24,8 @@ echo "[OK] Boundary Law clean in targets/migrate/cross_dist/"
 python3 - "$CROSS_DIR/Cargo.toml" <<'PY'
 import pathlib, re, sys
 txt = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-assert 'name = "vex-cross-dist"' in txt, 'Cargo.toml must declare name = "vex-cross-dist"'
-assert 'name = "vex-dist"' in txt, 'Cargo.toml must declare [[bin]] name = "vex-dist"'
+assert 'name = "vuro-cross-dist"' in txt, 'Cargo.toml must declare name = "vuro-cross-dist"'
+assert 'name = "vuro-dist"' in txt, 'Cargo.toml must declare [[bin]] name = "vuro-dist"'
 deps = txt.split("[dependencies]", 1)[1].split("[", 1)[0]
 allowed = {
     "../../../platform/pal",
@@ -48,7 +48,7 @@ PY
 # 3. LOC budget check (< 2500 LOC across owned paths)
 CROSS_LOC="$(
   find "$CROSS_DIR" -path "$CROSS_DIR/target" -prune -o -type f \
-    \( -name '*.rs' -o -name '*.toml' -o -name '*.vx' \) -print0 \
+    \( -name '*.rs' -o -name '*.toml' -o -name '*.vuro' \) -print0 \
   | xargs -0 wc -l | tail -n 1 | awk '{print $1}'
 )"
 GATE_LOC="$(wc -l < "$GATE_PATH" | tr -d ' ')"
@@ -75,8 +75,8 @@ echo "[INFO] Local host: $(uname -s) $(uname -m) | $(rustc --version)"
 
 # 5. Local release unit tests + binary build + offline 8-target matrix inspection
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$CROSS_DIR/Cargo.toml" --release -- --nocapture
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$CROSS_DIR/Cargo.toml" --release --bin vex-dist
-"$CROSS_DIR/target/release/vex-dist" inspect-matrix --targets-toml "$TARGETS_TOML"
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$CROSS_DIR/Cargo.toml" --release --bin vuro-dist
+"$CROSS_DIR/target/release/vuro-dist" inspect-matrix --targets-toml "$TARGETS_TOML"
 echo "[OK] Local host unit tests, release build, and 8-target matrix validation passed"
 
 # 6. Remote end-to-end 8-target cross-OS compilation, header verification, execution, and W8 N=7 receipt on sansha-249
@@ -91,24 +91,24 @@ echo "[LINUX] $(uname -srm) | nproc=$(nproc) | $(rustc --version)"
 echo "[LINUX] clang-20: $(/usr/lib/llvm-20/bin/clang --version | head -n 1)"
 echo "[LINUX] mlir-opt-20: $(/usr/lib/llvm-20/bin/mlir-opt --version | head -n 1)"
 
-# Build platform runtime libs & vex release compiler binary.
+# Build platform runtime libs & vuro release compiler binary.
 cargo build --manifest-path "$PLAT_ROOT/runtime_mem/Cargo.toml" --release --quiet
 cargo build --manifest-path "$PLAT_ROOT/pal/Cargo.toml" --release --quiet
-cargo build --manifest-path "$PLAT_ROOT/mlir_backend/Cargo.toml" --release --bin vex --quiet
+cargo build --manifest-path "$PLAT_ROOT/mlir_backend/Cargo.toml" --release --bin vuro --quiet
 
 # Full release test suite (zero warnings, live 8-target LLVM-20 cross compilation test).
 RUSTFLAGS="-D warnings" cargo test --manifest-path "$CROSS_ROOT/Cargo.toml" --release -- --nocapture
-RUSTFLAGS="-D warnings" cargo build --manifest-path "$CROSS_ROOT/Cargo.toml" --release --bin vex-dist
+RUSTFLAGS="-D warnings" cargo build --manifest-path "$CROSS_ROOT/Cargo.toml" --release --bin vuro-dist
 
-DIST_BIN="$CROSS_ROOT/target/release/vex-dist"
-VEX_BIN="$PLAT_ROOT/mlir_backend/target/release/vex"
-OUT_DIR="/tmp/vex_mig003_dist_$$"
+DIST_BIN="$CROSS_ROOT/target/release/vuro-dist"
+VURO_BIN="$PLAT_ROOT/mlir_backend/target/release/vuro"
+OUT_DIR="/tmp/vuro_mig003_dist_$$"
 trap 'rm -rf "$OUT_DIR"' EXIT
 
-# 6a. Full 8-target matrix build on release_probe.vx + native ELF + standalone WASM execution.
+# 6a. Full 8-target matrix build on release_probe.vuro + native ELF + standalone WASM execution.
 "$DIST_BIN" matrix \
   --targets-toml "$PLAT_ROOT/pal/targets.toml" \
-  --source "$CROSS_ROOT/examples/release_probe.vx" \
+  --source "$CROSS_ROOT/examples/release_probe.vuro" \
   --out-dir "$OUT_DIR/probe" \
   --manifest "$OUT_DIR/probe/dist_manifest.json" \
   --execute-native \
@@ -120,7 +120,7 @@ trap 'rm -rf "$OUT_DIR"' EXIT
 python3 - "$OUT_DIR/probe/dist_manifest.json" <<'PY'
 import json, pathlib, subprocess, sys
 m = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-assert m["schema_version"] == "vex-cross-dist-manifest/v1", m["schema_version"]
+assert m["schema_version"] == "vuro-cross-dist-manifest/v1", m["schema_version"]
 assert m["target_count"] == 8 and len(m["targets"]) == 8, m["target_count"]
 assert m["all_headers_verified"] is True
 assert m["jit_required"] is False and m["pure_aot"] is True and m["ios_console_embedded_compliant"] is True
@@ -172,23 +172,23 @@ WebAssembly.instantiate(bytes).then(({ instance }) => {
 });
 JS
 
-# 6c. Second real .vx cross-matrix verification on platform/mlir_backend/examples/fib_loop.vx.
+# 6c. Second real .vuro cross-matrix verification on platform/mlir_backend/examples/fib_loop.vuro.
 "$DIST_BIN" matrix \
   --targets-toml "$PLAT_ROOT/pal/targets.toml" \
-  --source "$PLAT_ROOT/mlir_backend/examples/fib_loop.vx" \
+  --source "$PLAT_ROOT/mlir_backend/examples/fib_loop.vuro" \
   --out-dir "$OUT_DIR/fib" \
   --manifest "$OUT_DIR/fib/dist_manifest.json" \
   --execute-native \
   --execute-wasm
 "$DIST_BIN" verify-manifest "$OUT_DIR/fib/dist_manifest.json"
 
-# 6d. Timed W8 N=7 trial receipt under flock /tmp/vex_bench.lock.
-echo "=== [MIG-003] Running W8 100k-LOC N=7 Dev & Release trials under flock /tmp/vex_bench.lock ==="
-flock /tmp/vex_bench.lock "$DIST_BIN" bench-w8 \
+# 6d. Timed W8 N=7 trial receipt under flock /tmp/vuro_bench.lock.
+echo "=== [MIG-003] Running W8 100k-LOC N=7 Dev & Release trials under flock /tmp/vuro_bench.lock ==="
+flock /tmp/vuro_bench.lock "$DIST_BIN" bench-w8 \
   --trials 7 \
   --modules 100 \
   --loc 100000 \
-  --vex-bin "$VEX_BIN" \
+  --vuro-bin "$VURO_BIN" \
   --out "$CROSS_ROOT/w8_cross_receipt_sansha249.json"
 REMOTE_EOF
 
@@ -216,7 +216,7 @@ fi
 python3 - "$RECEIPT_LOCAL" <<'PY'
 import json, pathlib, sys
 r = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-assert r["schema_version"] == "vex-w8-cross-receipt/v1", r["schema_version"]
+assert r["schema_version"] == "vuro-w8-cross-receipt/v1", r["schema_version"]
 assert r["trials_n"] == 7 and len(r["dev_trials"]) == 7 and len(r["release_trials"]) == 7
 assert r["modules"] == 100 and r["loc"] >= 100_000 and r["fns"] >= 5800
 dev, rel = r["dev_stats"], r["release_stats"]

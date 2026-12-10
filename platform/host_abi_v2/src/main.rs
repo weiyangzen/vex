@@ -1,4 +1,4 @@
-//! `vex-shm-bench` — Multi-process `fork()` zero-syscall `MAP_SHARED` IPC benchmark & IDL emitter.
+//! `vuro-shm-bench` — Multi-process `fork()` zero-syscall `MAP_SHARED` IPC benchmark & IDL emitter.
 
 use std::{env, fs};
 use std::hint::spin_loop;
@@ -6,11 +6,11 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::Instant;
 
-use vex_host_abi_v2::{
+use vuro_host_abi_v2::{
     child_exit_now, compute_ring_layout, fork_process, wait_for_child, ExternalBufferLeaseV2,
     ForkOutcome, FrameStreamDigest, HostInterfaceSpec, RingConfig, RingError, RingMode, ShmRegion,
-    ShmRing, SlabError, VEX_CAP_BUF_ALL, VEX_CAP_BUF_READ, VEX_CAP_BUF_WRITE, VEX_CAP_RING_DEFAULT,
-    VEX_CAP_RING_RECV, VEX_CAP_RING_SEND, VEX_CAP_SLAB_ALLOC,
+    ShmRing, SlabError, VURO_CAP_BUF_ALL, VURO_CAP_BUF_READ, VURO_CAP_BUF_WRITE, VURO_CAP_RING_DEFAULT,
+    VURO_CAP_RING_RECV, VURO_CAP_RING_SEND, VURO_CAP_SLAB_ALLOC,
 };
 
 const MSG_INLINE_SCALAR: u32 = 0x1001;
@@ -66,7 +66,7 @@ fn parse_cli() -> Result<CliArgs, String> {
             "--file" => { i += 1; args.file_path = Some(raw.get(i).ok_or("missing --file")?.clone()); }
             "--emit-c11-idl" => { i += 1; args.emit_c11_idl = Some(raw.get(i).ok_or("missing --emit-c11-idl")?.clone()); }
             "--help" | "-h" => {
-                println!("Usage: vex-shm-bench [--frames N] [--capacity POW2] [--mode spsc|mpsc] [--producers K] [--crc32] [--file PATH] [--emit-c11-idl OUT.h]");
+                println!("Usage: vuro-shm-bench [--frames N] [--capacity POW2] [--mode spsc|mpsc] [--producers K] [--crc32] [--file PATH] [--emit-c11-idl OUT.h]");
                 std::process::exit(0);
             }
             other => return Err(format!("unknown argument: {other}")),
@@ -105,7 +105,7 @@ fn fill_slab_payload(dst: &mut [u8], producer_id: u32, seq: u64) {
 fn run_child_producer(shm: &ShmRegion, producer_id: u32, frames_per_producer: u64) -> ! {
     let Ok(p) = shm.validate_range(SYNC_OFFSET, 64, 64) else { child_exit_now(10); };
     let sync = unsafe { &*(p as *const BenchSharedSync) };
-    let Ok(ring) = ShmRing::attach_in_shm(shm, RING_OFFSET, VEX_CAP_RING_SEND | VEX_CAP_SLAB_ALLOC) else { child_exit_now(11); };
+    let Ok(ring) = ShmRing::attach_in_shm(shm, RING_OFFSET, VURO_CAP_RING_SEND | VURO_CAP_SLAB_ALLOC) else { child_exit_now(11); };
 
     sync.ready_workers.fetch_add(1, Ordering::Release);
     while sync.start_gate.load(Ordering::Acquire) == 0 { spin_loop(); }
@@ -142,7 +142,7 @@ fn run_child_producer(shm: &ShmRegion, producer_id: u32, frames_per_producer: u6
     if producer_id == 0 {
         let fin = ordered_digest.finish();
         sync.child_ordered_digest.store(fin, Ordering::Release);
-        if let Ok(lease) = ExternalBufferLeaseV2::attach(shm, LEASE_CTRL_OFFSET, VEX_CAP_BUF_WRITE) {
+        if let Ok(lease) = ExternalBufferLeaseV2::attach(shm, LEASE_CTRL_OFFSET, VURO_CAP_BUF_WRITE) {
             if let Ok(mut guard) = lease.acquire_write() {
                 if let Ok(buf) = guard.as_mut_slice() {
                     buf[0..8].copy_from_slice(&frames_per_producer.to_le_bytes());
@@ -167,14 +167,14 @@ fn run_bench(args: &CliArgs) -> Result<(), String> {
 
     let sync_ptr = shm.validate_range(SYNC_OFFSET, 64, 64).map_err(|e| e.to_string())? as *mut BenchSharedSync;
     let sync = unsafe { std::ptr::write_bytes(sync_ptr, 0, 1); &*sync_ptr };
-    let lease = ExternalBufferLeaseV2::init_attached(&shm, LEASE_CTRL_OFFSET, LEASE_DATA_OFFSET, LEASE_DATA_CAP, VEX_CAP_BUF_ALL)
+    let lease = ExternalBufferLeaseV2::init_attached(&shm, LEASE_CTRL_OFFSET, LEASE_DATA_OFFSET, LEASE_DATA_CAP, VURO_CAP_BUF_ALL)
         .map_err(|e| format!("lease init: {e:?}"))?;
     let cfg = RingConfig {
         mode: args.mode, ring_capacity: args.capacity, slab_slot_count: slab_slots,
-        slab_slot_size: 128, enable_crc32: args.enable_crc32, capabilities: VEX_CAP_RING_DEFAULT,
+        slab_slot_size: 128, enable_crc32: args.enable_crc32, capabilities: VURO_CAP_RING_DEFAULT,
     };
     let _ = ShmRing::init_in_shm(&shm, RING_OFFSET, cfg).map_err(|e| format!("ring init: {e:?}"))?;
-    let consumer = ShmRing::attach_in_shm(&shm, RING_OFFSET, VEX_CAP_RING_RECV).map_err(|e| format!("attach: {e:?}"))?;
+    let consumer = ShmRing::attach_in_shm(&shm, RING_OFFSET, VURO_CAP_RING_RECV).map_err(|e| format!("attach: {e:?}"))?;
 
     let frames_per_prod = args.frames / (args.producers as u64);
     let mut child_pids = Vec::with_capacity(args.producers as usize);
@@ -217,7 +217,7 @@ fn run_bench(args: &CliArgs) -> Result<(), String> {
     if args.mode == RingMode::Spsc {
         let p_ord = parent_ordered.finish();
         if p_ord != sync.child_ordered_digest.load(Ordering::Acquire) { return Err("ordered checksum parity mismatch".into()); }
-        let rlease = ExternalBufferLeaseV2::attach(&shm, LEASE_CTRL_OFFSET, VEX_CAP_BUF_READ).map_err(|e| format!("{e:?}"))?;
+        let rlease = ExternalBufferLeaseV2::attach(&shm, LEASE_CTRL_OFFSET, VURO_CAP_BUF_READ).map_err(|e| format!("{e:?}"))?;
         let guard = rlease.acquire_read().map_err(|e| format!("{e:?}"))?;
         let att = guard.as_slice().map_err(|e| format!("{e:?}"))?;
         if u64::from_le_bytes(att[0..8].try_into().unwrap()) != args.frames
@@ -233,22 +233,22 @@ fn run_bench(args: &CliArgs) -> Result<(), String> {
     let backing = if args.file_path.is_some() { "MAP_SHARED(file)" } else { "MAP_SHARED|MAP_ANON" };
     let mode_s = if args.mode == RingMode::Spsc { "SPSC" } else { "MPSC" };
     println!(
-        "vex-shm-bench PASS: mode={mode_s} producers={} backing={backing} frames={} slab_frames={slab_frames} crc32={} checksum={parent_xor:#018x} elapsed_ms={:.2} throughput={mmsgs:.3} millions of msgs/sec ({mmsgs:.3}M msgs/sec)",
+        "vuro-shm-bench PASS: mode={mode_s} producers={} backing={backing} frames={} slab_frames={slab_frames} crc32={} checksum={parent_xor:#018x} elapsed_ms={:.2} throughput={mmsgs:.3} millions of msgs/sec ({mmsgs:.3}M msgs/sec)",
         args.producers, args.frames, args.enable_crc32, secs * 1000.0
     );
     Ok(())
 }
 
 fn main() -> ExitCode {
-    let args = match parse_cli() { Ok(a) => a, Err(e) => { eprintln!("vex-shm-bench error: {e}"); return ExitCode::from(2); } };
+    let args = match parse_cli() { Ok(a) => a, Err(e) => { eprintln!("vuro-shm-bench error: {e}"); return ExitCode::from(2); } };
     if let Some(ref out_h) = args.emit_c11_idl {
         return match emit_sample_c11_idl(out_h) {
-            Ok(()) => { println!("vex-shm-bench emitted C11 IDL boundary header: {out_h}"); ExitCode::SUCCESS }
-            Err(e) => { eprintln!("vex-shm-bench emit error: {e}"); ExitCode::from(1) }
+            Ok(()) => { println!("vuro-shm-bench emitted C11 IDL boundary header: {out_h}"); ExitCode::SUCCESS }
+            Err(e) => { eprintln!("vuro-shm-bench emit error: {e}"); ExitCode::from(1) }
         };
     }
     match run_bench(&args) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(e) => { eprintln!("vex-shm-bench FAIL: {e}"); ExitCode::from(1) }
+        Err(e) => { eprintln!("vuro-shm-bench FAIL: {e}"); ExitCode::from(1) }
     }
 }

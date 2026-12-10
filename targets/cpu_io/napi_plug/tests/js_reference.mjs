@@ -95,8 +95,8 @@ export function jsStepBodies(x, y, vx, vy, mass, dt, steps) {
 }
 
 /**
- * Fast 32-bit split-word SipHash-1-3 in Pure JS (bit-exact with libvex_hardening.a
- * `vex_seeded_hash64`, including K_ZERO_HASH = 27n sentinel).
+ * Fast 32-bit split-word SipHash-1-3 in Pure JS (bit-exact with libvuro_hardening.a
+ * `vuro_seeded_hash64`, including K_ZERO_HASH = 27n sentinel).
  */
 export function jsSipHash13(buf, seedLo = 0n, seedHi = 0n) {
   const k0 = BigInt.asUintN(64, BigInt(seedLo));
@@ -276,7 +276,7 @@ export function jsValidateJsonStrict(bytes, maxDepth = 128) {
   const n = bytes.length;
   const limit = maxDepth === 0 ? 128 : maxDepth;
 
-  // Strict UTF-8 check first (matching vex_json_validate_strict).
+  // Strict UTF-8 check first (matching vuro_json_validate_strict).
   for (let i = 0; i < n; ) {
     const b0 = bytes[i];
     if (b0 < 0x80) { i += 1; continue; }

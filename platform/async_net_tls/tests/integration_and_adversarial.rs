@@ -1,4 +1,4 @@
-//! Integration & Adversarial Verification Suite for `vex-async-net-tls` (`PLT-019`).
+//! Integration & Adversarial Verification Suite for `vuro-async-net-tls` (`PLT-019`).
 //! SPDX-License-Identifier: Apache-2.0
 
 use std::collections::HashMap;
@@ -6,22 +6,22 @@ use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use vex_host_abi_v2::{RingConfig, ShmRegion, ShmRing, VEX_CAP_ALL, compute_ring_layout};
-use vex_os_sandbox::SandboxPolicy;
-use vex_pal::clock::now_ns;
+use vuro_host_abi_v2::{RingConfig, ShmRegion, ShmRing, VURO_CAP_ALL, compute_ring_layout};
+use vuro_os_sandbox::SandboxPolicy;
+use vuro_pal::clock::now_ns;
 
-use vex_async_net_tls::crypto::sha256;
-use vex_async_net_tls::dst::{DstFaultProfile, DstNetworkOracle, DstSeed};
-use vex_async_net_tls::reactor::{
+use vuro_async_net_tls::crypto::sha256;
+use vuro_async_net_tls::dst::{DstFaultProfile, DstNetworkOracle, DstSeed};
+use vuro_async_net_tls::reactor::{
     NetReactor, ReactorBackendKind, ReactorCompletion, ReactorConfig, ReactorEventFlags,
-    ReactorOpKind, SocketToken, VEX_MSG_REACTOR_COMPLETION,
+    ReactorOpKind, SocketToken, VURO_MSG_REACTOR_COMPLETION,
 };
-use vex_async_net_tls::ssrf_dialer::{DnsResolver, EgressDenyReason, EgressPolicy, SsrfDialer};
-use vex_async_net_tls::tls13_stream::{
+use vuro_async_net_tls::ssrf_dialer::{DnsResolver, EgressDenyReason, EgressPolicy, SsrfDialer};
+use vuro_async_net_tls::tls13_stream::{
     MAX_TLS13_PLAINTEXT_LEN, OsSystemTlsBridge, Tls13ContentType, Tls13RecordCodec, Tls13Stream,
     Tls13TrafficKeys, TlsAlertDescription,
 };
-use vex_async_net_tls::{NetTlsError, NetTlsResult, x25519_public_key};
+use vuro_async_net_tls::{NetTlsError, NetTlsResult, x25519_public_key};
 
 #[test]
 fn reactor_520_concurrent_sockets_retiring_4_op_limit() {
@@ -110,9 +110,9 @@ fn reactor_generational_token_aba_and_host_abi_v2_shm_ring_bridge() {
         flags: ReactorEventFlags::READABLE, op_kind: ReactorOpKind::Recv as u8, reserved: 0,
     }];
     assert_eq!(r.publish_completions_to_shm_ring(&ring, &sample).unwrap(), 1);
-    let consumer = ShmRing::attach_in_shm(&shm, 0, VEX_CAP_ALL).unwrap();
+    let consumer = ShmRing::attach_in_shm(&shm, 0, VURO_CAP_ALL).unwrap();
     let frame = consumer.try_recv_zero_copy().unwrap();
-    assert_eq!(frame.msg_type(), VEX_MSG_REACTOR_COMPLETION);
+    assert_eq!(frame.msg_type(), VURO_MSG_REACTOR_COMPLETION);
     let mut raw24 = [0u8; 24];
     raw24.copy_from_slice(frame.as_bytes());
     drop(frame);
@@ -125,7 +125,7 @@ fn live_64_concurrent_loopback_tls13_aead_streams_over_reactor() {
     let mut r = NetReactor::with_config(ReactorConfig { max_sockets: 512, batch_capacity: 512, ..Default::default() }).unwrap();
     let (listener, addr) = r.tcp_listen("127.0.0.1:0".parse().unwrap(), 256).unwrap();
     r.register_interest(listener, true, false, false, 1).unwrap();
-    let bridge = Arc::new(OsSystemTlsBridge::permissive_with_sni("tls64.vex.example"));
+    let bridge = Arc::new(OsSystemTlsBridge::permissive_with_sni("tls64.vurolang.example"));
     let big: Vec<u8> = (0..20_000).map(|i| ((i * 37 + 13) & 0xff) as u8).collect();
 
     struct Live { tok: SocketToken, tls: Tls13Stream, is_client: bool, rx: Vec<u8> }
@@ -133,7 +133,7 @@ fn live_64_concurrent_loopback_tls13_aead_streams_over_reactor() {
     for i in 0..STREAMS {
         let tok = r.tcp_connect_addr(addr, 500 + i as u64).unwrap();
         r.register_interest(tok, true, true, false, 500 + i as u64).unwrap();
-        let mut tls = Tls13Stream::new_client("tls64.vex.example", Some(bridge.clone())).unwrap();
+        let mut tls = Tls13Stream::new_client("tls64.vurolang.example", Some(bridge.clone())).unwrap();
         tls.write_plaintext(&big).unwrap();
         tls.drive_on_reactor(&mut r, tok).unwrap();
         table.insert(tok.index(), Live { tok, tls, is_client: true, rx: Vec::with_capacity(big.len()) });
@@ -173,7 +173,7 @@ fn live_64_concurrent_loopback_tls13_aead_streams_over_reactor() {
 
 #[test]
 fn tls13_1byte_drip_fragmented_handshake_and_multi_record_segmentation() {
-    let mut client = Tls13Stream::new_client_deterministic("drip.vex.example", [0x12; 32], [0x34; 32], None).unwrap();
+    let mut client = Tls13Stream::new_client_deterministic("drip.vurolang.example", [0x12; 32], [0x34; 32], None).unwrap();
     let mut server = Tls13Stream::new_server_deterministic([0x56; 32], [0x78; 32], None);
     let msg: Vec<u8> = (0..35_000).map(|i| (i % 251) as u8).collect();
     client.write_plaintext(&msg).unwrap();
@@ -227,15 +227,15 @@ fn tls13_record_overflow_padding_and_key_update_rotation() {
 
 #[test]
 fn tls13_system_bridge_key_pin_sni_and_os_ca_probe() {
-    let wrong_bridge = Arc::new(OsSystemTlsBridge::permissive_with_sni("pin.vex.example").with_pinned_key_sha256(sha256(&[0xFF; 32])));
-    let mut c_bad = Tls13Stream::new_client_deterministic("pin.vex.example", [0x11; 32], [0x22; 32], Some(wrong_bridge)).unwrap();
+    let wrong_bridge = Arc::new(OsSystemTlsBridge::permissive_with_sni("pin.vurolang.example").with_pinned_key_sha256(sha256(&[0xFF; 32])));
+    let mut c_bad = Tls13Stream::new_client_deterministic("pin.vurolang.example", [0x11; 32], [0x22; 32], Some(wrong_bridge)).unwrap();
     let mut s_bad = Tls13Stream::new_server_deterministic([0x33; 32], [0x44; 32], None);
     s_bad.feed_rx_wire(&c_bad.drain_tx_wire(usize::MAX)).unwrap();
     assert!(matches!(c_bad.feed_rx_wire(&s_bad.drain_tx_wire(usize::MAX)), Err(NetTlsError::SystemTlsRejected(_))));
 
     let right_pin = sha256(&x25519_public_key(&[0x33; 32]));
-    let ok_bridge = Arc::new(OsSystemTlsBridge::permissive_with_sni("pin.vex.example").with_pinned_key_sha256(right_pin));
-    let mut c_ok = Tls13Stream::new_client_deterministic("pin.vex.example", [0x11; 32], [0x22; 32], Some(ok_bridge)).unwrap();
+    let ok_bridge = Arc::new(OsSystemTlsBridge::permissive_with_sni("pin.vurolang.example").with_pinned_key_sha256(right_pin));
+    let mut c_ok = Tls13Stream::new_client_deterministic("pin.vurolang.example", [0x11; 32], [0x22; 32], Some(ok_bridge)).unwrap();
     let mut s_ok = Tls13Stream::new_server_deterministic([0x33; 32], [0x44; 32], None);
     s_ok.feed_rx_wire(&c_ok.drain_tx_wire(usize::MAX)).unwrap();
     c_ok.feed_rx_wire(&s_ok.drain_tx_wire(usize::MAX)).unwrap();

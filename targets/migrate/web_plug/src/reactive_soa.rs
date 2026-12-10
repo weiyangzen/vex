@@ -3,7 +3,7 @@
 //! Zero GC, zero VDOM diffing, zero `'a` lifetime annotations, zero per-flush heap churn.
 //! Shares an exact 64-byte-aligned linear-memory SoA layout between:
 //!   - `--target web` (Wasm32 linear memory executed in V8 WebAssembly), and
-//!   - `--target native` (C-ABI staticlib/host engine for a future native VEX browser).
+//!   - `--target native` (C-ABI staticlib/host engine for a future native VURO browser).
 
 use std::marker::PhantomData;
 
@@ -341,7 +341,7 @@ pub fn build_deterministic_scene_and_graph(node_count: usize) -> (SceneTree, Rea
 /// # Safety
 /// `base_ptr` must be valid for `SceneSoaLayout::for_count(0, node_count as usize).total_bytes`.
 #[no_mangle]
-pub unsafe extern "C" fn vex_reactive_scene_tick(base_ptr: *mut u8, node_count: u32, dirty_mask: u32, dx: f32, dy: f32) -> i32 {
+pub unsafe extern "C" fn vuro_reactive_scene_tick(base_ptr: *mut u8, node_count: u32, dirty_mask: u32, dx: f32, dy: f32) -> i32 {
     if base_ptr.is_null() || node_count == 0 { return 0; }
     let n = node_count as usize;
     let l = SceneSoaLayout::for_count(0, n);
@@ -385,7 +385,7 @@ pub unsafe extern "C" fn vex_reactive_scene_tick(base_ptr: *mut u8, node_count: 
 /// # Safety
 /// `base_ptr` must be valid for `BodySoaLayout::for_count(0, count as usize).total_bytes`.
 #[no_mangle]
-pub unsafe extern "C" fn vex_step_bodies_soa(base_ptr: *mut u8, count: u32, dt: f64, steps: u32) -> f64 {
+pub unsafe extern "C" fn vuro_step_bodies_soa(base_ptr: *mut u8, count: u32, dt: f64, steps: u32) -> f64 {
     if base_ptr.is_null() || count == 0 { return 0.0; }
     let n = count as usize;
     let l = BodySoaLayout::for_count(0, n);
@@ -422,7 +422,7 @@ pub unsafe extern "C" fn vex_step_bodies_soa(base_ptr: *mut u8, count: u32, dt: 
 /// # Safety
 /// `ptr` must be valid for reading `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn vex_sum_u8_checksum(ptr: *const u8, len: u32) -> i32 {
+pub unsafe extern "C" fn vuro_sum_u8_checksum(ptr: *const u8, len: u32) -> i32 {
     if ptr.is_null() || len == 0 { return 0; }
     std::slice::from_raw_parts(ptr, len as usize).iter().fold(0u32, |a, &b| a.wrapping_add(b as u32)) as i32
 }
@@ -450,7 +450,7 @@ pub fn run_native_scene_parity(node_count: usize, dirty_mask: u32, dx: f32, dy: 
     let mut mem = vec![0u8; l.total_bytes];
     tree.pack_into_linear_memory(&mut mem, 0);
     let t0 = std::time::Instant::now();
-    let patch_count = unsafe { vex_reactive_scene_tick(mem.as_mut_ptr(), node_count as u32, dirty_mask, dx, dy) };
+    let patch_count = unsafe { vuro_reactive_scene_tick(mem.as_mut_ptr(), node_count as u32, dirty_mask, dx, dy) };
     let elapsed_us = t0.elapsed().as_secs_f64() * 1_000_000.0;
     let pbytes = (patch_count.max(0) as usize) * 16;
     let cbytes = node_count * 4;

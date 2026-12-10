@@ -14,7 +14,7 @@
   4. Shared buffer copies (`CopyArrayBufferBytes`, `ArrayBufferView::CopyContents`) hold `DisallowGarbageCollection` and use `base::Relaxed_Memmove`/`Relaxed_Memcpy` whenever either operand is shared (`:4418-4424,9179-9194,9455-9474`).
   5. `String::NewExternalOneByte` IMMEDIATELY calls `Unaccount` + `Dispose` on a zero-length resource (`:7795-7800`); `EscapableHandleScopeBase::EscapeSlot` asserts single-escape against `the_hole_value()` (`:836-845`).
   6. `Isolate::Dispose`/`Deinitialize` reject entered isolates (`!IsInUse()`, `:10318-10332`); `FatalProcessOutOfMemory` unconditionally terminates the process even if the embedder's OOM/fatal handler returns (`:288-291`).
-- **VEX Gap Classification**: `GAP-CLOSE-NOW` (`PLT-009`, `CIO-005`: non-swallowable termination propagation across nested host/guest calls, detached/OOB view zeroing, relaxed-atomic shared copy vs unshared memcpy, zero-length external string disposal safety, sandbox pointer confinement); `GAP-LEAN4-OBLIGATION` (`PLT-008`: `TryCatch`/termination stack unwinding, `HandleScope`/lease LIFO discipline, `ArrayBuffer::Detach` + RAB/GSAB OOB state machine); `GAP-DELEGATE-HOST` (`CIO-005`: V8 handle-zapping, ETW JIT logging, snapshot deserialization, `RuntimeCallStats`).
+- **VURO Gap Classification**: `GAP-CLOSE-NOW` (`PLT-009`, `CIO-005`: non-swallowable termination propagation across nested host/guest calls, detached/OOB view zeroing, relaxed-atomic shared copy vs unshared memcpy, zero-length external string disposal safety, sandbox pointer confinement); `GAP-LEAN4-OBLIGATION` (`PLT-008`: `TryCatch`/termination stack unwinding, `HandleScope`/lease LIFO discipline, `ArrayBuffer::Detach` + RAB/GSAB OOB state machine); `GAP-DELEGATE-HOST` (`CIO-005`: V8 handle-zapping, ETW JIT logging, snapshot deserialization, `RuntimeCallStats`).
 
 ## How
 
@@ -36,42 +36,42 @@
 - driver: An inner C++ API callback (e.g., DOM getter, N-API addon, or debug side-effect check) installing a local `v8::TryCatch` and calling `Reset()` or exiting normally would otherwise swallow an asynchronous `TerminateExecution()` watchdog signal, letting an infinite loop keep running!
 - alternatives: Allowing any `TryCatch` to clear termination on destruction or `Reset()` — worse: breaks browser tab/worker kill guarantees and violates `Debug::StopSideEffectCheckMode()` across sequential top-level API calls.
 - tradeoff: Embedders catching termination at an inner frame MUST let it unwind to the outermost boundary (or explicitly call `CancelTerminateExecution()`), and `TryCatch::Exception()` intentionally hides the internal `termination_exception()` sentinel behind `null`.
-- significance: Exposes a subtle non-API bug class that `PLT-008` (`VexCoreSem`) and `PLT-009` MUST formalize: a VEX trap/watchdog cancellation inside a nested VEX -> host -> VEX call stack must NEVER be swallowed by an inner `catch`/N-API error boundary while `call_depth > 0`.
+- significance: Exposes a subtle non-API bug class that `PLT-008` (`VuroCoreSem`) and `PLT-009` MUST formalize: a VURO trap/watchdog cancellation inside a nested VURO -> host -> VURO call stack must NEVER be swallowed by an inner `catch`/N-API error boundary while `call_depth > 0`.
 - level: V (`src/api/api.cc:3028-3066,3077-3094,3125-3134`)
 
 ### Centralizing `Locker` Enforcement in `HandleScope` & Stack-Only Scope Discipline
 - driver: Checking thread-lock ownership on every one of V8's hundreds of C++ API functions would bloat instruction cache and hurt boundary call latency.
 - alternatives: Per-API-call `Locker` check or heap-allocated `HandleScope`/`TryCatch` frames — worse: slows every API entry and breaks LIFO unwinding of `HandleScopeData` bump pointers and intrusive `try_catch_handler_` linked lists.
 - tradeoff: Aborting on `operator new`/`delete` forbids storing `HandleScope` or `TryCatch` in async state machines/coroutines across suspension points, and `DoInitializeAsserts` only runs under `V8_ENABLE_CHECKS`.
-- significance: Directly shapes `CIO-005` (`vex-napi`) and `CIO-001` (async `io_uring` runtime): VEX async I/O completions MUST NEVER hold stack-pinned host handle scopes across `.await`/SQE submission; all cross-suspension buffers must promote to refcounted `ExternalBufferLease` handles.
+- significance: Directly shapes `CIO-005` (`vuro-napi`) and `CIO-001` (async `io_uring` runtime): VURO async I/O completions MUST NEVER hold stack-pinned host handle scopes across `.await`/SQE submission; all cross-suspension buffers must promote to refcounted `ExternalBufferLease` handles.
 - level: V (`src/api/api.cc:765-806,834-863,3007-3020,3068-3071`)
 
 ### Atomic Relaxed Copies for `SharedArrayBuffer` vs `memcpy`/`memmove` for `ArrayBuffer`
 - driver: Under the C++ memory model, calling `std::memcpy`/`std::memmove` while another thread concurrently writes to a `SharedArrayBuffer` is a formal data race (Undefined Behavior), allowing compilers to tear loads or miscompile bounds checks.
 - alternatives: Using `std::memmove` everywhere or taking a global mutex around shared copies — worse: `std::memmove` triggers TSan failures and compiler UB on shared buffers; a mutex serializes all parallel workers.
 - tradeoff: `base::Relaxed_Memmove`/`Relaxed_Memcpy` adds atomic-load/store constraints (lower vectorization freedom than unshared `memmove`) and still requires `DisallowGarbageCollection` so pointers stay pinned during the copy.
-- significance: Directly feeds `PLT-010` (TSan hardening suite) and `CIO-005` (`vex-napi`): VEX's `ExternalBufferLease` MUST branch shared-buffer copies onto atomic byte loads/stores rather than `ptr::copy_nonoverlapping` so TSan/Miri stay 100% clean on `SharedArrayBuffer` workloads!
+- significance: Directly feeds `PLT-010` (TSan hardening suite) and `CIO-005` (`vuro-napi`): VURO's `ExternalBufferLease` MUST branch shared-buffer copies onto atomic byte loads/stores rather than `ptr::copy_nonoverlapping` so TSan/Miri stay 100% clean on `SharedArrayBuffer` workloads!
 - level: V (`src/api/api.cc:4403-4426,9175-9194,9451-9477`)
 
 ### Immediate Disposal of Zero-Length `ExternalOneByteStringResource` & `ThinString` Unwrapping
 - driver: V8 canonicalizes empty strings to a single read-only `empty_string()` singleton to avoid allocating dead zero-byte `ExternalString` objects on the heap; meanwhile internalized strings are replaced in-place by `ThinString` forwarding wrappers.
 - alternatives: Keeping a heap-allocated zero-length `ExternalString` wrapping the caller's resource — worse: breaks empty-string identity fast paths and leaks embedder allocations for empty buffers.
 - tradeoff: Callers passing a zero-length `ExternalOneByteStringResource` suffer immediate synchronous `Unaccount` + `Dispose()` BEFORE `NewExternalOneByte` even returns — a deadly UAF trap if the caller dereferences `resource` afterward!
-- significance: Warns `CIO-005` (`vex-napi` zero-copy string bridge) and `PLT-008`: zero-length external string/buffer handoffs MUST be an explicit edge transition in the lease state machine (immediate finalize on `len == 0` -> canonical empty slice, never touching `data == null`).
+- significance: Warns `CIO-005` (`vuro-napi` zero-copy string bridge) and `PLT-008`: zero-length external string/buffer handoffs MUST be an explicit edge transition in the lease state machine (immediate finalize on `len == 0` -> canonical empty slice, never touching `data == null`).
 - level: V (`src/api/api.cc:6149-6192,7784-7862`)
 
 ### Sandbox Pointer Confinement in `ArrayBuffer::NewBackingStore` & `ExtensionResource`
 - driver: Under V8's in-process Sandbox threat model, an attacker with arbitrary in-sandbox write could corrupt a `JSArrayBuffer`'s length or `ExternalString`'s length to read/write host memory outside the sandbox cage.
 - alternatives: Allowing arbitrary malloc/stack pointers as `ArrayBuffer` backing stores inside a sandboxed isolate — worse: turns any length corruption into arbitrary host memory corruption (sandbox escape).
 - tradeoff: Embedders wrapping existing native buffers in a sandboxed V8 isolate MUST allocate them via the isolate group's sandbox allocator (forcing a copy if data originated outside the cage).
-- significance: Explains why `CIO-005` (`vex-napi`) must respect host-owned allocation policies when Node v22 runs with pointer compression/sandbox enabled (e.g., allocating output buffers via `napi_create_arraybuffer` or guarded `napi_create_external_arraybuffer` with fallback copy when sandbox rejects external pointers).
+- significance: Explains why `CIO-005` (`vuro-napi`) must respect host-owned allocation policies when Node v22 runs with pointer compression/sandbox enabled (e.g., allocating output buffers via `napi_create_arraybuffer` or guarded `napi_create_external_arraybuffer` with fallback copy when sandbox rejects external pointers).
 - level: V (`src/api/api.cc:339-385,515-528,9374-9392`)
 
-## VEX Gap & Lean 4 Obligations
+## VURO Gap & Lean 4 Obligations
 
-- **`GAP-CLOSE-NOW` (`PLT-009`, `CIO-005` — Non-Swallowable Trap/Termination Stack)**: Implement `CallDepth` + nested error-scope propagation matching `MustPropagateTerminationException` (`src/api/api.cc:3028-3066,3125-3134`) so `WatchdogTerminated` and `OomQuotaExceeded` traps unwind through all nested host/VEX frames without inner `catch`/N-API handlers dropping termination state.
+- **`GAP-CLOSE-NOW` (`PLT-009`, `CIO-005` — Non-Swallowable Trap/Termination Stack)**: Implement `CallDepth` + nested error-scope propagation matching `MustPropagateTerminationException` (`src/api/api.cc:3028-3066,3125-3134`) so `WatchdogTerminated` and `OomQuotaExceeded` traps unwind through all nested host/VURO frames without inner `catch`/N-API handlers dropping termination state.
 - **`GAP-CLOSE-NOW` (`PLT-009`, `CIO-005` — TSan-Clean Shared Buffer Copy & Detach/OOB Guard)**: Enforce `IsDetachedOrOutOfBounds()` returning `0`/empty span (`:9483,9520-9544`), dispatch `SharedArrayBuffer` copies to atomic relaxed byte ops (`:4418-4421,9469-9471`), handle `len == 0` external resources with immediate finalization (`:7795-7800`), and support sandbox-aware fallback when external pointers are rejected (`:9378-9385`).
-- **`GAP-LEAN4-OBLIGATION` (`PLT-008` — `VexCoreSem` Exception/Termination Stack & `SandboxLease` Boundary Protocol)**: Formalize executable transitions for:
+- **`GAP-LEAN4-OBLIGATION` (`PLT-008` — `VuroCoreSem` Exception/Termination Stack & `SandboxLease` Boundary Protocol)**: Formalize executable transitions for:
   1. Nested `TryCatch` stack `List TryFrame` + `call_depth: Nat` + `side_effect_check: Bool` + `terminating: Bool` proving that `PopTryFrame`/`ResetTryFrame` NEVER clears `terminating` while `outer_frames ≠ [] ∨ call_depth > 0 ∨ side_effect_check` (`:3036-3066,3125-3134`).
   2. `HandleScope`/`EscapableScope`/`SealScope` LIFO invariants: `EscapeSlot` succeeds at most once (`slot == Hole -> slot := Val`, second escape forbidden, `:836-845`); `SealScope` rejects all allocations until closed (`:848-863`).
   3. `ExternalResource(len == 0)` transition: `CreateExternal(r, 0)` transitions `r` directly to `Disposed` and yields canonical `Empty` with zero live references (`:7795-7800`).

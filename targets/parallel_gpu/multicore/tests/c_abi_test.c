@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "vex_par.h"
+#include "vuro_par.h"
 
 typedef struct {
     const double *src;
@@ -46,12 +46,12 @@ static double max_kernel(size_t start, size_t end, size_t worker_id, void *raw_c
 }
 
 int main(void) {
-    const size_t threads = vex_par_init(0);
-    if (threads < 1 || vex_par_threads() != threads) {
+    const size_t threads = vuro_par_init(0);
+    if (threads < 1 || vuro_par_threads() != threads) {
         fprintf(stderr, "FAIL: invalid thread count %zu\n", threads);
         return 1;
     }
-    if (vex_par_adaptive_threshold() != 4096) {
+    if (vuro_par_adaptive_threshold() != 4096) {
         fprintf(stderr, "FAIL: unexpected adaptive threshold\n");
         return 1;
     }
@@ -68,16 +68,16 @@ int main(void) {
     }
 
     MapCtx mctx = { src, dst, 2.0 };
-    vex_par_for(n, 1024, map_kernel, &mctx);
+    vuro_par_for(n, 1024, map_kernel, &mctx);
 
-    const double sum = vex_par_reduce_f64(n, 1024, 0.0, sum_kernel, NULL, dst);
+    const double sum = vuro_par_reduce_f64(n, 1024, 0.0, sum_kernel, NULL, dst);
     const double expected_sum = (double)n * (double)(n + 1) + (double)n;
     if (fabs(sum - expected_sum) / expected_sum > 1e-12) {
         fprintf(stderr, "FAIL: sum mismatch got=%.6f expected=%.6f\n", sum, expected_sum);
         return 1;
     }
 
-    const double mx = vex_par_reduce_f64(n, 1024, -INFINITY, max_kernel, max_combine, dst);
+    const double mx = vuro_par_reduce_f64(n, 1024, -INFINITY, max_kernel, max_combine, dst);
     const double expected_max = 2.0 * (double)n + 1.0;
     if (fabs(mx - expected_max) > 1e-12) {
         fprintf(stderr, "FAIL: max mismatch got=%.6f expected=%.6f\n", mx, expected_max);

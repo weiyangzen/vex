@@ -1,5 +1,5 @@
 /-!
-# VEX Finite-Width Model 3 — `IoReactorModel` (Gap G10 + Static Allocation & Crash Recovery)
+# VURO Finite-Width Model 3 — `IoReactorModel` (Gap G10 + Static Allocation & Crash Recovery)
 
 TigerBeetle-style `IoReactor` (`init` -> `static` -> `deinit`) with:
 - `FixedBufferSlab` (`free`, `leased`, `poisoned` — poisoned slabs are monotonically quarantined),

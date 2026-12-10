@@ -13,7 +13,7 @@ pub struct EdgeToolchain {
     pub clang: PathBuf,
     pub lld: Option<PathBuf>,
     pub strip: Option<PathBuf>,
-    pub vex_bin: Option<PathBuf>,
+    pub vuro_bin: Option<PathBuf>,
     pub runtime_mem_a: Option<PathBuf>,
     pub pal_a: Option<PathBuf>,
     pub runtime_include_dir: Option<PathBuf>,
@@ -22,19 +22,19 @@ pub struct EdgeToolchain {
 
 impl EdgeToolchain {
     pub fn discover(repo_root: &Path) -> Result<Self, String> {
-        let clang = find_tool("VEX_CLANG", &[
+        let clang = find_tool("VURO_CLANG", &[
             "/usr/lib/llvm-20/bin/clang", "clang-20", "/opt/homebrew/opt/llvm/bin/clang", "clang",
         ]).ok_or_else(|| "could not locate clang / clang-20".to_string())?;
-        let lld = find_tool("VEX_LLD", &["/usr/lib/llvm-20/bin/ld.lld", "ld.lld-20", "lld-20", "ld.lld"]);
-        let strip = find_tool("VEX_STRIP", &["/usr/lib/llvm-20/bin/llvm-strip", "llvm-strip-20", "strip"]);
+        let lld = find_tool("VURO_LLD", &["/usr/lib/llvm-20/bin/ld.lld", "ld.lld-20", "lld-20", "ld.lld"]);
+        let strip = find_tool("VURO_STRIP", &["/usr/lib/llvm-20/bin/llvm-strip", "llvm-strip-20", "strip"]);
         let plat = repo_root.join("platform");
         Ok(Self {
             clang, lld, strip,
-            vex_bin: env_file("VEX_BIN").or_else(|| ok_file(plat.join("mlir_backend/target/release/vex"))),
-            runtime_mem_a: env_file("VEX_RUNTIME_MEM_LIB").or_else(|| ok_file(plat.join("runtime_mem/target/release/libvex_runtime_mem.a"))),
-            pal_a: env_file("VEX_PAL_LIB").or_else(|| ok_file(plat.join("pal/target/release/libvex_pal.a"))),
+            vuro_bin: env_file("VURO_BIN").or_else(|| ok_file(plat.join("mlir_backend/target/release/vuro"))),
+            runtime_mem_a: env_file("VURO_RUNTIME_MEM_LIB").or_else(|| ok_file(plat.join("runtime_mem/target/release/libvuro_runtime_mem.a"))),
+            pal_a: env_file("VURO_PAL_LIB").or_else(|| ok_file(plat.join("pal/target/release/libvuro_pal.a"))),
             runtime_include_dir: ok_dir(plat.join("runtime_mem/include")),
-            w4_kernel_vx: ok_file(plat.join("mlir_backend/examples/w4_kernel.vx")),
+            w4_kernel_vx: ok_file(plat.join("mlir_backend/examples/w4_kernel.vuro")),
         })
     }
 
@@ -70,7 +70,7 @@ pub struct PackReport { pub out_dir: PathBuf, pub audits: Vec<BinaryAudit> }
 impl PackReport {
     pub fn to_json(&self) -> String {
         let mut s = String::with_capacity(1024);
-        let _ = write!(s, "{{\"schema_version\":\"vex-edge-pack-audit/v1\",\"out_dir\":\"{}\",\"binaries\":[", json_escape(&self.out_dir.to_string_lossy()));
+        let _ = write!(s, "{{\"schema_version\":\"vuro-edge-pack-audit/v1\",\"out_dir\":\"{}\",\"binaries\":[", json_escape(&self.out_dir.to_string_lossy()));
         for (i, a) in self.audits.iter().enumerate() { if i > 0 { s.push(','); } s.push_str(&a.to_json()); }
         s.push_str("]}");
         s
@@ -80,7 +80,7 @@ impl PackReport {
 #[derive(Debug, Clone)]
 pub struct ParityResult {
     pub workload: String, pub seed: u32, pub mode: String,
-    pub node_checksum: String, pub vex_checksum: String, pub matched: bool,
+    pub node_checksum: String, pub vuro_checksum: String, pub matched: bool,
 }
 
 pub fn pack_edge_binaries(cfg: &PackConfig) -> Result<PackReport, String> {
@@ -118,7 +118,7 @@ fn compile_edge_c(tc: &EdgeToolchain, src: &Path, out: &Path, freestanding: bool
     if cfg!(target_os = "linux") {
         cmd.args(["-march=native", "-fno-asynchronous-unwind-tables", "-fno-unwind-tables", "-fno-ident"]);
         if freestanding {
-            cmd.args(["-DVEX_LINUX_FREESTANDING", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-nostdlib", "-static"]);
+            cmd.args(["-DVURO_LINUX_FREESTANDING", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-nostdlib", "-static"]);
         }
         if let Some(ld) = tc.fuse_ld_flag() { cmd.arg(ld); }
         cmd.args(["-Wl,--gc-sections", "-Wl,-s", "-Wl,--build-id=none", "-Wl,-z,max-page-size=4096", "-Wl,-z,noexecstack"]);
@@ -135,20 +135,20 @@ fn compile_edge_c(tc: &EdgeToolchain, src: &Path, out: &Path, freestanding: bool
 }
 
 fn compile_w4_mlir_binary(tc: &EdgeToolchain, driver_c: &Path, out: &Path) -> Result<(), String> {
-    let vex_bin = tc.vex_bin.as_ref().ok_or("missing compiled `vex` binary")?;
-    let w4_vx = tc.w4_kernel_vx.as_ref().ok_or("missing platform/mlir_backend/examples/w4_kernel.vx")?;
-    let rt_mem = tc.runtime_mem_a.as_ref().ok_or("missing libvex_runtime_mem.a")?;
-    let pal = tc.pal_a.as_ref().ok_or("missing libvex_pal.a")?;
+    let vuro_bin = tc.vuro_bin.as_ref().ok_or("missing compiled `vuro` binary")?;
+    let w4_vx = tc.w4_kernel_vx.as_ref().ok_or("missing platform/mlir_backend/examples/w4_kernel.vuro")?;
+    let rt_mem = tc.runtime_mem_a.as_ref().ok_or("missing libvuro_runtime_mem.a")?;
+    let pal = tc.pal_a.as_ref().ok_or("missing libvuro_pal.a")?;
     let inc = tc.runtime_include_dir.as_ref().ok_or("missing platform/runtime_mem/include")?;
 
-    let tmp = env::temp_dir().join(format!("vex_edge_w4_{}", std::process::id()));
+    let tmp = env::temp_dir().join(format!("vuro_edge_w4_{}", std::process::id()));
     fs::create_dir_all(&tmp).map_err(|e| format!("mkdir {}: {e}", tmp.display()))?;
     let (kernel_o, driver_o) = (tmp.join("w4_kernel.o"), tmp.join("w4_ecs_soa.o"));
 
-    // 1. REAL .vx -> MLIR-20 -> LLVM-20 native AVX-512 object via `vex build --release --obj`.
-    let mut vc = Command::new(vex_bin);
+    // 1. REAL .vuro -> MLIR-20 -> LLVM-20 native AVX-512 object via `vuro build --release --obj`.
+    let mut vc = Command::new(vuro_bin);
     vc.arg("build").arg(w4_vx).args(["--release", "--obj", "-o"]).arg(&kernel_o);
-    run_checked(&mut vc, "vex build w4_kernel.vx --release --obj")?;
+    run_checked(&mut vc, "vuro build w4_kernel.vuro --release --obj")?;
 
     // 2. Thin C oracle driver.
     let mut cc = Command::new(&tc.clang);
@@ -157,7 +157,7 @@ fn compile_w4_mlir_binary(tc: &EdgeToolchain, driver_c: &Path, out: &Path) -> Re
     cc.arg("-I").arg(inc).arg("-c").arg(driver_c).arg("-o").arg(&driver_o);
     run_checked(&mut cc, "clang compile w4_ecs_soa.c")?;
 
-    // 3. Dead-stripped LLD-20 link against libvex_runtime_mem.a + libvex_pal.a.
+    // 3. Dead-stripped LLD-20 link against libvuro_runtime_mem.a + libvuro_pal.a.
     let mut ld = Command::new(&tc.clang);
     ld.arg("-O3");
     if cfg!(target_os = "linux") {
@@ -174,7 +174,7 @@ fn compile_w4_mlir_binary(tc: &EdgeToolchain, driver_c: &Path, out: &Path) -> Re
 }
 
 pub fn verify_node_parity(
-    node_bin: &Path, bench_v8_dir: &Path, vex_bin: &Path,
+    node_bin: &Path, bench_v8_dir: &Path, vuro_bin: &Path,
     workload: &str, script_name: &str, mode: &str, seed: u32, extra_args: &[&str],
 ) -> Result<ParityResult, String> {
     let seed_str = seed.to_string();
@@ -182,13 +182,13 @@ pub fn verify_node_parity(
         Command::new(node_bin).arg(bench_v8_dir.join(script_name)).args(["--mode", mode, "--seed", &seed_str]).args(extra_args),
         &format!("node {script_name}"),
     )?;
-    let vex_out = run_stdout(
-        Command::new(vex_bin).args(["--mode", mode, "--seed", &seed_str]).args(extra_args),
-        &format!("vex {workload}"),
+    let vuro_out = run_stdout(
+        Command::new(vuro_bin).args(["--mode", mode, "--seed", &seed_str]).args(extra_args),
+        &format!("vuro {workload}"),
     )?;
     let nc = extract_json_str(&node_out, "checksum").ok_or_else(|| format!("missing node checksum: {node_out}"))?;
-    let vc = extract_json_str(&vex_out, "checksum").ok_or_else(|| format!("missing vex checksum: {vex_out}"))?;
-    Ok(ParityResult { workload: workload.into(), seed, mode: mode.into(), matched: nc == vc, node_checksum: nc, vex_checksum: vc })
+    let vc = extract_json_str(&vuro_out, "checksum").ok_or_else(|| format!("missing vuro checksum: {vuro_out}"))?;
+    Ok(ParityResult { workload: workload.into(), seed, mode: mode.into(), matched: nc == vc, node_checksum: nc, vuro_checksum: vc })
 }
 
 fn extract_json_str(stdout: &str, field: &str) -> Option<String> {

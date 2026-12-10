@@ -1,4 +1,4 @@
-//! Real Pure-Rust Zero-LLVM `VexHIR v1.2 -> Wasm32` Compiler.
+//! Real Pure-Rust Zero-LLVM `VuroHIR v1.2 -> Wasm32` Compiler.
 //!
 //! Lowers `HirV12Program` (Auto-SoA `SoaTableV12`, `FusedTableLoop`, static `ReactiveCsrGraph`
 //! in `Data` section + `u64` dirty-bitset globals, 30-bit Perceus sticky RC, `BoundsCheckShift`,
@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use vex_v12::{
+use vuro_v12::{
     AssignOp, BinOp, ExportTarget, ExternDeclHir, FusedTableLoop, HirV12Expr, HirV12Function,
     HirV12Param, HirV12Program, HirV12Stmt, HirV12Type, PerceusOpKind, ReactiveCsrNode,
     ReductionOp, ScalarType, SoaTableV12, UnaryOp, RC_STICKY,
@@ -214,8 +214,8 @@ impl<'a> WasmCompiler<'a> {
         for r in &self.hir.reactive_csr.nodes { self.scan_expr(&r.expr, &mut HashMap::new(), &mut host_calls, &mut ns_calls); }
 
         for hname in host_calls {
-            if hname.strip_prefix("vex_table_new_").map_or(false, |sn| self.soa_by_name.contains_key(sn)) { continue; }
-            if let Some(sc) = hname.strip_prefix("vex_buf_new_").and_then(parse_scalar_name) {
+            if hname.strip_prefix("vuro_table_new_").map_or(false, |sn| self.soa_by_name.contains_key(sn)) { continue; }
+            if let Some(sc) = hname.strip_prefix("vuro_buf_new_").and_then(parse_scalar_name) {
                 self.buf_elem_types.insert(mangle_scalar(sc), sc); continue;
             }
             if let Some((params, ret_ty)) = self.extern_fns.get(&hname) {
@@ -266,7 +266,7 @@ impl<'a> WasmCompiler<'a> {
             HirV12Expr::IndexGet { base, index, .. } => { self.scan_expr(base, vars, hc, nc); self.scan_expr(index, vars, hc, nc); }
             HirV12Expr::StructInit { fields, .. } => { for (_, fe) in fields { self.scan_expr(fe, vars, hc, nc); } }
             HirV12Expr::Call { callee, args, .. } => {
-                if self.extern_fns.contains_key(callee) || callee.starts_with("vex_table_new_") || callee.starts_with("vex_buf_new_") { hc.insert(callee.clone()); }
+                if self.extern_fns.contains_key(callee) || callee.starts_with("vuro_table_new_") || callee.starts_with("vuro_buf_new_") { hc.insert(callee.clone()); }
                 for (_, a) in args { self.scan_expr(a, vars, hc, nc); }
             }
             HirV12Expr::MethodCall { receiver, method, args } => {
@@ -296,29 +296,29 @@ impl<'a> WasmCompiler<'a> {
 
         let mut next_idx = self.imports.len() as u32;
         let mut reg = |name: String, map: &mut HashMap<String, u32>| { map.insert(name, next_idx); next_idx += 1; };
-        for n in ["grow_memory", "memory_pages", "vex_alloc_aligned", "__vex_u8_clamp_f64", "__vex_to_u32_wrap_f64"] { reg(n.into(), &mut self.fn_indices); }
+        for n in ["grow_memory", "memory_pages", "vuro_alloc_aligned", "__vuro_u8_clamp_f64", "__vuro_to_u32_wrap_f64"] { reg(n.into(), &mut self.fn_indices); }
         let mut exported_allocators = Vec::new();
         for tbl in &self.hir.soa_tables {
-            let nn = format!("vex_table_new_{}", tbl.struct_name);
-            reg(nn.clone(), &mut self.fn_indices); reg(format!("__vex_soa_{}_push", tbl.struct_name), &mut self.fn_indices);
+            let nn = format!("vuro_table_new_{}", tbl.struct_name);
+            reg(nn.clone(), &mut self.fn_indices); reg(format!("__vuro_soa_{}_push", tbl.struct_name), &mut self.fn_indices);
             exported_allocators.push(nn);
         }
         let buf_types: Vec<ScalarType> = self.buf_elem_types.values().copied().collect();
         for &sc in &buf_types {
-            let bn = format!("vex_buf_new_{}", mangle_scalar(sc));
+            let bn = format!("vuro_buf_new_{}", mangle_scalar(sc));
             reg(bn.clone(), &mut self.fn_indices); exported_allocators.push(bn);
         }
         let has_rx = !self.hir.reactive_csr.nodes.is_empty();
         let (mut exported_signal_setters, mut exported_derived_getters) = (Vec::new(), Vec::new());
         if has_rx {
-            for n in ["vex_reactive_init", "vex_reactive_propagate", "vex_reactive_eval"] { reg(n.into(), &mut self.fn_indices); }
+            for n in ["vuro_reactive_init", "vuro_reactive_propagate", "vuro_reactive_eval"] { reg(n.into(), &mut self.fn_indices); }
             for node in &self.hir.reactive_csr.nodes {
                 if node.is_signal {
-                    let s = format!("vex_set_signal_{}", node.name);
-                    reg(s.clone(), &mut self.fn_indices); reg(format!("vex_get_signal_{}", node.name), &mut self.fn_indices);
+                    let s = format!("vuro_set_signal_{}", node.name);
+                    reg(s.clone(), &mut self.fn_indices); reg(format!("vuro_get_signal_{}", node.name), &mut self.fn_indices);
                     exported_signal_setters.push(s);
                 } else {
-                    let g = format!("vex_get_derived_{}", node.name);
+                    let g = format!("vuro_get_derived_{}", node.name);
                     reg(g.clone(), &mut self.fn_indices); exported_derived_getters.push(g);
                 }
             }
@@ -346,7 +346,7 @@ impl<'a> WasmCompiler<'a> {
 
         let mod_name = self.hir.module_name.replace("::", "_");
         let encoded = encode_module(&WasmModuleSpec {
-            module_name: if mod_name.is_empty() { "vex_module".into() } else { mod_name.clone() },
+            module_name: if mod_name.is_empty() { "vuro_module".into() } else { mod_name.clone() },
             initial_pages: self.opts.initial_pages, max_pages: self.opts.max_pages,
             imports: self.imports, globals: self.globals, funcs: defs, data_segments: self.data_segments,
         });
@@ -384,7 +384,7 @@ impl<'a> WasmCompiler<'a> {
         c.local_get(4); c.memory_grow(); c.i32_const(-1); c.i32_eq(); c.if_(BlockType::Empty); c.unreachable(); c.end();
         c.end();
         c.local_get(2); c.global_set(self.g_heap_ptr); c.local_get(1); c.end();
-        FuncDef { name: "vex_alloc_aligned".into(), ty: FuncType { params: vec![ValType::I32], results: vec![ValType::I32] }, param_names: vec!["size".into()], locals: vec![ValType::I32; 4], body: c.bytes, export_name: Some("vex_alloc_aligned".into()) }
+        FuncDef { name: "vuro_alloc_aligned".into(), ty: FuncType { params: vec![ValType::I32], results: vec![ValType::I32] }, param_names: vec!["size".into()], locals: vec![ValType::I32; 4], body: c.bytes, export_name: Some("vuro_alloc_aligned".into()) }
     }
 
     fn emit_u8_clamp_f64(&self) -> FuncDef {
@@ -392,7 +392,7 @@ impl<'a> WasmCompiler<'a> {
         c.local_get(0); c.f64_const(0.0); c.f64_gt(); c.i32_eqz(); c.if_(BlockType::Empty); c.i32_const(0); c.ret(); c.end();
         c.local_get(0); c.f64_const(255.0); c.f64_ge(); c.if_(BlockType::Empty); c.i32_const(255); c.ret(); c.end();
         c.local_get(0); c.f64_nearest(); c.i32_trunc_f64_u(); c.end();
-        FuncDef { name: "__vex_u8_clamp_f64".into(), ty: FuncType { params: vec![ValType::F64], results: vec![ValType::I32] }, param_names: vec!["x".into()], locals: vec![], body: c.bytes, export_name: None }
+        FuncDef { name: "__vuro_u8_clamp_f64".into(), ty: FuncType { params: vec![ValType::F64], results: vec![ValType::I32] }, param_names: vec!["x".into()], locals: vec![], body: c.bytes, export_name: None }
     }
 
     fn emit_to_u32_wrap_f64(&self) -> FuncDef {
@@ -403,11 +403,11 @@ impl<'a> WasmCompiler<'a> {
         c.local_get(1); c.local_get(1); c.f64_const(4_294_967_296.0); c.f64_div(); c.f64_trunc(); c.f64_const(4_294_967_296.0); c.f64_mul(); c.f64_sub(); c.local_set(2);
         c.local_get(2); c.f64_const(0.0); c.f64_lt(); c.if_(BlockType::Empty); c.local_get(2); c.f64_const(4_294_967_296.0); c.f64_add(); c.local_set(2); c.end();
         c.local_get(2); c.i32_trunc_f64_u(); c.end();
-        FuncDef { name: "__vex_to_u32_wrap_f64".into(), ty: FuncType { params: vec![ValType::F64], results: vec![ValType::I32] }, param_names: vec!["x".into()], locals: vec![ValType::F64; 2], body: c.bytes, export_name: None }
+        FuncDef { name: "__vuro_to_u32_wrap_f64".into(), ty: FuncType { params: vec![ValType::F64], results: vec![ValType::I32] }, param_names: vec!["x".into()], locals: vec![ValType::F64; 2], body: c.bytes, export_name: None }
     }
 
     fn emit_table_new(&self, tbl: &SoaTableV12) -> FuncDef {
-        let alloc = self.fn_indices["vex_alloc_aligned"];
+        let alloc = self.fn_indices["vuro_alloc_aligned"];
         let mut c = CodeBuf::new();
         c.local_get(0); c.i32_wrap_i64(); c.local_set(1);
         c.local_get(1); c.i32_eqz(); c.if_(BlockType::Empty); c.i32_const(8); c.local_set(1); c.end();
@@ -422,12 +422,12 @@ impl<'a> WasmCompiler<'a> {
             c.call(alloc); c.i32_store(16 + 4 * col.col_idx);
         }
         c.local_get(2); c.end();
-        let name = format!("vex_table_new_{}", tbl.struct_name);
+        let name = format!("vuro_table_new_{}", tbl.struct_name);
         FuncDef { name: name.clone(), ty: FuncType { params: vec![ValType::I64], results: vec![ValType::I32] }, param_names: vec!["cap".into()], locals: vec![ValType::I32; 2], body: c.bytes, export_name: Some(name) }
     }
 
     fn emit_table_push(&self, tbl: &SoaTableV12) -> FuncDef {
-        let alloc = self.fn_indices["vex_alloc_aligned"];
+        let alloc = self.fn_indices["vuro_alloc_aligned"];
         let k = tbl.columns.len() as u32;
         let (l_len, l_cap, l_ncap, l_old, l_new, l_bc, l_j) = (k + 1, k + 2, k + 3, k + 4, k + 5, k + 6, k + 7);
         let mut params = vec![ValType::I32]; let mut pnames = vec!["hdr".into()];
@@ -460,11 +460,11 @@ impl<'a> WasmCompiler<'a> {
             c.i32_add(); c.local_get(1 + col.col_idx); emit_typed_store(&mut c, &col.ty, 0);
         }
         c.local_get(0); c.local_get(l_len); c.i32_const(1); c.i32_add(); c.i32_store(0); c.end();
-        FuncDef { name: format!("__vex_soa_{}_push", tbl.struct_name), ty: FuncType { params, results: vec![] }, param_names: pnames, locals: vec![ValType::I32; 7], body: c.bytes, export_name: None }
+        FuncDef { name: format!("__vuro_soa_{}_push", tbl.struct_name), ty: FuncType { params, results: vec![] }, param_names: pnames, locals: vec![ValType::I32; 7], body: c.bytes, export_name: None }
     }
 
     fn emit_buf_new(&self, sc: ScalarType) -> FuncDef {
-        let alloc = self.fn_indices["vex_alloc_aligned"];
+        let alloc = self.fn_indices["vuro_alloc_aligned"];
         let shift = sc.shift_bits();
         let mut c = CodeBuf::new();
         c.local_get(0); c.i32_wrap_i64(); c.local_set(1);
@@ -478,7 +478,7 @@ impl<'a> WasmCompiler<'a> {
         c.local_get(2); c.i32_const(0); c.i32_store(12);
         c.local_get(2); c.i32_const(0); c.i32_store(16);
         c.local_get(2); c.end();
-        let name = format!("vex_buf_new_{}", mangle_scalar(sc));
+        let name = format!("vuro_buf_new_{}", mangle_scalar(sc));
         FuncDef { name: name.clone(), ty: FuncType { params: vec![ValType::I64], results: vec![ValType::I32] }, param_names: vec!["cap".into()], locals: vec![ValType::I32; 3], body: c.bytes, export_name: Some(name) }
     }
 
@@ -526,7 +526,7 @@ impl<'a> WasmCompiler<'a> {
         c.end(); c.end(); c.end();
         c.local_get(1); c.i32_const(1); c.i32_add(); c.local_set(1); c.br(0);
         c.end(); c.end(); c.end();
-        FuncDef { name: "vex_reactive_propagate".into(), ty: FuncType { params: vec![ValType::I32], results: vec![] }, param_names: vec!["dirty_node_id".into()], locals: vec![ValType::I32; 5], body: c.bytes, export_name: Some("vex_reactive_propagate".into()) }
+        FuncDef { name: "vuro_reactive_propagate".into(), ty: FuncType { params: vec![ValType::I32], results: vec![] }, param_names: vec!["dirty_node_id".into()], locals: vec![ValType::I32; 5], body: c.bytes, export_name: Some("vuro_reactive_propagate".into()) }
     }
 
     fn emit_reactive_eval(&self) -> Result<FuncDef, String> {
@@ -549,7 +549,7 @@ impl<'a> WasmCompiler<'a> {
         fx.c.end();
         fx.c.local_get(l_t); fx.c.i32_const(1); fx.c.i32_add(); fx.c.local_set(l_t); fx.c.br(0);
         fx.c.end(); fx.c.end(); fx.c.end();
-        Ok(FuncDef { name: "vex_reactive_eval".into(), ty: FuncType { params: vec![], results: vec![] }, param_names: vec![], locals: fx.locals, body: fx.c.bytes, export_name: Some("vex_reactive_eval".into()) })
+        Ok(FuncDef { name: "vuro_reactive_eval".into(), ty: FuncType { params: vec![], results: vec![] }, param_names: vec![], locals: fx.locals, body: fx.c.bytes, export_name: Some("vuro_reactive_eval".into()) })
     }
 
     fn emit_reactive_init(&self) -> Result<FuncDef, String> {
@@ -562,25 +562,25 @@ impl<'a> WasmCompiler<'a> {
             if node.is_signal { fx.emit_expr(&node.expr, Some(&node.ty))?; fx.c.global_set(self.g_rx_vals[&node.name]); }
             else { fx.c.i32_const(node.id as i32); fx.c.local_set(l_id); self.emit_dirty_bit_op(&mut fx.c, l_id, 0); }
         }
-        fx.c.call(self.fn_indices["vex_reactive_eval"]); fx.c.end();
-        Ok(FuncDef { name: "vex_reactive_init".into(), ty: FuncType { params: vec![], results: vec![] }, param_names: vec![], locals: fx.locals, body: fx.c.bytes, export_name: None })
+        fx.c.call(self.fn_indices["vuro_reactive_eval"]); fx.c.end();
+        Ok(FuncDef { name: "vuro_reactive_init".into(), ty: FuncType { params: vec![], results: vec![] }, param_names: vec![], locals: fx.locals, body: fx.c.bytes, export_name: None })
     }
 
     fn emit_signal_setter(&self, node: &ReactiveCsrNode) -> FuncDef {
         let vt = hir_ty_to_wasm(&node.ty).unwrap_or(ValType::I32);
         let mut c = CodeBuf::new();
-        c.call(self.fn_indices["vex_reactive_init"]);
+        c.call(self.fn_indices["vuro_reactive_init"]);
         c.local_get(0); c.global_set(self.g_rx_vals[&node.name]);
-        c.i32_const(node.id as i32); c.call(self.fn_indices["vex_reactive_propagate"]); c.call(self.fn_indices["vex_reactive_eval"]); c.end();
-        let name = format!("vex_set_signal_{}", node.name);
+        c.i32_const(node.id as i32); c.call(self.fn_indices["vuro_reactive_propagate"]); c.call(self.fn_indices["vuro_reactive_eval"]); c.end();
+        let name = format!("vuro_set_signal_{}", node.name);
         FuncDef { name: name.clone(), ty: FuncType { params: vec![vt], results: vec![] }, param_names: vec!["value".into()], locals: vec![], body: c.bytes, export_name: Some(name) }
     }
 
     fn emit_reactive_getter(&self, node: &ReactiveCsrNode, is_signal: bool) -> FuncDef {
         let vt = hir_ty_to_wasm(&node.ty).unwrap_or(ValType::I32);
         let mut c = CodeBuf::new();
-        c.call(self.fn_indices["vex_reactive_init"]); c.global_get(self.g_rx_vals[&node.name]); c.end();
-        let name = format!("vex_get_{}_{}", if is_signal { "signal" } else { "derived" }, node.name);
+        c.call(self.fn_indices["vuro_reactive_init"]); c.global_get(self.g_rx_vals[&node.name]); c.end();
+        let name = format!("vuro_get_{}_{}", if is_signal { "signal" } else { "derived" }, node.name);
         FuncDef { name: name.clone(), ty: FuncType { params: vec![], results: vec![vt] }, param_names: vec![], locals: vec![], body: c.bytes, export_name: Some(name) }
     }
 
@@ -597,7 +597,7 @@ impl<'a> WasmCompiler<'a> {
             fx.saved_sp_local = Some(sp);
             fx.c.global_get(self.g_sp); fx.c.local_set(sp);
         }
-        if !self.hir.reactive_csr.nodes.is_empty() { fx.c.call(self.fn_indices["vex_reactive_init"]); }
+        if !self.hir.reactive_csr.nodes.is_empty() { fx.c.call(self.fn_indices["vuro_reactive_init"]); }
         for st in &f.body { fx.emit_stmt(st)?; }
         if !matches!(f.body.last(), Some(HirV12Stmt::Return(_))) {
             if let Some(sp) = fx.saved_sp_local { fx.c.local_get(sp); fx.c.global_set(self.g_sp); }
@@ -676,8 +676,8 @@ impl<'a, 'b> FnEmitter<'a, 'b> {
                     "shl_masked" | "shr_masked" | "min_pure" | "max_pure" | "sqrt_pure" | "abs_pure" =>
                         args.first().map(|(_, a)| self.infer_ty(a, expected)).unwrap_or_else(|| expected.cloned().unwrap_or(HirV12Type::Scalar(ScalarType::F32))),
                     _ => {
-                        if let Some(sn) = callee.strip_prefix("vex_table_new_") { if let Some(t) = self.comp.soa_by_name.get(sn) { return HirV12Type::SoaTable { struct_name: sn.into(), soa_id: t.id }; } }
-                        if let Some(sc) = callee.strip_prefix("vex_buf_new_").and_then(parse_scalar_name) { return HirV12Type::Buffer(Box::new(HirV12Type::Scalar(sc))); }
+                        if let Some(sn) = callee.strip_prefix("vuro_table_new_") { if let Some(t) = self.comp.soa_by_name.get(sn) { return HirV12Type::SoaTable { struct_name: sn.into(), soa_id: t.id }; } }
+                        if let Some(sc) = callee.strip_prefix("vuro_buf_new_").and_then(parse_scalar_name) { return HirV12Type::Buffer(Box::new(HirV12Type::Scalar(sc))); }
                         self.comp.fn_map.get(callee).map(|f| f.ret_ty.clone()).or_else(|| self.comp.extern_fns.get(callee).map(|(_, r)| r.clone())).unwrap_or_else(|| expected.cloned().unwrap_or(HirV12Type::Void))
                     }
                 }
@@ -874,7 +874,7 @@ impl<'a, 'b> FnEmitter<'a, 'b> {
                 if op == AssignOp::Assign { self.emit_expr(rhs, Some(&node.ty))?; }
                 else { self.c.global_get(gv); self.emit_expr(rhs, Some(&node.ty))?; self.emit_assign_binop(op, &node.ty)?; }
                 self.c.global_set(gv);
-                self.c.i32_const(node.id as i32); self.c.call(self.comp.fn_indices["vex_reactive_propagate"]); self.c.call(self.comp.fn_indices["vex_reactive_eval"]);
+                self.c.i32_const(node.id as i32); self.c.call(self.comp.fn_indices["vuro_reactive_propagate"]); self.c.call(self.comp.fn_indices["vuro_reactive_eval"]);
                 return Ok(());
             }
             if let Some(v) = self.lookup_var(rn) {
@@ -1222,7 +1222,7 @@ impl<'a, 'b> FnEmitter<'a, 'b> {
                 self.c.else_(); self.c.i32_const(0); self.c.end();
                 return Ok(());
             }
-            self.emit_promote_to_f64(src_sc); self.c.call(self.comp.fn_indices["__vex_u8_clamp_f64"]); return Ok(());
+            self.emit_promote_to_f64(src_sc); self.c.call(self.comp.fn_indices["__vuro_u8_clamp_f64"]); return Ok(());
         }
         if (callee == "to_u32_wrap" || callee == "to_i32_wrap") && src_sc.is_float() {
             if src_sc == ScalarType::F32 {
@@ -1230,10 +1230,10 @@ impl<'a, 'b> FnEmitter<'a, 'b> {
                 self.c.local_tee(lx); self.c.f32_const(-2_147_483_648.0); self.c.f32_ge();
                 self.c.local_get(lx); self.c.f32_const(2_147_483_648.0); self.c.f32_lt(); self.c.i32_and();
                 self.c.if_(BlockType::Val(ValType::I32)); self.c.local_get(lx); self.c.i32_trunc_f32_s();
-                self.c.else_(); self.c.local_get(lx); self.c.f64_promote_f32(); self.c.call(self.comp.fn_indices["__vex_to_u32_wrap_f64"]); self.c.end();
+                self.c.else_(); self.c.local_get(lx); self.c.f64_promote_f32(); self.c.call(self.comp.fn_indices["__vuro_to_u32_wrap_f64"]); self.c.end();
                 return Ok(());
             }
-            self.emit_promote_to_f64(src_sc); self.c.call(self.comp.fn_indices["__vex_to_u32_wrap_f64"]); return Ok(());
+            self.emit_promote_to_f64(src_sc); self.c.call(self.comp.fn_indices["__vuro_to_u32_wrap_f64"]); return Ok(());
         }
         match (scalar_val_type(src_sc), scalar_val_type(dst)) {
             (ValType::I64, ValType::I32) => self.c.i32_wrap_i64(),
@@ -1342,7 +1342,7 @@ impl<'a, 'b> FnEmitter<'a, 'b> {
                     }
                 }
             }
-            let exp_arg = if callee.starts_with("vex_table_new_") || callee.starts_with("vex_buf_new_") { Some(HirV12Type::Scalar(ScalarType::U64)) } else { ps.map(|p| p.ty.clone()) };
+            let exp_arg = if callee.starts_with("vuro_table_new_") || callee.starts_with("vuro_buf_new_") { Some(HirV12Type::Scalar(ScalarType::U64)) } else { ps.map(|p| p.ty.clone()) };
             self.emit_expr(ae, exp_arg.as_ref())?;
         }
         self.c.call(fidx);
@@ -1360,7 +1360,7 @@ impl<'a, 'b> FnEmitter<'a, 'b> {
             if let Some(&node) = self.comp.reactives_by_name.get(rn) {
                 if node.is_signal && method == "set" && !args.is_empty() {
                     self.emit_expr(&args[0].1, Some(&node.ty))?; self.c.global_set(self.comp.g_rx_vals[&node.name]);
-                    self.c.i32_const(node.id as i32); self.c.call(self.comp.fn_indices["vex_reactive_propagate"]); self.c.call(self.comp.fn_indices["vex_reactive_eval"]);
+                    self.c.i32_const(node.id as i32); self.c.call(self.comp.fn_indices["vuro_reactive_propagate"]); self.c.call(self.comp.fn_indices["vuro_reactive_eval"]);
                     return Ok(());
                 }
             }
@@ -1377,7 +1377,7 @@ impl<'a, 'b> FnEmitter<'a, 'b> {
             (HirV12Type::Buffer(_) | HirV12Type::Slice(_), "len") => { self.emit_expr(receiver, None)?; self.c.i32_load(4); self.c.i64_extend_i32_u(); }
             (HirV12Type::SoaTable { struct_name, soa_id }, "push") => {
                 let tbl = self.comp.soa_by_id.get(&soa_id).or_else(|| self.comp.soa_by_name.get(&struct_name)).copied().ok_or_else(|| format!("unknown SoA '{struct_name}'"))?;
-                let push_idx = self.comp.fn_indices[&format!("__vex_soa_{struct_name}_push")];
+                let push_idx = self.comp.fn_indices[&format!("__vuro_soa_{struct_name}_push")];
                 self.emit_expr(receiver, None)?;
                 if let HirV12Expr::StructInit { fields, .. } = &args[0].1 {
                     for col in &tbl.columns {

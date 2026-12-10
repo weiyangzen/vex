@@ -201,7 +201,7 @@ impl<'a> ResolveCtx<'a> {
             TypeExprKind::Named(p) => match self.resolve_struct(p) {
                 Some(sid) => self.types.intern(TypeKind::Struct(sid)),
                 None => {
-                    diags.push(Diagnostic::err("VEX3003", p.span, format!("unknown type `{}`", self.interner.format_path(&p.segments)), "vex_spec_v1#types"));
+                    diags.push(Diagnostic::err("VURO3003", p.span, format!("unknown type `{}`", self.interner.format_path(&p.segments)), "vuro_spec_v1#types"));
                     TypeId::ERROR
                 }
             },
@@ -228,7 +228,7 @@ pub fn build_workspace_env(
         let mut s_map = HashMap::with_capacity(ast.structs.len());
         for sd in &ast.structs {
             if s_map.contains_key(&sd.name) {
-                diags.push(Diagnostic::err("VEX3005", sd.name_span, format!("duplicate struct `{}`", interner.resolve(sd.name)), "vex_spec_v1#types"));
+                diags.push(Diagnostic::err("VURO3005", sd.name_span, format!("duplicate struct `{}`", interner.resolve(sd.name)), "vuro_spec_v1#types"));
                 continue;
             }
             let sid = StructId(structs.len() as u32);
@@ -239,7 +239,7 @@ pub fn build_workspace_env(
         let mut f_map = HashMap::with_capacity(ast.functions.len());
         for fd in &ast.functions {
             if f_map.contains_key(&fd.name) {
-                diags.push(Diagnostic::err("VEX3005", fd.name_span, format!("duplicate function `{}`", interner.resolve(fd.name)), "vex_spec_v1#functions"));
+                diags.push(Diagnostic::err("VURO3005", fd.name_span, format!("duplicate function `{}`", interner.resolve(fd.name)), "vuro_spec_v1#functions"));
                 continue;
             }
             let fid = FnId(functions.len() as u32);
@@ -257,7 +257,7 @@ pub fn build_workspace_env(
             let mut fields = Vec::with_capacity(sd.fields.len());
             for f in &sd.fields {
                 if !seen.insert(f.name) {
-                    diags.push(Diagnostic::err("VEX3005", f.name_span, format!("duplicate field `{}` in `{}`", interner.resolve(f.name), interner.resolve(sd.name)), "vex_spec_v1#types"));
+                    diags.push(Diagnostic::err("VURO3005", f.name_span, format!("duplicate field `{}` in `{}`", interner.resolve(f.name), interner.resolve(sd.name)), "vuro_spec_v1#types"));
                     continue;
                 }
                 fields.push(TypedField { name: f.name, ty: rctx.resolve_type(&f.ty, &mut diags), offset: 0, span: f.span });
@@ -309,7 +309,7 @@ fn compute_struct_layout(idx: usize, structs: &mut [StructInfo], types: &TypePoo
     if state[idx] == 1 {
         let s = &structs[idx];
         diags.push(
-            Diagnostic::err("VEX3005", s.span, format!("struct `{}` recursively contains itself by value; use `Pool<T>`/`Handle<T>`", interner.resolve(s.name)), "vex_spec_v1#types")
+            Diagnostic::err("VURO3005", s.span, format!("struct `{}` recursively contains itself by value; use `Pool<T>`/`Handle<T>`", interner.resolve(s.name)), "vuro_spec_v1#types")
                 .with_fix(FixHint::note("Replace recursive field with `Handle<T>` stored in a `Pool<T>`.", Confidence::Placeholders, Some("struct Node { val: i64, next: Handle<Node> }"))),
         );
         return;
@@ -374,12 +374,12 @@ fn check_table_flatness(ty: TypeId, span: Span, types: &TypePool, structs: &[Str
         TypeKind::Table(inner) => match types.get(inner) {
             TypeKind::Struct(sid) if !structs[sid.0 as usize].is_flat => {
                 diags.push(
-                    Diagnostic::err("VEX7001", span, format!("`Table<{}>` requires a flat struct of primitives or `Handle<T>` fields", snames[sid.0 as usize]), "vex_spec_v1#types")
+                    Diagnostic::err("VURO7001", span, format!("`Table<{}>` requires a flat struct of primitives or `Handle<T>` fields", snames[sid.0 as usize]), "vuro_spec_v1#types")
                         .with_fix(FixHint::note("Keep only primitive and `Handle<T>` fields in structs stored inside `Table<T>`.", Confidence::Placeholders, Some("struct Body { x: f64, y: f64, mass: f64 }"))),
                 );
             }
             TypeKind::Struct(_) | TypeKind::Error => {}
-            _ => diags.push(Diagnostic::err("VEX7001", span, format!("`Table<{}>` element type must be a flat value `struct`", types.format_type(inner, snames)), "vex_spec_v1#types")),
+            _ => diags.push(Diagnostic::err("VURO7001", span, format!("`Table<{}>` element type must be a flat value `struct`", types.format_type(inner, snames)), "vuro_spec_v1#types")),
         },
         TypeKind::Pool(i) | TypeKind::Handle(i) | TypeKind::Slice(i) | TypeKind::Option(i) => {
             check_table_flatness(i, span, types, structs, snames, diags);
@@ -475,7 +475,7 @@ impl<'a> ModuleChecker<'a> {
         };
         for p in &sig.params {
             if fs.lookup(p.name).is_some() {
-                self.err("VEX3005", p.span, format!("duplicate parameter `{}`", self.sym(p.name)), "vex_spec_v1#functions");
+                self.err("VURO3005", p.span, format!("duplicate parameter `{}`", self.sym(p.name)), "vuro_spec_v1#functions");
             } else {
                 fs.declare(p.name, p.ty, false, p.is_inout, false, p.span);
             }
@@ -485,10 +485,10 @@ impl<'a> ModuleChecker<'a> {
             let ty = self.check_expr(&mut fs, &pre.expr, Some(TypeId::BOOL));
             fs.eff_stack.pop();
             if ty != TypeId::BOOL && ty != TypeId::ERROR {
-                self.err("VEX6002", pre.expr.span, format!("`pre(...)` must evaluate to `bool`, found `{}`", self.fmt_ty(ty)), "vex_spec_v1#functions");
+                self.err("VURO6002", pre.expr.span, format!("`pre(...)` must evaluate to `bool`, found `{}`", self.fmt_ty(ty)), "vuro_spec_v1#functions");
             } else if matches!(pre.expr.kind, ExprKind::BoolLit(false)) {
                 self.diags.push(
-                    Diagnostic::err("VEX6003", pre.span, format!("`pre(false)` on `{}` is statically unsatisfiable", self.sym(fd.name)), "vex_spec_v1#functions")
+                    Diagnostic::err("VURO6003", pre.span, format!("`pre(false)` on `{}` is statically unsatisfiable", self.sym(fd.name)), "vuro_spec_v1#functions")
                         .with_counterexample(Counterexample { kind: CounterexampleKind::Precondition, violated_contract: "false".into(), inputs: Vec::new(), trace: vec![format!("enter {}", self.sym(fd.name))], observed: "precondition statically false".into() }),
                 );
             }
@@ -501,10 +501,10 @@ impl<'a> ModuleChecker<'a> {
             fs.eff_stack.pop();
             fs.pop_scope();
             if ty != TypeId::BOOL && ty != TypeId::ERROR {
-                self.err("VEX6002", post.expr.span, format!("`post(...)` must evaluate to `bool`, found `{}`", self.fmt_ty(ty)), "vex_spec_v1#functions");
+                self.err("VURO6002", post.expr.span, format!("`post(...)` must evaluate to `bool`, found `{}`", self.fmt_ty(ty)), "vuro_spec_v1#functions");
             } else if matches!(post.expr.kind, ExprKind::BoolLit(false)) {
                 self.diags.push(
-                    Diagnostic::err("VEX6003", post.span, format!("`post({} -> false)` on `{}` is statically violated", self.sym(post.ret_bind), self.sym(fd.name)), "vex_spec_v1#functions")
+                    Diagnostic::err("VURO6003", post.span, format!("`post({} -> false)` on `{}` is statically violated", self.sym(post.ret_bind), self.sym(fd.name)), "vuro_spec_v1#functions")
                         .with_counterexample(Counterexample { kind: CounterexampleKind::Postcondition, violated_contract: "false".into(), inputs: vec![CounterexampleBinding::new(self.sym(post.ret_bind), self.fmt_ty(sig.ret_type), "<any>")], trace: vec![format!("exit {}", self.sym(fd.name))], observed: "postcondition statically false".into() }),
                 );
             }
@@ -512,7 +512,7 @@ impl<'a> ModuleChecker<'a> {
 
         self.check_block(&mut fs, &fd.body);
         if sig.ret_type != TypeId::VOID && sig.ret_type != TypeId::ERROR && !block_returns(&fd.body) {
-            self.err("VEX3004", fd.name_span, format!("function `{}` returns `{}` but not all paths return a value", self.sym(fd.name), self.fmt_ty(sig.ret_type)), "vex_spec_v1#statements");
+            self.err("VURO3004", fd.name_span, format!("function `{}` returns `{}` but not all paths return a value", self.sym(fd.name), self.fmt_ty(sig.ret_type)), "vuro_spec_v1#statements");
         }
         fs.callees.sort_unstable();
         fs.callees.dedup();
@@ -533,7 +533,7 @@ impl<'a> ModuleChecker<'a> {
                 let ity = self.check_expr(fs, init, Some(dty));
                 self.expect_ty(ity, dty, init.span, "let initializer");
                 if fs.lookup(*name).is_some() {
-                    self.err("VEX3005", *name_span, format!("cannot shadow existing binding `{}`", self.sym(*name)), "vex_spec_v1#statements");
+                    self.err("VURO3005", *name_span, format!("cannot shadow existing binding `{}`", self.sym(*name)), "vuro_spec_v1#statements");
                 } else {
                     fs.declare(*name, dty, *is_mut, false, false, *name_span);
                 }
@@ -544,18 +544,18 @@ impl<'a> ModuleChecker<'a> {
                     if !is_mut {
                         let r = &fs.locals[place.root.0 as usize];
                         self.diags.push(
-                            Diagnostic::err("VEX4002", target.span, format!("cannot assign to immutable binding `{}`", place.format(&self.env.interner)), "vex_spec_v1#statements")
+                            Diagnostic::err("VURO4002", target.span, format!("cannot assign to immutable binding `{}`", place.format(&self.env.interner)), "vuro_spec_v1#statements")
                                 .with_fix(FixHint::note(format!("Declare `{}` as `let mut` or `inout`.", self.sym(r.name)), Confidence::MaybeIncorrect, Some("let mut x: f64 = 0.0;")))
                                 .with_related(r.decl_span, "binding declared immutable here"),
                         );
                     }
                     self.check_update_write_isolation(fs, &place, target.span);
                 } else {
-                    self.err("VEX4002", target.span, "assignment target must be a mutable place", "vex_spec_v1#statements");
+                    self.err("VURO4002", target.span, "assignment target must be a mutable place", "vuro_spec_v1#statements");
                 }
                 let vty = self.check_expr(fs, value, Some(tty));
                 if *op != AssignOp::Eq && tty != TypeId::ERROR && !tty.is_numeric() {
-                    self.err("VEX3006", *span, format!("compound assignment requires numeric type, found `{}`", self.fmt_ty(tty)), "vex_spec_v1#statements");
+                    self.err("VURO3006", *span, format!("compound assignment requires numeric type, found `{}`", self.fmt_ty(tty)), "vuro_spec_v1#statements");
                 }
                 self.expect_ty(vty, tty, value.span, "assignment value");
             }
@@ -563,7 +563,7 @@ impl<'a> ModuleChecker<'a> {
             Stmt::If { cond, then_block, else_branch, .. } => {
                 let cty = self.check_expr(fs, cond, Some(TypeId::BOOL));
                 if cty != TypeId::BOOL && cty != TypeId::ERROR {
-                    self.err("VEX3002", cond.span, format!("`if` condition must be `bool`, found `{}`", self.fmt_ty(cty)), "vex_spec_v1#statements");
+                    self.err("VURO3002", cond.span, format!("`if` condition must be `bool`, found `{}`", self.fmt_ty(cty)), "vuro_spec_v1#statements");
                 }
                 self.check_block(fs, then_block);
                 if let Some(eb) = else_branch {
@@ -573,14 +573,14 @@ impl<'a> ModuleChecker<'a> {
             Stmt::While { cond, body, .. } => {
                 let cty = self.check_expr(fs, cond, Some(TypeId::BOOL));
                 if cty != TypeId::BOOL && cty != TypeId::ERROR {
-                    self.err("VEX3002", cond.span, format!("`while` condition must be `bool`, found `{}`", self.fmt_ty(cty)), "vex_spec_v1#statements");
+                    self.err("VURO3002", cond.span, format!("`while` condition must be `bool`, found `{}`", self.fmt_ty(cty)), "vuro_spec_v1#statements");
                 }
                 self.check_block(fs, body);
             }
             Stmt::For { var, var_span, start, end, body, .. } => {
                 let (sty, ety) = self.check_pair(fs, start, end, None);
                 if sty != TypeId::ERROR && !sty.is_int() {
-                    self.err("VEX3001", start.span, format!("`for` range start must be integer, found `{}`", self.fmt_ty(sty)), "vex_spec_v1#statements");
+                    self.err("VURO3001", start.span, format!("`for` range start must be integer, found `{}`", self.fmt_ty(sty)), "vuro_spec_v1#statements");
                 }
                 self.expect_ty(ety, sty, end.span, "`for` range end");
                 fs.push_scope();
@@ -594,7 +594,7 @@ impl<'a> ModuleChecker<'a> {
                     TypeKind::Option(t) => t,
                     TypeKind::Error => TypeId::ERROR,
                     _ => {
-                        self.err("VEX3001", scrutinee.span, format!("`match` scrutinee must be `Option<T>`, found `{}`", self.fmt_ty(sty)), "vex_spec_v1#statements");
+                        self.err("VURO3001", scrutinee.span, format!("`match` scrutinee must be `Option<T>`, found `{}`", self.fmt_ty(sty)), "vuro_spec_v1#statements");
                         TypeId::ERROR
                     }
                 };
@@ -607,7 +607,7 @@ impl<'a> ModuleChecker<'a> {
             Stmt::Return { value, span } => match value {
                 Some(e) => { let t = self.check_expr(fs, e, Some(fs.ret_type)); self.expect_ty(t, fs.ret_type, e.span, "return value"); }
                 None if fs.ret_type != TypeId::VOID && fs.ret_type != TypeId::ERROR => {
-                    self.err("VEX3001", *span, format!("missing return value; expected `{}`", self.fmt_ty(fs.ret_type)), "vex_spec_v1#statements");
+                    self.err("VURO3001", *span, format!("missing return value; expected `{}`", self.fmt_ty(fs.ret_type)), "vuro_spec_v1#statements");
                 }
                 None => {}
             },
@@ -627,7 +627,7 @@ impl<'a> ModuleChecker<'a> {
             }
             ExprKind::None => match expected {
                 Some(e) if matches!(self.env.types.get(e), TypeKind::Option(_)) => e,
-                _ => { self.err("VEX3001", expr.span, "cannot infer type for `none` without `Option<T>` annotation", "vex_spec_v1#types"); TypeId::ERROR }
+                _ => { self.err("VURO3001", expr.span, "cannot infer type for `none` without `Option<T>` annotation", "vuro_spec_v1#types"); TypeId::ERROR }
             },
             ExprKind::Path(p) => {
                 if p.segments.len() == 1 {
@@ -638,14 +638,14 @@ impl<'a> ModuleChecker<'a> {
                         self.expr_resolutions[expr.id.0 as usize] = Resolution::Fn(fid);
                         self.env.functions[fid.0 as usize].ret_type
                     } else {
-                        self.err("VEX3003", p.span, format!("unresolved symbol `{}`", self.env.interner.format_path(&p.segments)), "vex_spec_v1#types");
+                        self.err("VURO3003", p.span, format!("unresolved symbol `{}`", self.env.interner.format_path(&p.segments)), "vuro_spec_v1#types");
                         TypeId::ERROR
                     }
                 } else if let Some(fid) = self.rctx().resolve_fn(p) {
                     self.expr_resolutions[expr.id.0 as usize] = Resolution::Fn(fid);
                     self.env.functions[fid.0 as usize].ret_type
                 } else {
-                    self.err("VEX3003", p.span, format!("unresolved qualified symbol `{}`", self.env.interner.format_path(&p.segments)), "vex_spec_v1#modules");
+                    self.err("VURO3003", p.span, format!("unresolved qualified symbol `{}`", self.env.interner.format_path(&p.segments)), "vuro_spec_v1#modules");
                     TypeId::ERROR
                 }
             }
@@ -654,9 +654,9 @@ impl<'a> ModuleChecker<'a> {
                 let oty = self.check_expr(fs, operand, if *op == UnaryOp::Not { Some(TypeId::BOOL) } else { expected });
                 if oty == TypeId::ERROR { TypeId::ERROR } else {
                     match op {
-                        UnaryOp::Not => { if oty != TypeId::BOOL { self.err("VEX3006", expr.span, format!("`!` requires `bool`, found `{}`", self.fmt_ty(oty)), "vex_spec_v1#types"); } TypeId::BOOL }
-                        UnaryOp::Neg => { if !oty.is_signed_int() && !oty.is_float() { self.err("VEX3006", expr.span, format!("unary `-` requires signed int/float, found `{}`", self.fmt_ty(oty)), "vex_spec_v1#types"); } oty }
-                        UnaryOp::BitNot => { if !oty.is_int() { self.err("VEX3006", expr.span, format!("`~` requires integer, found `{}`", self.fmt_ty(oty)), "vex_spec_v1#types"); } oty }
+                        UnaryOp::Not => { if oty != TypeId::BOOL { self.err("VURO3006", expr.span, format!("`!` requires `bool`, found `{}`", self.fmt_ty(oty)), "vuro_spec_v1#types"); } TypeId::BOOL }
+                        UnaryOp::Neg => { if !oty.is_signed_int() && !oty.is_float() { self.err("VURO3006", expr.span, format!("unary `-` requires signed int/float, found `{}`", self.fmt_ty(oty)), "vuro_spec_v1#types"); } oty }
+                        UnaryOp::BitNot => { if !oty.is_int() { self.err("VURO3006", expr.span, format!("`~` requires integer, found `{}`", self.fmt_ty(oty)), "vuro_spec_v1#types"); } oty }
                     }
                 }
             }
@@ -666,12 +666,12 @@ impl<'a> ModuleChecker<'a> {
                 let bty = self.check_expr(fs, base, None);
                 let ity = self.check_expr(fs, index, Some(TypeId::U64));
                 if ity != TypeId::ERROR && !ity.is_int() {
-                    self.err("VEX3001", index.span, format!("index must be integer, found `{}`", self.fmt_ty(ity)), "vex_spec_v1#types");
+                    self.err("VURO3001", index.span, format!("index must be integer, found `{}`", self.fmt_ty(ity)), "vuro_spec_v1#types");
                 }
                 match self.env.types.get(bty) {
                     TypeKind::Slice(e) | TypeKind::Table(e) => e,
                     TypeKind::Error => TypeId::ERROR,
-                    _ => { self.err("VEX3006", expr.span, format!("type `{}` does not support indexing", self.fmt_ty(bty)), "vex_spec_v1#types"); TypeId::ERROR }
+                    _ => { self.err("VURO3006", expr.span, format!("type `{}` does not support indexing", self.fmt_ty(bty)), "vuro_spec_v1#types"); TypeId::ERROR }
                 }
             }
             ExprKind::Call { callee, args } => self.check_call(fs, expr.id, callee, args, expr.span),
@@ -685,7 +685,7 @@ impl<'a> ModuleChecker<'a> {
 
     fn check_struct_lit(&mut self, fs: &mut FnState, eid: ExprId, path: &ModulePath, fields: &[(SymId, Span, Expr)], span: Span) -> TypeId {
         let Some(sid) = self.rctx().resolve_struct(path) else {
-            self.err("VEX3003", path.span, format!("unknown struct `{}`", self.env.interner.format_path(&path.segments)), "vex_spec_v1#types");
+            self.err("VURO3003", path.span, format!("unknown struct `{}`", self.env.interner.format_path(&path.segments)), "vuro_spec_v1#types");
             for (_, _, v) in fields { let _ = self.check_expr(fs, v, None); }
             return TypeId::ERROR;
         };
@@ -694,19 +694,19 @@ impl<'a> ModuleChecker<'a> {
         let mut seen = HashSet::with_capacity(fields.len());
         for (fname, fspan, fval) in fields {
             if !seen.insert(*fname) {
-                self.err("VEX3005", *fspan, format!("duplicate field `{}` in `{}`", self.sym(*fname), self.sym(sinfo.name)), "vex_spec_v1#types");
+                self.err("VURO3005", *fspan, format!("duplicate field `{}` in `{}`", self.sym(*fname), self.sym(sinfo.name)), "vuro_spec_v1#types");
             }
             if let Some(tf) = sinfo.find_field(*fname) {
                 let vt = self.check_expr(fs, fval, Some(tf.ty));
                 self.expect_ty(vt, tf.ty, fval.span, "struct field initializer");
             } else {
                 let _ = self.check_expr(fs, fval, None);
-                self.err("VEX3003", *fspan, format!("struct `{}` has no field `{}`", self.sym(sinfo.name), self.sym(*fname)), "vex_spec_v1#types");
+                self.err("VURO3003", *fspan, format!("struct `{}` has no field `{}`", self.sym(sinfo.name), self.sym(*fname)), "vuro_spec_v1#types");
             }
         }
         for req in &sinfo.fields {
             if !seen.contains(&req.name) {
-                self.err("VEX3005", span, format!("missing field `{}` in struct literal `{}`", self.sym(req.name), self.sym(sinfo.name)), "vex_spec_v1#types");
+                self.err("VURO3005", span, format!("missing field `{}` in struct literal `{}`", self.sym(req.name), self.sym(sinfo.name)), "vuro_spec_v1#types");
             }
         }
         self.env.types.intern(TypeKind::Struct(sid))
@@ -720,7 +720,7 @@ impl<'a> ModuleChecker<'a> {
                 if let Some(tf) = sinfo.find_field(field) { tf.ty } else {
                     let avail: Vec<&str> = sinfo.fields.iter().map(|f| self.sym(f.name)).collect();
                     self.diags.push(
-                        Diagnostic::err("VEX3003", field_span, format!("struct `{}` has no field `{}`", self.sym(sinfo.name), self.sym(field)), "vex_spec_v1#types")
+                        Diagnostic::err("VURO3003", field_span, format!("struct `{}` has no field `{}`", self.sym(sinfo.name), self.sym(field)), "vuro_spec_v1#types")
                             .with_fix(FixHint::note(format!("Available fields on `{}`: {}", self.sym(sinfo.name), avail.join(", ")), Confidence::Placeholders, None)),
                     );
                     TypeId::ERROR
@@ -728,7 +728,7 @@ impl<'a> ModuleChecker<'a> {
             }
             TypeKind::Error => TypeId::ERROR,
             _ => {
-                self.err("VEX3003", field_span, format!("cannot access field `{}` on non-struct `{}`", self.sym(field), self.fmt_ty(bty)), "vex_spec_v1#types");
+                self.err("VURO3003", field_span, format!("cannot access field `{}` on non-struct `{}`", self.sym(field), self.fmt_ty(bty)), "vuro_spec_v1#types");
                 TypeId::ERROR
             }
         }
@@ -751,14 +751,14 @@ impl<'a> ModuleChecker<'a> {
             BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
                 let (lt, rt) = self.check_pair(fs, lhs, rhs, None);
                 if lt != TypeId::ERROR && !lt.is_numeric() {
-                    self.err("VEX3006", span, format!("relational operator requires numeric operands, found `{}`", self.fmt_ty(lt)), "vex_spec_v1#types");
+                    self.err("VURO3006", span, format!("relational operator requires numeric operands, found `{}`", self.fmt_ty(lt)), "vuro_spec_v1#types");
                 } else { self.expect_ty(rt, lt, rhs.span, "relational comparison"); }
                 TypeId::BOOL
             }
             BinOp::BitOr | BinOp::BitXor | BinOp::BitAnd | BinOp::Shl | BinOp::Shr | BinOp::Mod => {
                 let (lt, rt) = self.check_pair(fs, lhs, rhs, expected);
                 if lt != TypeId::ERROR && !lt.is_int() {
-                    self.err("VEX3006", span, format!("integer operator requires integers, found `{}`", self.fmt_ty(lt)), "vex_spec_v1#types");
+                    self.err("VURO3006", span, format!("integer operator requires integers, found `{}`", self.fmt_ty(lt)), "vuro_spec_v1#types");
                     return TypeId::ERROR;
                 }
                 self.expect_ty(rt, lt, rhs.span, "integer operator");
@@ -767,7 +767,7 @@ impl<'a> ModuleChecker<'a> {
             BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div => {
                 let (lt, rt) = self.check_pair(fs, lhs, rhs, expected);
                 if lt != TypeId::ERROR && !lt.is_numeric() {
-                    self.err("VEX3006", span, format!("arithmetic requires numeric operands, found `{}`", self.fmt_ty(lt)), "vex_spec_v1#types");
+                    self.err("VURO3006", span, format!("arithmetic requires numeric operands, found `{}`", self.fmt_ty(lt)), "vuro_spec_v1#types");
                     return TypeId::ERROR;
                 }
                 self.expect_ty(rt, lt, rhs.span, "arithmetic operator");
@@ -791,7 +791,7 @@ impl<'a> ModuleChecker<'a> {
         let Some(fid) = fid else {
             let _ = self.check_expr(fs, callee, None);
             for a in args { let _ = self.check_expr(fs, &a.expr, None); }
-            self.err("VEX3003", callee.span, "callee is not a known function", "vex_spec_v1#functions");
+            self.err("VURO3003", callee.span, "callee is not a known function", "vuro_spec_v1#functions");
             return TypeId::ERROR;
         };
         self.expr_resolutions[callee.id.0 as usize] = Resolution::Fn(fid);
@@ -801,7 +801,7 @@ impl<'a> ModuleChecker<'a> {
         self.check_effect_call(fs, sig, span);
 
         if args.len() != sig.params.len() {
-            self.err("VEX3004", span, format!("function `{}` expects {} arg(s), found {}", self.sym(sig.name), sig.params.len(), args.len()), "vex_spec_v1#functions");
+            self.err("VURO3004", span, format!("function `{}` expects {} arg(s), found {}", self.sym(sig.name), sig.params.len(), args.len()), "vuro_spec_v1#functions");
         }
         let mut accesses: Vec<(usize, AccessMode, PlacePath)> = Vec::new();
         for (idx, arg) in args.iter().enumerate() {
@@ -811,11 +811,11 @@ impl<'a> ModuleChecker<'a> {
             self.expect_ty(aty, p.ty, arg.expr.span, "function argument");
             if p.is_inout && !arg.is_inout {
                 self.diags.push(
-                    Diagnostic::err("VEX4003", arg.span, format!("parameter `{}` of `{}` requires call-site `inout`", self.sym(p.name), self.sym(sig.name)), "vex_spec_v1#functions")
+                    Diagnostic::err("VURO4003", arg.span, format!("parameter `{}` of `{}` requires call-site `inout`", self.sym(p.name), self.sym(sig.name)), "vuro_spec_v1#functions")
                         .with_fix(FixHint::edit("Prefix argument with `inout`.", Confidence::MachineApplicable, arg.span.file_id, arg.span.start, arg.span.start, "inout ", Some("step_bodies(inout bodies, dt)"))),
                 );
             } else if !p.is_inout && arg.is_inout {
-                self.err("VEX4003", arg.span, format!("parameter `{}` of `{}` is immutable; remove `inout`", self.sym(p.name), self.sym(sig.name)), "vex_spec_v1#functions");
+                self.err("VURO4003", arg.span, format!("parameter `{}` of `{}` is immutable; remove `inout`", self.sym(p.name), self.sym(sig.name)), "vuro_spec_v1#functions");
             }
             if p.is_inout || arg.is_inout {
                 match self.extract_place(fs, &arg.expr) {
@@ -823,14 +823,14 @@ impl<'a> ModuleChecker<'a> {
                         if !is_mut {
                             let r = &fs.locals[place.root.0 as usize];
                             self.diags.push(
-                                Diagnostic::err("VEX4002", arg.expr.span, format!("cannot pass immutable `{}` as `inout`", place.format(&self.env.interner)), "vex_spec_v1#functions")
+                                Diagnostic::err("VURO4002", arg.expr.span, format!("cannot pass immutable `{}` as `inout`", place.format(&self.env.interner)), "vuro_spec_v1#functions")
                                     .with_related(r.decl_span, "binding declared immutable here"),
                             );
                         }
                         self.check_update_write_isolation(fs, &place, arg.expr.span);
                         accesses.push((idx, AccessMode::Inout, place));
                     }
-                    None => self.err("VEX4004", arg.expr.span, "`inout` argument must be a mutable place", "vex_spec_v1#functions"),
+                    None => self.err("VURO4004", arg.expr.span, "`inout` argument must be a mutable place", "vuro_spec_v1#functions"),
                 }
             } else {
                 let mut reads = Vec::new();
@@ -847,7 +847,7 @@ impl<'a> ModuleChecker<'a> {
         let mname = self.sym(method);
         let check_arity = |this: &mut Self, label: &str, want: usize| {
             if args.len() != want {
-                this.err("VEX3004", span, format!("`{}` expects {} arg(s), found {}", label, want, args.len()), "vex_spec_v1#pool");
+                this.err("VURO3004", span, format!("`{}` expects {} arg(s), found {}", label, want, args.len()), "vuro_spec_v1#pool");
             }
         };
         match (self.env.types.get(rty), mname) {
@@ -910,7 +910,7 @@ impl<'a> ModuleChecker<'a> {
             (TypeKind::Error, _) => { for a in args { let _ = self.check_expr(fs, &a.expr, None); } TypeId::ERROR }
             _ => {
                 for a in args { let _ = self.check_expr(fs, &a.expr, None); }
-                self.err("VEX3003", mspan, format!("unknown method `{}` on `{}`", mname, self.fmt_ty(rty)), "vex_spec_v1#types");
+                self.err("VURO3003", mspan, format!("unknown method `{}` on `{}`", mname, self.fmt_ty(rty)), "vuro_spec_v1#types");
                 TypeId::ERROR
             }
         }
@@ -925,7 +925,7 @@ impl<'a> ModuleChecker<'a> {
                 TypeKind::Stream(t) if allow_stream => Some(t),
                 TypeKind::Error => Some(TypeId::ERROR),
                 _ => {
-                    this.err("VEX3006", span, format!("`.{}` requires `Table<T>`/`TableView<T>`, found `{}`", name, this.fmt_ty(rty)), "vex_spec_v1#pipelines");
+                    this.err("VURO3006", span, format!("`.{}` requires `Table<T>`/`TableView<T>`, found `{}`", name, this.fmt_ty(rty)), "vuro_spec_v1#pipelines");
                     None
                 }
             }
@@ -941,7 +941,7 @@ impl<'a> ModuleChecker<'a> {
                 fs.eff_stack.pop();
                 fs.pop_scope();
                 if pt != TypeId::BOOL && pt != TypeId::ERROR {
-                    self.err("VEX3002", pred.span, format!("`.where` predicate must be `bool`, found `{}`", self.fmt_ty(pt)), "vex_spec_v1#pipelines");
+                    self.err("VURO3002", pred.span, format!("`.where` predicate must be `bool`, found `{}`", self.fmt_ty(pt)), "vuro_spec_v1#pipelines");
                 }
                 self.env.types.intern(TypeKind::TableView(row))
             }
@@ -975,7 +975,7 @@ impl<'a> ModuleChecker<'a> {
                 fs.eff_stack.pop();
                 fs.pop_scope();
                 if vt != TypeId::ERROR && !vt.is_numeric() {
-                    self.err("VEX3006", expr.span, format!("`.sum` requires numeric type, found `{}`", self.fmt_ty(vt)), "vex_spec_v1#pipelines");
+                    self.err("VURO3006", expr.span, format!("`.sum` requires numeric type, found `{}`", self.fmt_ty(vt)), "vuro_spec_v1#pipelines");
                     return TypeId::ERROR;
                 }
                 vt
@@ -992,7 +992,7 @@ impl<'a> ModuleChecker<'a> {
             EffectCtx::FnBody { fn_name, eff, span } if !Effect::le(callee.effect, eff) => {
                 let caller = self.sym(fn_name);
                 self.diags.push(
-                    Diagnostic::err("VEX5001", call_span, format!("effect({}) function `{}` cannot call effect({}) function `{}`", eff.as_str(), caller, callee.effect.as_str(), cname), "vex_spec_v1#effects")
+                    Diagnostic::err("VURO5001", call_span, format!("effect({}) function `{}` cannot call effect({}) function `{}`", eff.as_str(), caller, callee.effect.as_str(), cname), "vuro_spec_v1#effects")
                         .with_fix(FixHint::edit(format!("Change caller effect to `effect({})` or remove the call.", callee.effect.as_str()), Confidence::MaybeIncorrect, span.file_id, span.start, span.end, format!("effect({})", callee.effect.as_str()), None))
                         .with_counterexample(Counterexample::effect_violation("caller", caller, eff.meta(), cname, callee.effect.meta()))
                         .with_related(callee.effect_span, format!("callee declared `effect({})` here", callee.effect.as_str())),
@@ -1000,7 +1000,7 @@ impl<'a> ModuleChecker<'a> {
             }
             EffectCtx::Pipeline { stage, .. } if callee.effect != Effect::Pure => {
                 self.diags.push(
-                    Diagnostic::err("VEX5002", call_span, format!("`.{}` pipeline closure must be `effect(pure)` and cannot call `{}`", stage, cname), "vex_spec_v1#pipelines")
+                    Diagnostic::err("VURO5002", call_span, format!("`.{}` pipeline closure must be `effect(pure)` and cannot call `{}`", stage, cname), "vuro_spec_v1#pipelines")
                         .with_counterexample(Counterexample::effect_violation("pipeline_stage", &format!(".{}", stage), Effect::Pure.meta(), cname, callee.effect.meta()))
                         .with_related(callee.effect_span, format!("callee declared `effect({})` here", callee.effect.as_str())),
                 );
@@ -1008,7 +1008,7 @@ impl<'a> ModuleChecker<'a> {
             EffectCtx::Contract { is_pre } if callee.effect != Effect::Pure => {
                 let kind = if is_pre { "pre" } else { "post" };
                 self.diags.push(
-                    Diagnostic::err("VEX6001", call_span, format!("`{}(...)` contract must be `effect(pure)` and cannot call `{}`", kind, cname), "vex_spec_v1#functions")
+                    Diagnostic::err("VURO6001", call_span, format!("`{}(...)` contract must be `effect(pure)` and cannot call `{}`", kind, cname), "vuro_spec_v1#functions")
                         .with_counterexample(Counterexample::effect_violation("contract", kind, Effect::Pure.meta(), cname, callee.effect.meta())),
                 );
             }
@@ -1020,7 +1020,7 @@ impl<'a> ModuleChecker<'a> {
         if let Some((row_local, min_local)) = fs.update_guard() {
             if place.root != row_local && place.root.0 < min_local {
                 let rname = self.sym(fs.locals[row_local.0 as usize].name);
-                self.err("VEX5003", span, format!("`.update` closure cannot mutate outer binding `{}`; writes must stay within row `{}`", place.format(&self.env.interner), rname), "vex_spec_v1#pipelines");
+                self.err("VURO5003", span, format!("`.update` closure cannot mutate outer binding `{}`; writes must stay within row `{}`", place.format(&self.env.interner), rname), "vuro_spec_v1#pipelines");
             }
         }
     }
@@ -1034,7 +1034,7 @@ impl<'a> ModuleChecker<'a> {
                     let (ls, rs) = (pi.format(&self.env.interner), pj.format(&self.env.interner));
                     let (m1, m2) = (if *mi == AccessMode::Inout { "inout" } else { "let" }, if *mj == AccessMode::Inout { "inout" } else { "let" });
                     self.diags.push(
-                        Diagnostic::err("VEX4001", pj.span, format!("overlapping MVS access in `{}`: arg {} ({} `{}`) aliases arg {} ({} `{}`)", callee, ai, m1, ls, aj, m2, rs), "vex_spec_v1#functions")
+                        Diagnostic::err("VURO4001", pj.span, format!("overlapping MVS access in `{}`: arg {} ({} `{}`) aliases arg {} ({} `{}`)", callee, ai, m1, ls, aj, m2, rs), "vuro_spec_v1#functions")
                             .with_fix(FixHint::note("Use disjoint sibling fields, copy a scalar to a local before the call, or model aliased entities via `Pool<T>`/`Handle<T>`.", Confidence::Placeholders, Some("let v: f64 = x.field; f(inout x, v);")))
                             .with_counterexample(Counterexample {
                                 kind: CounterexampleKind::MvsAliasing,
@@ -1069,18 +1069,18 @@ impl<'a> ModuleChecker<'a> {
             Some((pl, false)) => {
                 let r = &fs.locals[pl.root.0 as usize];
                 self.diags.push(
-                    Diagnostic::err("VEX7002", span, format!("cannot call mutating `{}` on immutable {} `{}`", op, kind, pl.format(&self.env.interner)), "vex_spec_v1#pool")
+                    Diagnostic::err("VURO7002", span, format!("cannot call mutating `{}` on immutable {} `{}`", op, kind, pl.format(&self.env.interner)), "vuro_spec_v1#pool")
                         .with_fix(FixHint::note(format!("Mark `{}` as `inout {}` or `let mut`.", self.sym(r.name), kind), Confidence::MaybeIncorrect, None))
                         .with_related(r.decl_span, "immutable binding declared here"),
                 );
             }
-            None => self.err("VEX7002", span, format!("mutating `{}` requires a mutable {} binding", op, kind), "vex_spec_v1#pool"),
+            None => self.err("VURO7002", span, format!("mutating `{}` requires a mutable {} binding", op, kind), "vuro_spec_v1#pool"),
         }
     }
 
     fn check_handle_ty(&mut self, actual: TypeId, expected: TypeId, span: Span, op: &str) {
         if actual != TypeId::ERROR && expected != TypeId::ERROR && actual != expected {
-            self.err("VEX7003", span, format!("`{}` handle mismatch: expected `{}`, found `{}`", op, self.fmt_ty(expected), self.fmt_ty(actual)), "vex_spec_v1#pool");
+            self.err("VURO7003", span, format!("`{}` handle mismatch: expected `{}`, found `{}`", op, self.fmt_ty(expected), self.fmt_ty(actual)), "vuro_spec_v1#pool");
         }
     }
 
@@ -1125,7 +1125,7 @@ impl<'a> ModuleChecker<'a> {
 
     fn expect_ty(&mut self, actual: TypeId, expected: TypeId, span: Span, ctx: &str) {
         if actual != TypeId::ERROR && expected != TypeId::ERROR && actual != expected {
-            self.err("VEX3001", span, format!("type mismatch in {}: expected `{}`, found `{}` (implicit casts are forbidden)", ctx, self.fmt_ty(expected), self.fmt_ty(actual)), "vex_spec_v1#types");
+            self.err("VURO3001", span, format!("type mismatch in {}: expected `{}`, found `{}` (implicit casts are forbidden)", ctx, self.fmt_ty(expected), self.fmt_ty(actual)), "vuro_spec_v1#types");
         }
     }
 }

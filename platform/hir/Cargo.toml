@@ -1,17 +1,17 @@
 [package]
-name = "vex-hir"
+name = "vuro-hir"
 version = "0.1.0"
 edition = "2021"
-description = "VEX VexHIR semantic mid-end optimizer: contiguous Turboshaft-inspired IR, auto-SoA decomposition, deforestation loop fusion, Perceus FBIP reuse, and pure-effect parallel/GPU planning"
+description = "VURO VuroHIR semantic mid-end optimizer: contiguous Turboshaft-inspired IR, auto-SoA decomposition, deforestation loop fusion, Perceus FBIP reuse, and pure-effect parallel/GPU planning"
 license = "Apache-2.0"
 
 [lib]
-name = "vex_hir"
+name = "vuro_hir"
 path = "src/lib.rs"
 
 [dependencies]
-vex-frontend = { path = "../frontend" }
-vex-runtime-mem = { path = "../runtime_mem" }
+vuro-frontend = { path = "../frontend" }
+vuro-runtime-mem = { path = "../runtime_mem" }
 
 [profile.release]
 opt-level = 3
