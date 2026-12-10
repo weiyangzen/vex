@@ -5,7 +5,8 @@ blueprint_id: top
 role: master
 same_name_gantt: docs/00_Master_Gantt.md
 stable_id_pattern: ^M-\d{3}$
-revision: v3
+revision: v3.2
+budget_enforcement: empirical
 ```
 
 > **Philosophy**: Abandon 1995 dynamic scripting baggage; collapse AI-Native canonical value semantics, `Pool<T>/Handle<T>` SoA memory, algebraic effects, and native contracts through a multi-core Rust frontend and decoupled MLIR/LLVM/GPU spine to saturate single-core, multi-core, and heterogeneous hardware across every operating system.
@@ -30,7 +31,23 @@ DECIDE wave4_tri_backend_zero_friction=c11_fallback_plus_pure_rust_wasm_plus_mli
 DECIDE wave4_formal_boundary=tcb_plus_vurohir_translation_validation because extending Lean 4 one layer up to verify VuroHIR Deforestation, Auto-SoA, and Perceus 30-bit reuse passes delivers unique end-to-end soundness in <10k LOC without CompCert-scale >100k LOC machine-backend bloat; else runtime-only TCB
 DECIDE anti_cartesian_migration_matrix=one_adapt_pipeline_times_6x6_orthogonal_showcases because building N separate demo harnesses × M targets explodes O(N*M) glue; one single-source `vuro adapt` pipeline emitting (.node, .wasm+.mjs, .vrb) + ABBA/BAAB SpeedupReceipt drives 36 (6 domains × 6 archetypes) real-world showcases and both in-browser Wasm + OS-sandboxed online adaptation services in O(N+M); else unmaintainable demo zoo
 DECIDE post_npm_eviction_strategy=embrace_3tier_then_absorb_hermetic_then_pure_sovereign because banning npm on Day 1 starves adoption while wrapping node_modules forever preserves postinstall malware and V8 GC tax; Stage 1 bridges dynamic npm via Tier-C glue, Stage 2 evaporates 80% micro-deps via batteries-included stdlib + `vuro absorb` AOT vendor-compile, and Stage 3–4 enforces zero-postinstall capability-signed `VuroRegistry` + `--pure-sovereign` (0 bytes .js, 0 package.json); else permanent JS/npm parasitism
+DECIDE open_seam_semver_and_golden_vectors=immutable_wit_packages_plus_c11_abi_manifest because external embedders suffered wire/schema drift when consuming un-tagged HEAD without golden vectors; published `vuro:*@0.1.0` WIT packages are never mutated in place (breaking additions advance to `@0.2.0`), every release cuts an annotated SemVer git tag (`v1.3.x`, `v1.4.x`, `v2.0.x`), ships `docs/open_seams/abi_manifest_*.json` + `staticlib`/`cdylib` archives + C11/Rust cross-language wire vectors (`vuro_shm_ring_hdr_t` 192B `"VURORING"`, `vuro_buffer_lease_v2_t` 64B `"VLS2"`, RFC 8032 Ed25519 HITL/manifest domain tags with zero symmetric MAC fallback); else manual prose tracking (rejected)
+DECIDE dyn_lane_vs_external_tier_c_clarification=zero_gc_inside_vurocore_external_host_for_tier_c because `DECIDE dyn_lane=none` forbids embedding a dynamic JS VM or tracing GC inside `VuroCore`, whereas Wave 6 `MIG-007` Tier-C fallback strictly delegates residual dynamic JS externally to the caller's existing JS host over `VuroHostABI v2`/N-API/ESM bridges; else ambiguous runtime boundary
+DECIDE embedder_async_sandbox_and_pinned_tls_abi=persistent_worker_fd_pass_plus_atomic_pinned_tls_c11 because `platform/os_sandbox/include/vuro_os_sandbox.h:113-119` exposes only synchronous blocking `vuro_sandbox_exec` (no persistent worker lifecycle, inherited shared-memory fd passing, async hard-terminate handle, or live Windows `CreateAppContainerProfile` execution probe) and `platform/async_net_tls/include/vuro_async_net_tls.h:66-95` exposes only string IP checking plus raw record seal/open (leaving DNS-rebinding TOCTOU and no TLS 1.3 handshake/X.509/SNI/ALPN/custom-CA C11 API); `v1.3.1` extends both C11 headers cleanly while preserving fail-closed kernel isolation assertions; else embedders duplicate sandbox and TLS substrates
+DECIDE vrb_isa_discriminator_and_signature_trailer=explicit_isa_enum_ed25519_trailer_disjoint_soa_neutral_uri because downstream module hosts cannot safely execute opaque bytecode payloads or honor a capability-signed flag lacking signer metadata, and columnar UI decoders must reject overlapping `col_offsets`; `v1.4` freezes `VRB2` with an explicit `target_isa` enum (`wasm32_mvp_simd`, `native_aot_arm64`, `native_aot_x86_64`, `vurohir_bc`), mandatory Ed25519 signature + static `effect(...)` attestation trailer when capability-signed, pairwise-disjoint 64B-aligned `VUROSOA1` 9-column dirty-patch verification, `application/vnd.vuro.vrb` / `application/vuro` MIME + `Vary: Accept` profile, and a product-agnostic configurable `host_launch_uri_template` (e.g. `web+vrb://`) for online adaptation tooling; else unilateral downstream wire forks
+DECIDE empirical_loc_wave6_wave7_audit=calibrate_and_split_before_wave6_claim because `blueprint_stack.json` currently defaults to legacy `cap_only` budgeting while Wave-5 actuals in `verify/waves/wave5_receipt.json` average 3,445 LOC per single-responsibility crate (24,114 LOC / 7 crates) and open Wave 6-7 items (`PLT-021`, `PLT-023`, `MIG-006..010`) bundle broad multi-subsystem scopes under `loc<4800`; `M-013` calibrates `est_loc` + `estimate_basis` and splits any `>4,800`-LOC monolith prior to enabling `budget_enforcement: "empirical"`; else paper-budget overrun during execution
 ```
+
+## Open-Seam `v1.3–v2.0` Release & Conformance Summary (`b3ehive v3.2` `empirical`)
+
+| Tag | Gating Item(s) | Frozen Apache-2.0 Seam Artifact | Key Wire / ABI Invariant |
+|---|---|---|---|
+| `v1.3.x` | `M-010` (`L11`) | `docs/open_seams/abi_manifest_v1_3.json`, `staticlib`+`cdylib`, `vuro:*@0.2.0` WIT + golden vectors | 192B 3-cache-line `"VURORING"`, 64B atomic `"VLS2"` lease (`aba_gen`), immutable `@0.1.0`, RFC 8032 Ed25519 HITL (`vuro.hitl.receipt.v2\0`, `0` symmetric MAC) |
+| `v1.3.1` | `M-011` (`L11`) | `docs/open_seams/embedder_runtime_abi_v1_3_1.md` | `PLT-017` persistent worker spawn + inherited shm fd + `!Terminate` + `require_kernel_isolation()` + live Windows AppContainer probe; `PLT-019` atomic `vuro_net_tcp_connect_pinned` + TLS 1.3 handshake/X.509/SNI/ALPN/custom-CA C11 ABI |
+| `v1.4.x` | `M-012`, `M-013`, `M-008` (`L12`) | `docs/open_seams/vrb_webabi_vuroui_v1_4.json`, `PLT-021..023`, `PLT-025..026`, `MIG-006..009` | `VRB2` explicit 4-value `target_isa` enum (`wasm32_mvp_simd`/`native_aot_arm64`/`native_aot_x86_64`/`vurohir_bc`) + mandatory Ed25519 signature & static `effect(...)` trailer when capability-signed; pairwise-disjoint 64B `VUROSOA1` 9-column patch; `application/vnd.vuro.vrb` MIME + `Vary: Accept`; configurable neutral `host_launch_uri_template` (`web+vrb://`) |
+| `v2.0.x` | `M-009` (`L14`) | `PLT-024`, `MIG-010`, `59/59` `StackCert.lean` | Capability-signed zero-`postinstall` `VuroRegistry` & `--pure-sovereign` zero-JS/zero-NPM build mode (`0` bytes `.js`, `0` `node_modules`) |
+
+> **Additive `owned_paths` Policy**: Appended open-seam items `M-010`, `M-011`, `M-012`, and `M-013` own fresh companion directories so accepted `[x]` baselines stay immutable; any promotion into existing `platform/open_idls/`, `platform/os_sandbox/`, or `platform/async_net_tls/` directories lands through explicit `dag_ordered` child platform items.
 
 ## Checklist
 
@@ -41,6 +58,9 @@ DECIDE post_npm_eviction_strategy=embrace_3tier_then_absorb_hermetic_then_pure_s
   - oracle: verify/gates/M-001.sh
   - tier: T1
   - budget: loc<3000
+  - est_loc: 1147
+  - estimate_basis: measured exclusive disk LOC: docs/learn non-v8_deep 631 + canon/excerpts 460 + manifest/instruments 21 + verify/gates/M-001.sh 35 (7 learned repos)
+  - source_files: 7
   - canon: [C-V8, C-ZIG, C-MVS, C-KOKA, C-MLIR, C-SOA, C-TB]
 
 - [x] [M-002] Wave 1 Closure: accept `W1/W2/W4/W8` full-spectrum baseline beats on `sansha-249` (cold start, density, SoA/SIMD, parallel self-compile)
@@ -50,6 +70,8 @@ DECIDE post_npm_eviction_strategy=embrace_3tier_then_absorb_hermetic_then_pure_s
   - oracle: verify/gates/M-002.sh
   - tier: T2
   - budget: loc<1000
+  - est_loc: 172
+  - estimate_basis: measured disk LOC across 2 files: verify/waves/wave1_receipt.json + verify/gates/M-002.sh
   - canon: [C-V8, C-MLIR, C-SOA]
 
 - [x] [M-003] Wave 2 Full-Spectrum Closure: accept all 8 oracles (`W1-W8`), Lean 4 `StackCert`, and cross-OS release artifacts from `sansha-249`
@@ -59,6 +81,8 @@ DECIDE post_npm_eviction_strategy=embrace_3tier_then_absorb_hermetic_then_pure_s
   - oracle: verify/gates/M-003.sh
   - tier: T3
   - budget: loc<1500
+  - est_loc: 598
+  - estimate_basis: measured disk LOC across 3 files: verify/waves/wave2_receipt.json + formal/StackCert.lean + verify/gates/M-003.sh
   - canon: [C-V8, C-ZIG, C-MLIR, C-TB]
 
 - [x] [M-004] Execute 1:1 `b3ehive learn` (`depth=why`) across 16 core V8 source files (8 subsystems) and synthesize VURO-vs-V8 gap & Lean 4 obligation matrix
@@ -68,6 +92,9 @@ DECIDE post_npm_eviction_strategy=embrace_3tier_then_absorb_hermetic_then_pure_s
   - oracle: verify/gates/M-004.sh
   - tier: T2
   - budget: loc<4500
+  - est_loc: 1324
+  - estimate_basis: measured disk LOC across 22 files: docs/learn/files/v8_deep 1254 + v8_gap_matrix.md 41 + verify/gates/M-004.sh 29 (16 core V8 source files)
+  - source_files: 16
   - canon: [C-V8]
 
 - [x] [M-005] Wave 3 Closure: accept 100% Lean 4 state-machine transition coverage (`PLT-010`), hardened platform (`PLT-009`), live Node N-API (`CIO-005`) & Web Wasm/WGSL (`MIG-004`) hot-plug bridges, and 27/27 `StackCert.lean`
@@ -77,6 +104,8 @@ DECIDE post_npm_eviction_strategy=embrace_3tier_then_absorb_hermetic_then_pure_s
   - oracle: verify/gates/M-005.sh
   - tier: T3
   - budget: loc<1500
+  - est_loc: 553
+  - estimate_basis: measured disk LOC across 3 files: verify/waves/wave3_receipt.json + formal/StackCert.lean + verify/gates/M-005.sh
   - canon: [C-V8, C-MVS, C-KOKA, C-TB]
 
 - [x] [M-006] Wave 4 Dogfood & Translation-Validation Closure: accept `.vuro` v1.1–v1.2 single-source-of-truth replacements across Edge/N-API (`CIO-006`), GPU `@shader` (`GPU-004`), and pure-Rust Wasm Web Demo (`MIG-005`), Lean 4 `VuroHirTV.hir_passes_sound` (`PLT-013`), and 34/34 `StackCert.lean`
@@ -86,6 +115,8 @@ DECIDE post_npm_eviction_strategy=embrace_3tier_then_absorb_hermetic_then_pure_s
   - oracle: verify/gates/M-006.sh
   - tier: T3
   - budget: loc<1500
+  - est_loc: 634
+  - estimate_basis: measured disk LOC across 3 files: verify/waves/wave4_receipt.json + formal/StackCert.lean + verify/gates/M-006.sh
   - canon: [C-V8, C-MVS, C-KOKA, C-MLIR, C-SOA]
 
 - [x] [M-007] Wave 5 Open-Core Systems & Vibe-Coder AI Tooling Closure (`Vuro v1.3`): accept Apache-2.0 `VuroHostABI v2` (`PLT-015`), streaming SIMD byte cursors (`PLT-014`), persistent `SoaStore` (`PLT-016`), real OS sandboxing (`PLT-017`), open protocol WIT IDLs (`PLT-018`), async TLS/TCP reactor (`PLT-019`), Vibe-Coder & AI-Agent zero-friction pack (`PLT-020`), and 42/42 Wave-5 `StackCert.lean`
@@ -95,22 +126,72 @@ DECIDE post_npm_eviction_strategy=embrace_3tier_then_absorb_hermetic_then_pure_s
   - oracle: verify/gates/M-007.sh
   - tier: T3
   - budget: loc<1500
+  - est_loc: 386
+  - estimate_basis: measured disk LOC across 3 files: verify/waves/wave5_receipt.json + formal/StackCert.lean + verify/gates/M-007.sh
   - canon: [C-V8, C-MVS, C-KOKA, C-ZIG, C-SOA]
 
-- [ ] [M-008] Wave 6 General-Purpose Language, Orthogonal `6×6` Migration Matrix & Online Vibe-Coder Adaptation Closure (`Vuro v1.4`): accept batteries-included zero-GC app core (`PLT-021`), hermetic zero-`postinstall` `.vrb` package system (`PLT-022`), single-source batch `WebIDL -> VuroWebABI v1` & `VuroUI` protocol (`PLT-023`), industrial ES2024/TS 5.x frontend (`MIG-006`), 3-tier hybrid partitioner + `vuro absorb` npm evaporator (`MIG-007`), `6×6` (36-case) speedup showcase matrix + Test262 oracle (`MIG-008`), 2-tier stateless Wasm + OS-sandboxed Online Adaptation Studio (`MIG-009`), and Wave-6 `StackCert.lean`
+- [ ] [M-010] Open-Seam `v1.3` Release Freeze, Machine-Readable ABI Manifest & Cross-Language Wire Conformance Bundle (cut annotated SemVer tag `v1.3.x`, emit `docs/open_seams/abi_manifest_v1_3.json` with SHA-256 digests + `NOTICE` provenance, export `staticlib`+`cdylib` C11 archives for `PLT-015`/`PLT-017`/`PLT-018`/`PLT-019`, evolve canonical `vuro:*@0.2.0` WIT specs preserving RFC 8032 Ed25519 signatures, typed errors, `clock-skew-future`, `origin-hash`, `parent-id`, `hitl-receipt-nonce`, and `vuro.hitl.receipt.v2\0` domain tag without mutating `@0.1.0`, and verify C11/Rust golden vectors for 192B `"VURORING"` + 64B `"VLS2"` atomic lease)
+  - layer: L11
+  - depends_on: [M-007, plt#PLT-015, plt#PLT-017, plt#PLT-018, plt#PLT-019]
+  - owned_paths: docs/open_seams/abi_manifest_v1_3.json, verify/open_seam_conformance/, verify/gates/M-010.sh
+  - oracle: verify/gates/M-010.sh
+  - tier: T2
+  - budget: loc<2800
+  - est_loc: 2100
+  - estimate_basis: 600 LOC manifest+tag script + 1,000 LOC C11/Rust golden-vector conformance harness + 500 LOC WIT @0.2.0 bundle vs platform/open_idls 2,276 LOC in verify/waves/wave5_receipt.json
+  - canon: [C-V8, C-MVS, C-ZIG]
+
+- [ ] [M-011] Embedder Runtime C11 ABI Completeness (`v1.3.1`): extend `PLT-017` C11 ABI with non-blocking persistent sandboxed worker spawn + inherited `VuroShmHandle` fd / Windows `HANDLE` passing + async `!Terminate` watchdog handle + `vuro_sandbox_require_kernel_isolation()` assertion + live Windows `CreateAppContainerProfile` execution check, and extend `PLT-019` C11 ABI with atomic DNS-pinned TCP connect (`vuro_net_tcp_connect_pinned`) + TLS 1.3 handshake/X.509 cert-chain/SNI/ALPN/custom-Root-CA verification exports
+  - layer: L11
+  - depends_on: [M-010, plt#PLT-017, plt#PLT-019]
+  - owned_paths: docs/open_seams/embedder_runtime_abi_v1_3_1.md, verify/embedder_abi_conformance/, verify/gates/M-011.sh
+  - oracle: verify/gates/M-011.sh
+  - tier: T3
+  - budget: loc<3800
+  - est_loc: 2900
+  - estimate_basis: 1,100 LOC persistent worker fd-pass C11 layer (vs 4,110-LOC platform/os_sandbox) + 1,200 LOC pinned-DNS/TLS PKI C11 exports (vs 3,689-LOC platform/async_net_tls in wave5_receipt.json) + 600 LOC spec & conformance tests
+  - canon: [C-V8, C-TB, C-ZIG]
+
+- [ ] [M-012] Open-Seam `v1.4` `.vrb` Module Envelope, `VuroWebABI v1`, `VuroUI` Columnar Layout & Content-Negotiation Spec Freeze: lock `VRB2` binary schema with explicit `target_isa` enum (`wasm32_mvp_simd`/`native_aot_arm64`/`native_aot_x86_64`/`vurohir_bc`), mandatory Ed25519 signature + static `effect(...)` attestation trailer whenever capability-signed, SRI SHA-384 vectors, pairwise-disjoint 64B-aligned `VUROSOA1` 9-column dirty-patch vectors (explicitly rejecting overlapping `col_offsets`), `application/vnd.vuro.vrb` / `application/vuro` MIME + `Vary: Accept` negotiation profile, and product-agnostic configurable `host_launch_uri_template` (`web+vrb://`) for `MIG-009`
   - layer: L12
-  - depends_on: [M-007, plt#PLT-021, plt#PLT-022, plt#PLT-023, mig#MIG-006, mig#MIG-007, mig#MIG-008, mig#MIG-009]
+  - depends_on: [M-010, plt#PLT-022, plt#PLT-023, plt#PLT-026]
+  - owned_paths: docs/open_seams/vrb_webabi_vuroui_v1_4.json, verify/open_seam_v14_vectors/, verify/gates/M-012.sh
+  - oracle: verify/gates/M-012.sh
+  - tier: T2
+  - budget: loc<2800
+  - est_loc: 2050
+  - estimate_basis: 700 LOC JSON/binary wire spec + 950 LOC VRB2/VUROSOA1 negative overlap & signature conformance vectors + 400 LOC MIME/URI-template gate script (anchored to 2,276-LOC platform/open_idls)
+  - canon: [C-V8, C-MVS, C-SOA]
+
+- [ ] [M-013] `b3ehive v3.2` Empirical LOC Variance & Pre-Claim Decomposition Gate (verify active `budget_enforcement: "empirical"` across `59` items after Wave-6 splits `PLT-021`/`PLT-025` & `PLT-023`/`PLT-026`, record `docs/open_seams/empirical_loc_audit_w6_w7.json` grounded in Wave-5 actuals `24,114 LOC / 7 crates = 3,445 LOC/crate`, and split any `MIG-007..010` item whose live prototype exceeds `90%` of its `loc<4800` cap under `validate_blueprint_stack.py --strict-budget`)
+  - layer: L11
+  - depends_on: [M-007]
+  - owned_paths: docs/open_seams/empirical_loc_audit_w6_w7.json, verify/gates/M-013.sh
+  - oracle: verify/gates/M-013.sh
+  - tier: T1
+  - budget: loc<1200
+  - est_loc: 650
+  - estimate_basis: 9 open Wave 6-7 items + 4 open-seam items audited in JSON (~400 LOC) plus strict-budget verification script (~250 LOC) anchored to verify/waves/wave5_receipt.json
+  - canon: [C-ZIG, C-TB]
+
+- [ ] [M-008] Wave 6 General-Purpose Language, Orthogonal `6×6` Migration Matrix & Online Vibe-Coder Adaptation Closure (`Vuro v1.4`): accept open-seam `v1.3`/`v1.4`, embedder C11 ABI & empirical LOC variance bundles (`M-010`, `M-011`, `M-012`, `M-013`), zero-GC app core (`PLT-021`) + npm-evicting stdlib (`PLT-025`), hermetic zero-`postinstall` `.vrb` package system (`PLT-022`), batch `WebIDL -> VuroWebABI v1` (`PLT-023`) + columnar `VuroUI` protocol (`PLT-026`), industrial ES2024/TS 5.x frontend (`MIG-006`), 3-tier hybrid partitioner + `vuro absorb` npm evaporator (`MIG-007`), `6×6` (36-case) speedup showcase matrix + Test262 oracle (`MIG-008`), 2-tier stateless Wasm + OS-sandboxed Online Adaptation Studio (`MIG-009`), and Wave-6 `StackCert.lean`
+  - layer: L12
+  - depends_on: [M-007, M-010, M-011, M-012, M-013, plt#PLT-021, plt#PLT-022, plt#PLT-023, plt#PLT-025, plt#PLT-026, mig#MIG-006, mig#MIG-007, mig#MIG-008, mig#MIG-009]
   - owned_paths: verify/waves/wave6_receipt.json, formal/StackCert.lean, verify/gates/M-008.sh
   - oracle: verify/gates/M-008.sh
   - tier: T3
   - budget: loc<1500
+  - est_loc: 650
+  - estimate_basis: scaled from measured wave closure M-003..M-007 actuals (386-634 LOC across receipt JSON + StackCert.lean + gate script)
   - canon: [C-V8, C-MVS, C-KOKA, C-ZIG, C-SOA]
 
-- [ ] [M-009] Wave 7 Post-NPM / Post-JS Sovereign Language Closure (`Vuro v2.0`): accept capability-signed zero-`postinstall` `VuroRegistry` & `--pure-sovereign` zero-JS/zero-NPM build mode (`PLT-024`), full-stack TS+NPM -> pure `.vuro` graduation pipeline across 12 sovereign reference apps (`MIG-010`), and 53/53 `StackCert.lean`
+- [ ] [M-009] Wave 7 Post-NPM / Post-JS Sovereign Language Closure (`Vuro v2.0`): accept capability-signed zero-`postinstall` `VuroRegistry` & `--pure-sovereign` zero-JS/zero-NPM build mode (`PLT-024`), full-stack TS+NPM -> pure `.vuro` graduation pipeline across 12 sovereign reference apps (`MIG-010`), and 59/59 `StackCert.lean`
   - layer: L14
   - depends_on: [M-008, plt#PLT-024, mig#MIG-010]
   - owned_paths: verify/waves/wave7_sovereign_receipt.json, formal/StackCert.lean, verify/gates/M-009.sh
   - oracle: verify/gates/M-009.sh
   - tier: T3
   - budget: loc<1500
+  - est_loc: 650
+  - estimate_basis: scaled from measured wave closure M-003..M-007 actuals (386-634 LOC across sovereign receipt JSON + StackCert.lean + gate script)
   - canon: [C-V8, C-MVS, C-KOKA, C-ZIG, C-SOA]
