@@ -1,9 +1,9 @@
 # 01_Platform — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: d6053358702355b5`).
+> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: 874f9f8283a53029`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **26** | Accepted `[x]`: **20** | Submitted `[_]`: **0** | Open `[ ]`: **6** | Total Est LOC: **89,220**
+- Items: **26** | Accepted `[x]`: **26** | Submitted `[_]`: **0** | Open `[ ]`: **0** | Total Est LOC: **89,220**
 
 | Layer | Mark | ID | Title | Est / Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -11,12 +11,12 @@
 | `L0` | `[x]` | `PLT-002` | Author canonical `Vuro` language spec + Lean 4 formal soundness contracts (`EffectSoundness`, `HandleSafety`) | `1,804 / loc<3000` | `[top#M-001]` | `lean:VuroFormal.core_soundness` |
 | `L1` | `[x]` | `PLT-003` | Implement minimal cross-OS PAL (`< 3k LOC`: VM, futex/atomics, `io_uring`/IOCP/kqueue primitives, cross-target sysroot config) | `2,433 / loc<3000` | `[PLT-001]` | `verify/gates/PLT-003.sh` |
 | `L1` | `[x]` | `PLT-004` | Build Zero-GC memory substrate (`Arena`, generational `Pool<T>/Handle<T>`, columnar `Table<T>` SoA slabs, Perceus FBIP, native UTF-8) | `3,018 / loc<4500` | `[PLT-002, PLT-003]` | `verify/gates/PLT-004.sh` |
-| `L11` | `[ ]` | `PLT-021` | Upgrade `Vuro v1.4` to General-Purpose Zero-GC App Language Core (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, and stackless `async/await` lowering onto `PLT-019`; split from stdlib `PLT-025` under `b3ehive v3.2` empirical budgeting) | `3,900 / loc<4800` | `[top#M-007, PLT-011, PLT-013, PLT-019]` | `verify/gates/PLT-021.sh` |
-| `L11` | `[ ]` | `PLT-025` | Build `Vuro v1.4` NPM-Evicting Batteries-Included Zero-GC Stdlib (Perceus FBIP `Vec`/`HashMap`/`String`, linear-time RE2 Regex, `JsonValue`, `Date`/UTC, SHA/Ed25519/AEAD Crypto reuse, Schema validator, CLI parser & `vuro test` runner — split from `PLT-021` to replace 80% of micro-npm packages cleanly under `loc<4500`) | `3,600 / loc<4500` | `[top#M-007, PLT-004, PLT-014, PLT-021]` | `verify/gates/PLT-025.sh` |
-| `L11` | `[ ]` | `PLT-022` | Build Hermetic Zero-`postinstall` Package Manager & Content-Addressed `.vrb` (`VRB2`) Verified Module Format (`vuro.toml`, Merkle lockfile, compile-time `effect(...)` supply-chain firewall banning unauthorized FS/net access in dependencies, explicit 4-value `target_isa` enum, mandatory Ed25519 signature + static `effect(...)` trailer when capability-signed aligning with `top#M-012`, SRI SHA-384, DWARF/SourceMap symbols & `<50 ms` incremental HMR) | `3,750 / loc<4500` | `[top#M-007, PLT-015, PLT-020, PLT-021]` | `verify/gates/PLT-022.sh` |
-| `L11` | `[ ]` | `PLT-023` | Build Single-Source Batch W3C/WHATWG `WebIDL -> VuroWebABI v1` Spec Compiler (declarative codegen across DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard — eliminating `O(N)` hand-written bindings; split from `VuroUI` protocol `PLT-026` under `b3ehive v3.2` empirical budgeting) | `3,500 / loc<4500` | `[top#M-007, PLT-015, PLT-018, PLT-021]` | `verify/gates/PLT-023.sh` |
-| `L11` | `[ ]` | `PLT-026` | Build Columnar `VuroUI` Dirty-Patch Scene Protocol (`VUROSOA1` 64B-aligned 9-column binary codec with strict pairwise-disjoint `col_offsets` and finite-float validation, atomic `"VLS2"` zero-copy lease framing, and reactive `Signal<T>` diff packing aligning with `top#M-012` — split from `PLT-023`) | `2,850 / loc<4000` | `[top#M-007, PLT-015, PLT-021]` | `verify/gates/PLT-026.sh` |
-| `L13` | `[ ]` | `PLT-024` | Build Sovereign Capability-Signed `VuroRegistry` Protocol & `--pure-sovereign` Zero-JS/Zero-NPM Toolchain (`Vuro v2.0`: content-addressed Merkle package registry with mandatory static `effect` attestations + full-stack native/WebGPU/`.vrb` build mode emitting `0` bytes `.js`, `0` `package.json`, `0` `node_modules`) | `3,850 / loc<4800` | `[top#M-008, PLT-017, PLT-021, PLT-022, PLT-023, PLT-025, PLT-026]` | `verify/gates/PLT-024.sh` |
+| `L11` | `[x]` | `PLT-021` | Upgrade `Vuro v1.4` to General-Purpose Zero-GC App Language Core (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, and stackless `async/await` lowering onto `PLT-019`; split from stdlib `PLT-025` under `b3ehive v3.2` empirical budgeting) | `3,900 / loc<4800` | `[top#M-007, PLT-011, PLT-013, PLT-019]` | `verify/gates/PLT-021.sh` |
+| `L11` | `[x]` | `PLT-025` | Build `Vuro v1.4` NPM-Evicting Batteries-Included Zero-GC Stdlib (Perceus FBIP `Vec`/`HashMap`/`String`, linear-time RE2 Regex, `JsonValue`, `Date`/UTC, SHA/Ed25519/AEAD Crypto reuse, Schema validator, CLI parser & `vuro test` runner — split from `PLT-021` to replace 80% of micro-npm packages cleanly under `loc<4500`) | `3,600 / loc<4500` | `[top#M-007, PLT-004, PLT-014, PLT-021]` | `verify/gates/PLT-025.sh` |
+| `L11` | `[x]` | `PLT-022` | Build Hermetic Zero-`postinstall` Package Manager & Content-Addressed `.vrb` (`VRB2`) Verified Module Format (`vuro.toml`, Merkle lockfile, compile-time `effect(...)` supply-chain firewall banning unauthorized FS/net access in dependencies, explicit 4-value `target_isa` enum, mandatory Ed25519 signature + static `effect(...)` trailer when capability-signed aligning with `top#M-012`, SRI SHA-384, DWARF/SourceMap symbols & `<50 ms` incremental HMR) | `3,750 / loc<4500` | `[top#M-007, PLT-015, PLT-020, PLT-021]` | `verify/gates/PLT-022.sh` |
+| `L11` | `[x]` | `PLT-023` | Build Single-Source Batch W3C/WHATWG `WebIDL -> VuroWebABI v1` Spec Compiler (declarative codegen across DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard — eliminating `O(N)` hand-written bindings; split from `VuroUI` protocol `PLT-026` under `b3ehive v3.2` empirical budgeting) | `3,500 / loc<4500` | `[top#M-007, PLT-015, PLT-018, PLT-021]` | `verify/gates/PLT-023.sh` |
+| `L11` | `[x]` | `PLT-026` | Build Columnar `VuroUI` Dirty-Patch Scene Protocol (`VUROSOA1` 64B-aligned 9-column binary codec with strict pairwise-disjoint `col_offsets` and finite-float validation, atomic `"VLS2"` zero-copy lease framing, and reactive `Signal<T>` diff packing aligning with `top#M-012` — split from `PLT-023`) | `2,850 / loc<4000` | `[top#M-007, PLT-015, PLT-021]` | `verify/gates/PLT-026.sh` |
+| `L13` | `[x]` | `PLT-024` | Build Sovereign Capability-Signed `VuroRegistry` Protocol & `--pure-sovereign` Zero-JS/Zero-NPM Toolchain (`Vuro v2.0`: content-addressed Merkle package registry with mandatory static `effect` attestations + full-stack native/WebGPU/`.vrb` build mode emitting `0` bytes `.js`, `0` `package.json`, `0` `node_modules`) | `3,850 / loc<4800` | `[top#M-008, PLT-017, PLT-021, PLT-022, PLT-023, PLT-025, PLT-026]` | `verify/gates/PLT-024.sh` |
 | `L2` | `[x]` | `PLT-005` | Build 32-thread parallel Rust frontend (acyclic module DAG, zero-sugar parser, MVS/type/effect/contract checker, JSON fix-hints) | `4,492 / loc<5000` | `[PLT-002]` | `verify/gates/PLT-005.sh` |
 | `L2` | `[x]` | `PLT-006` | Build `VuroHIR` semantic optimizer (Deforestation loop fusion, auto-SoA layout transform, Perceus reuse insertion, `pure` dependency graph) | `3,810 / loc<5000` | `[PLT-004, PLT-005]` | `verify/gates/PLT-006.sh` |
 | `L3` | `[x]` | `PLT-007` | Build decoupled typed textual MLIR emitter + 9950X3D2 parallel `mlir-opt`/LLVM driver (`-O0` Dev fast path & `-O3/ThinLTO/PGO` Release) | `3,652 / loc<4500` | `[PLT-006]` | `verify/gates/PLT-007.sh` |
@@ -56,12 +56,12 @@ flowchart LR
     PLT_018["PLT-018 [x]"]
     PLT_019["PLT-019 [x]"]
     PLT_020["PLT-020 [x]"]
-    PLT_021["PLT-021 [ ]"]
-    PLT_025["PLT-025 [ ]"]
-    PLT_022["PLT-022 [ ]"]
-    PLT_023["PLT-023 [ ]"]
-    PLT_026["PLT-026 [ ]"]
-    PLT_024["PLT-024 [ ]"]
+    PLT_021["PLT-021 [x]"]
+    PLT_025["PLT-025 [x]"]
+    PLT_022["PLT-022 [x]"]
+    PLT_023["PLT-023 [x]"]
+    PLT_026["PLT-026 [x]"]
+    PLT_024["PLT-024 [x]"]
     PLT_001 --> PLT_003
     PLT_002 --> PLT_004
     PLT_003 --> PLT_004

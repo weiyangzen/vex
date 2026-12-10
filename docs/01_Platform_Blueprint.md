@@ -254,7 +254,7 @@ budget_enforcement: empirical
   - estimate_basis: measured disk LOC across 13 files: platform/dev_compat_pack/ (3658 crate LOC in wave5_receipt.json) + verify/gates/PLT-020.sh
   - canon: [C-ZIG, C-MLIR]
 
-- [ ] [PLT-021] Upgrade `Vuro v1.4` to General-Purpose Zero-GC App Language Core (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, and stackless `async/await` lowering onto `PLT-019`; split from stdlib `PLT-025` under `b3ehive v3.2` empirical budgeting)
+- [x] [PLT-021] Upgrade `Vuro v1.4` to General-Purpose Zero-GC App Language Core (monomorphized Generics & static Traits, Tagged Union ADTs + exhaustive `match`, zero-escape Closures, and stackless `async/await` lowering onto `PLT-019`; split from stdlib `PLT-025` under `b3ehive v3.2` empirical budgeting)
   - layer: L11
   - depends_on: [top#M-007, PLT-011, PLT-013, PLT-019]
   - owned_paths: platform/vuro_v14_core/, verify/gates/PLT-021.sh
@@ -266,7 +266,7 @@ budget_enforcement: empirical
   - capability: vuro_v14_general_app_language
   - canon: [C-MVS, C-KOKA, C-ZIG, C-MLIR]
 
-- [ ] [PLT-025] Build `Vuro v1.4` NPM-Evicting Batteries-Included Zero-GC Stdlib (Perceus FBIP `Vec`/`HashMap`/`String`, linear-time RE2 Regex, `JsonValue`, `Date`/UTC, SHA/Ed25519/AEAD Crypto reuse, Schema validator, CLI parser & `vuro test` runner — split from `PLT-021` to replace 80% of micro-npm packages cleanly under `loc<4500`)
+- [x] [PLT-025] Build `Vuro v1.4` NPM-Evicting Batteries-Included Zero-GC Stdlib (Perceus FBIP `Vec`/`HashMap`/`String`, linear-time RE2 Regex, `JsonValue`, `Date`/UTC, SHA/Ed25519/AEAD Crypto reuse, Schema validator, CLI parser & `vuro test` runner — split from `PLT-021` to replace 80% of micro-npm packages cleanly under `loc<4500`)
   - layer: L11
   - depends_on: [top#M-007, PLT-004, PLT-014, PLT-021]
   - owned_paths: platform/vuro_v14_stdlib/, verify/gates/PLT-025.sh
@@ -278,7 +278,7 @@ budget_enforcement: empirical
   - capability: vuro_v14_batteries_stdlib
   - canon: [C-MVS, C-KOKA, C-ZIG]
 
-- [ ] [PLT-022] Build Hermetic Zero-`postinstall` Package Manager & Content-Addressed `.vrb` (`VRB2`) Verified Module Format (`vuro.toml`, Merkle lockfile, compile-time `effect(...)` supply-chain firewall banning unauthorized FS/net access in dependencies, explicit 4-value `target_isa` enum, mandatory Ed25519 signature + static `effect(...)` trailer when capability-signed aligning with `top#M-012`, SRI SHA-384, DWARF/SourceMap symbols & `<50 ms` incremental HMR)
+- [x] [PLT-022] Build Hermetic Zero-`postinstall` Package Manager & Content-Addressed `.vrb` (`VRB2`) Verified Module Format (`vuro.toml`, Merkle lockfile, compile-time `effect(...)` supply-chain firewall banning unauthorized FS/net access in dependencies, explicit 4-value `target_isa` enum, mandatory Ed25519 signature + static `effect(...)` trailer when capability-signed aligning with `top#M-012`, SRI SHA-384, DWARF/SourceMap symbols & `<50 ms` incremental HMR)
   - layer: L11
   - depends_on: [top#M-007, PLT-015, PLT-020, PLT-021]
   - owned_paths: platform/vuro_pkg_vrb/, verify/gates/PLT-022.sh
@@ -290,7 +290,7 @@ budget_enforcement: empirical
   - capability: vuro_pkg_vrb_verified_module_format
   - canon: [C-ZIG, C-V8]
 
-- [ ] [PLT-023] Build Single-Source Batch W3C/WHATWG `WebIDL -> VuroWebABI v1` Spec Compiler (declarative codegen across DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard — eliminating `O(N)` hand-written bindings; split from `VuroUI` protocol `PLT-026` under `b3ehive v3.2` empirical budgeting)
+- [x] [PLT-023] Build Single-Source Batch W3C/WHATWG `WebIDL -> VuroWebABI v1` Spec Compiler (declarative codegen across DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard — eliminating `O(N)` hand-written bindings; split from `VuroUI` protocol `PLT-026` under `b3ehive v3.2` empirical budgeting)
   - layer: L11
   - depends_on: [top#M-007, PLT-015, PLT-018, PLT-021]
   - owned_paths: platform/web_abi_v1/, verify/gates/PLT-023.sh
@@ -302,7 +302,7 @@ budget_enforcement: empirical
   - capability: vuro_batch_webidl_vuroui_protocol
   - canon: [C-V8, C-MVS, C-SOA]
 
-- [ ] [PLT-026] Build Columnar `VuroUI` Dirty-Patch Scene Protocol (`VUROSOA1` 64B-aligned 9-column binary codec with strict pairwise-disjoint `col_offsets` and finite-float validation, atomic `"VLS2"` zero-copy lease framing, and reactive `Signal<T>` diff packing aligning with `top#M-012` — split from `PLT-023`)
+- [x] [PLT-026] Build Columnar `VuroUI` Dirty-Patch Scene Protocol (`VUROSOA1` 64B-aligned 9-column binary codec with strict pairwise-disjoint `col_offsets` and finite-float validation, atomic `"VLS2"` zero-copy lease framing, and reactive `Signal<T>` diff packing aligning with `top#M-012` — split from `PLT-023`)
   - layer: L11
   - depends_on: [top#M-007, PLT-015, PLT-021]
   - owned_paths: platform/vuroui_protocol/, verify/gates/PLT-026.sh
@@ -314,7 +314,7 @@ budget_enforcement: empirical
   - capability: vuro_vuroui_columnar_protocol
   - canon: [C-MVS, C-SOA]
 
-- [ ] [PLT-024] Build Sovereign Capability-Signed `VuroRegistry` Protocol & `--pure-sovereign` Zero-JS/Zero-NPM Toolchain (`Vuro v2.0`: content-addressed Merkle package registry with mandatory static `effect` attestations + full-stack native/WebGPU/`.vrb` build mode emitting `0` bytes `.js`, `0` `package.json`, `0` `node_modules`)
+- [x] [PLT-024] Build Sovereign Capability-Signed `VuroRegistry` Protocol & `--pure-sovereign` Zero-JS/Zero-NPM Toolchain (`Vuro v2.0`: content-addressed Merkle package registry with mandatory static `effect` attestations + full-stack native/WebGPU/`.vrb` build mode emitting `0` bytes `.js`, `0` `package.json`, `0` `node_modules`)
   - layer: L13
   - depends_on: [top#M-008, PLT-017, PLT-021, PLT-022, PLT-023, PLT-025, PLT-026]
   - owned_paths: platform/sovereign_registry/, verify/gates/PLT-024.sh

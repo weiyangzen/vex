@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro-sovereign-graduation"
+version = "2.0.0"
+edition = "2021"
+description = "Full-stack TS+NPM to pure-sovereign Vuro graduation pipeline, Tier-C burn-down codemods, and 12 zero-JS/zero-NPM reference apps for Vuro v2.0"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_sovereign_graduation"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-graduate"
+path = "src/main.rs"
+
+[dependencies]
+vuro-sovereign-registry = { path = "../../../platform/sovereign_registry" }
+vuro-pkg-vrb = { path = "../../../platform/vuro_pkg_vrb" }
+vuro-v14-core = { path = "../../../platform/vuro_v14_core" }
+vuro-v14-stdlib = { path = "../../../platform/vuro_v14_stdlib" }
+vuro-web-abi-v1 = { path = "../../../platform/web_abi_v1" }
+vuro-vuroui-protocol = { path = "../../../platform/vuroui_protocol" }
+vuro-open-idls = { path = "../../../platform/open_idls" }
+vuro-hybrid-partitioner = { path = "../hybrid_partitioner" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

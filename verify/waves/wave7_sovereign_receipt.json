@@ -1,0 +1,200 @@
+{
+  "schema_version": "vuro-wave-receipt/v1",
+  "wave": "Wave7_M-009_VuroV20PostJsSovereignClosure",
+  "item_id": "top#M-009",
+  "layer": "L14",
+  "tier": "T3",
+  "status": "PASS",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/weiyangzen/vuro",
+  "generated_at_utc": "2026-12-10T16:52:00Z",
+  "base_commit": "abf2fcfd5dc32968880069106fd4b1836f3c393e",
+  "pending_release_tags": ["v1.3.0", "v1.3.1", "v1.4.0", "v2.0.0"],
+  "release_tag_status": "pending_master_acceptance_checkbox_flip_and_annotated_tags",
+  "environment": {
+    "host_triple": "aarch64-apple-darwin",
+    "rustc_version": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "node_version": "v22.14.0",
+    "python_version_min": "3.11",
+    "installed_rust_targets": [
+      "aarch64-apple-darwin",
+      "x86_64-apple-darwin",
+      "x86_64-pc-windows-msvc",
+      "x86_64-unknown-linux-gnu"
+    ]
+  },
+  "stack_counts_at_generation": {
+    "blueprints": 5,
+    "total_nodes": 59,
+    "accepted_nodes": 42,
+    "open_nodes": 17,
+    "wave6_cohort_nodes": 14,
+    "wave7_cohort_nodes": 3,
+    "edges": 190,
+    "accepted_nodes_min_invariant": 42,
+    "post_acceptance_target_accepted": 59
+  },
+  "zero_external_crates_verified": true,
+  "zero_proprietary_references_verified": true,
+  "proprietary_denylist_token_count": 12,
+  "proprietary_denylist_encoding": "base64_in_M-009_gate_script",
+  "proprietary_scan_files_minimum": 736,
+  "proprietary_scan_hits": 0,
+  "proprietary_scan_note": "Eleven distinct proprietary identifiers are matched as case-insensitive substrings across all non-.git/non-target/non-.lake/non-node_modules text files; the 4-char alias uses identifier boundaries (?<![a-z0-9])...(?![a-z0-9]) repo-wide to avoid a false positive on an upstream MLIR GPU target-attachment filename in docs/learn/files/mlir/linalg_vector_gpu_learn.md, and raw substring matching on M-009 owned files.",
+  "cargo_manifests_audited": 45,
+  "cargo_manifest_count_policy": "at_least_for_forward_compatibility",
+  "cargo_license_audit": {
+    "wave6_manifests_total": 12,
+    "wave7_manifests_total": 2,
+    "wave6_wave7_manifests_explicit_apache_2_0": 14,
+    "repo_manifests_explicit_apache_2_0": 42,
+    "repo_manifests_open_idl_dual_license": ["platform/open_idls/Cargo.toml"],
+    "repo_manifests_legacy_root_license_inherited": [
+      "targets/cpu_io/edge_pack/Cargo.toml",
+      "targets/migrate/web_plug/Cargo.toml"
+    ],
+    "root_license_file": "LICENSE",
+    "root_license_spdx": "Apache-2.0",
+    "external_crates_io_or_git_deps": 0,
+    "layer_dag_violations": 0
+  },
+  "wave7_dependency_order": ["M-008", "PLT-024", "MIG-010"],
+  "wave7_items": {
+    "PLT-024": {
+      "qualified_id": "plt#PLT-024", "layer": "L13", "crate": "vuro-sovereign-registry",
+      "version": "0.2.0", "gate": "verify/gates/PLT-024.sh",
+      "owned_paths": ["platform/sovereign_registry", "verify/gates/PLT-024.sh"],
+      "files": 8, "loc": 3307, "budget_loc": 4800
+    },
+    "MIG-010": {
+      "qualified_id": "mig#MIG-010", "layer": "L13", "crate": "vuro-sovereign-graduation",
+      "version": "2.0.0", "gate": "verify/gates/MIG-010.sh",
+      "owned_paths": ["targets/migrate/sovereign_graduation", "verify/gates/MIG-010.sh"],
+      "files": 8, "loc": 3377, "budget_loc": 4800
+    }
+  },
+  "wave7_impl_total_files": 16,
+  "wave7_impl_total_loc": 6684,
+  "wave7_impl_combined_budget_loc": 9600,
+  "wave6_rollup": {
+    "source_receipt": "verify/waves/wave6_receipt.json",
+    "items": {
+      "M-010": {"files": 14, "loc": 2483, "budget_loc": 2800},
+      "M-011": {"files": 13, "loc": 2610, "budget_loc": 3800},
+      "M-012": {"files": 12, "loc": 2033, "budget_loc": 2800},
+      "M-013": {"files": 2, "loc": 691, "budget_loc": 1200},
+      "M-008": {"files": 2, "loc": 522, "budget_loc": 1500, "note": "receipt+gate excluding shared formal/StackCert.lean"},
+      "PLT-021": {"files": 11, "loc": 4243, "budget_loc": 4800},
+      "PLT-022": {"files": 12, "loc": 2942, "budget_loc": 4500},
+      "PLT-023": {"files": 19, "loc": 3298, "budget_loc": 4500},
+      "PLT-025": {"files": 11, "loc": 3311, "budget_loc": 4500},
+      "PLT-026": {"files": 9, "loc": 2787, "budget_loc": 4000},
+      "MIG-006": {"files": 11, "loc": 4221, "budget_loc": 4800},
+      "MIG-007": {"files": 9, "loc": 3663, "budget_loc": 4800},
+      "MIG-008": {"files": 9, "loc": 2858, "budget_loc": 4800},
+      "MIG-009": {"files": 11, "loc": 2677, "budget_loc": 4800}
+    },
+    "wave6_13_deps_total_files": 143,
+    "wave6_13_deps_total_loc": 37817,
+    "wave6_13_deps_budget_loc": 52100,
+    "wave6_14_total_files": 145,
+    "wave6_14_total_loc": 38339,
+    "wave6_14_budget_loc": 53600
+  },
+  "wave6_plus_wave7_excl_m009_files": 161,
+  "wave6_plus_wave7_excl_m009_loc": 45023,
+  "wave6_plus_wave7_excl_m009_budget_loc": 63200,
+  "pinned_sha256": {
+    "verify/waves/wave5_receipt.json": "3a3e71804921d2bee7e40da12dd315722f17e60a4161fe45e0f904c78bda6182",
+    "verify/waves/wave6_receipt.json": "49f1cfaa16208e8d2da1703e26bb2daa48e8a66ac6bd0af69eecc1901f15060f",
+    "verify/gates/M-008.sh": "b5a0f57115919b1d2fdd6c7f286160db47e4f02d0f3dc01eb9d7cc68c10fc223",
+    "verify/gates/PLT-024.sh": "07f984ebd569d8288554f463c2d95d133976ac9c9d4abfb8cd60f31ec53e1253",
+    "verify/gates/MIG-010.sh": "c549f31ac233974439f3c51dd5debfdfc72bbeb82c3d9fe828fe6597fa1c995e",
+    "docs/open_seams/abi_manifest_v1_3.json": "725417fb237d78f60d009b40dd34b624e20981e0820323aebd8ffc4569f853a4",
+    "docs/open_seams/embedder_runtime_abi_v1_3_1.md": "a8365e3bf2480bae88d5a4a43e1275d2017488b2d116d78a5edc99deb231edc5",
+    "docs/open_seams/empirical_loc_audit_w6_w7.json": "9d569dff0ecf05a4cdda40f8f703ac0ad61daf4ba1dd7cd5e9c3f523ed3306db",
+    "docs/open_seams/vrb_webabi_vuroui_v1_4.json": "9f3ab569f10a076c18bb5280981ea3c1a9cc5f5f2bb2f8509a9105d350be4e9d",
+    "verify/open_seam_conformance/specs_v0_2/AgentCapabilityManifest.wit": "9fb4d589d79f931c69615707ef1132cf51500e8bcab0e4c68810282c1681a434",
+    "verify/open_seam_conformance/specs_v0_2/HitlSignedReceipt.wit": "8f8e40ed8e925c152c32b72dc6cc7021f7e8f6a6624655a7f0d3490c6cf1aeb4",
+    "verify/open_seam_conformance/specs_v0_2/SemanticMembrane.wit": "78ee48bf0e0d2e10a76dd2fea119a982320e8757d094e549e2dc9daf9bf0a710",
+    "verify/open_seam_conformance/golden_vectors_v1_3.json": "33c80778e7d1afe1a64d0baecbae398ef86a4c4720ca70c98510f5e7229afba4",
+    "verify/open_seam_v14_vectors/golden_vectors_v1_4.json": "8feb74883f1131e51ae5171e4897874ca779d48c480bdfdcad64cf9dd4a8d35b"
+  },
+  "sovereign_closure": {
+    "plt_024_registry": {
+      "engine": "vuro-sovereign-registry/0.2.0",
+      "adversarial_tests_min": 26,
+      "postinstall_hooks_allowed": 0,
+      "vurohir_bc_allowed_in_sovereign": false,
+      "allowed_targets": ["wasm32_mvp_simd", "native_aot_arm64", "native_aot_x86_64"],
+      "js_bytes": 0,
+      "package_json_count": 0,
+      "node_modules_entries": 0,
+      "leak_rejected": true,
+      "mirror_verified": true,
+      "pure_sovereign_certified": true
+    },
+    "mig_010_graduation": {
+      "engine": "vuro-sovereign-graduation/2.0.0",
+      "adversarial_tests_min": 20,
+      "apps_graduated": 12,
+      "pillars": ["web", "api", "agent", "gpu"],
+      "rounds": 3,
+      "schedule_policy": "even:ABBA,odd:BAAB",
+      "total_tier_c_before": 12,
+      "total_tier_c_after": 0,
+      "total_codemods_applied": 14,
+      "total_deps_evaporated": 12,
+      "total_js_bytes": 0,
+      "total_package_json_count": 0,
+      "total_node_modules_entries": 0,
+      "registry_origin": "vuro.graduation.registry.v2",
+      "registry_tree_size": 12,
+      "merkle_root": "1b633a766071f30f35bea18b562e20b0c206d7dcdf61e4df1987538ab571e7d8",
+      "all_inclusion_proofs_verified": true,
+      "consistency_chain_verified": true,
+      "contracts_verified": 12,
+      "contract_negative_rejects": 12,
+      "v8_matched": 12,
+      "v8_divergences": 0,
+      "speedup_clamped": false,
+      "unclamped_geomean_speedup_sample": 1.766,
+      "min_speedup_sample": 0.88,
+      "max_speedup_sample": 3.51,
+      "selftest_round1_geomean_sample": 7.244038
+    }
+  },
+  "honest_scope_notes": {
+    "host_triple": "aarch64-apple-darwin",
+    "node_version": "v22.14.0",
+    "m_011_cross_os_sandbox": {
+      "darwin_arm64": "live_executed (Apple Seatbelt /usr/bin/sandbox-exec, setpgid, setrlimit)",
+      "windows_x86_64": "untested_on_darwin_arm64 (Windows AppContainer moniker/XML validation and deterministic S-1-15-2-* SID only)",
+      "linux_x86_64": "untested_on_darwin_arm64 (Linux seccomp probe, BPF compilation, and POSIX rlimits)",
+      "linux_aarch64": "untested_on_darwin_arm64 (Linux seccomp probe, BPF compilation, and POSIX rlimits)"
+    },
+    "mig_009_online_studio_wasm": {
+      "wasm_toolchain_target": "emitted_mvp_wasm_bytes_offline_no_rust_wasm32_target",
+      "rust_wasm32_unknown_unknown_installed": false,
+      "emitted_wasm_bytes": 120,
+      "live_sandbox_backend": "macos-seatbelt"
+    },
+    "mig_008_mig_010_v8_parity_and_speedup": "Both MIG-008 (36 showcase + 36 static test262 subset, not full TC39 50k suite) and MIG-010 (12 graduated reference apps) execute compiled native Rust/Vuro reference kernels paired in interleaved ABBA/BAAB rounds against a persistent live Node.js v22.14.0 V8 worker; raw wall-clock speedups are unclamped (sub-1.0x cases reported verbatim). Signed VRB2 artifacts are Ed25519-verified via vuro-pkg-vrb/vuro-sovereign-registry rather than executed in an external Wasm VM.",
+    "mig_006_ts_frontend": {
+      "implementation": "pure_rust_zero_dep",
+      "external_parser_crates": 0,
+      "unsafe_code": "forbidden"
+    },
+    "plt_024_registry_signing": "In-memory/local content-addressed Merkle log and offline mirror verified live; CLI --selftest uses a deterministic local dev signing seed unless --seed-hex is passed for release signing.",
+    "pending_release_tags": ["v1.3.0", "v1.3.1", "v1.4.0", "v2.0.0"]
+  },
+  "negative_selftests_required": 8,
+  "formal_certification": {
+    "verifier_script": "verify/scripts/check_stack.sh",
+    "b3elean_stack_cert": "formal/StackCert.lean",
+    "expected_axioms": ["propext", "Quot.sound"],
+    "pre_acceptance_stack_cert_sha256": "abb684917e639327e90566b97a592dbc0eb858a99101bc4ea2481b35db98ba79",
+    "pre_acceptance_stack_cert_loc": 235,
+    "transition_safe_note": "M-009.sh checks total==59, edges==190, accepted>=42 and live b3elean axiom purity without mutating formal/StackCert.lean, remaining green at 42/59, 56/59, and 59/59."
+  }
+}
