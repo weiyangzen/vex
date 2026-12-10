@@ -1,0 +1,201 @@
+{
+  "schema_version": "vuro-wave-receipt/v1",
+  "wave": "Wave6_M-008_VuroV14GeneralPurposeAndMigrationMatrix",
+  "item_id": "top#M-008",
+  "layer": "L12",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/weiyangzen/vuro",
+  "generated_at_utc": "2026-12-10T16:18:00Z",
+  "base_commit": "abf2fcfd5dc32968880069106fd4b1836f3c393e",
+  "pending_release_tags": ["v1.3.0", "v1.3.1", "v1.4.0"],
+  "release_tag_status": "pending_master_acceptance_checkbox_flip_and_annotated_tags",
+  "environment": {
+    "host_triple": "aarch64-apple-darwin",
+    "rustc_version": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "node_version": "v22.14.0",
+    "python_version_min": "3.11",
+    "installed_rust_targets": ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+  },
+  "stack_counts_at_generation": {
+    "blueprints": 5,
+    "total_nodes": 59,
+    "accepted_nodes": 42,
+    "open_nodes": 17,
+    "wave6_cohort_nodes": 14,
+    "wave7_remaining_nodes": 3,
+    "edges": 190,
+    "post_wave6_target_accepted": 56,
+    "post_wave7_target_accepted": 59
+  },
+  "zero_external_crates_verified": true,
+  "zero_proprietary_references_verified": true,
+  "proprietary_denylist_token_count": 12,
+  "proprietary_denylist_encoding": "base64_in_M-008_gate_script",
+  "proprietary_scan_files_minimum": 716,
+  "proprietary_scan_hits": 0,
+  "proprietary_scan_note": "Eleven distinct proprietary identifiers are matched as case-insensitive substrings across all non-.git/non-target/non-.lake/non-node_modules text files; the 4-char alias is matched with identifier boundaries (?<![a-z0-9])...(?![a-z0-9]) repo-wide to avoid a false positive on an upstream MLIR GPU target-attachment filename in docs/learn/files/mlir/linalg_vector_gpu_learn.md, and as a raw substring on M-008 owned files.",
+  "cargo_manifests_audited": 43,
+  "cargo_manifest_count_policy": "at_least_for_wave7_forward_compatibility",
+  "cargo_license_audit": {
+    "wave6_manifests_total": 12,
+    "wave6_manifests_explicit_apache_2_0": 12,
+    "repo_manifests_explicit_apache_2_0": 40,
+    "repo_manifests_open_idl_dual_license": ["platform/open_idls/Cargo.toml"],
+    "repo_manifests_legacy_root_license_inherited": ["targets/cpu_io/edge_pack/Cargo.toml", "targets/migrate/web_plug/Cargo.toml"],
+    "root_license_file": "LICENSE",
+    "root_license_spdx": "Apache-2.0",
+    "external_crates_io_or_git_deps": 0,
+    "layer_dag_violations": 0
+  },
+  "wave6_dependency_order": ["M-013", "M-010", "M-011", "PLT-021", "PLT-022", "PLT-023", "PLT-025", "PLT-026", "M-012", "MIG-006", "MIG-007", "MIG-008", "MIG-009"],
+  "wave6_items": {
+    "M-010": {
+      "qualified_id": "top#M-010", "layer": "L11", "crate": "vuro-open-seam-conformance",
+      "gate": "verify/gates/M-010.sh",
+      "owned_paths": ["docs/open_seams/abi_manifest_v1_3.json", "verify/open_seam_conformance", "verify/gates/M-010.sh"],
+      "files": 14, "loc": 2483, "budget_loc": 2800
+    },
+    "M-011": {
+      "qualified_id": "top#M-011", "layer": "L11", "crate": "vuro-embedder-abi-conformance",
+      "gate": "verify/gates/M-011.sh",
+      "owned_paths": ["docs/open_seams/embedder_runtime_abi_v1_3_1.md", "verify/embedder_abi_conformance", "verify/gates/M-011.sh"],
+      "files": 13, "loc": 2610, "budget_loc": 3800
+    },
+    "M-012": {
+      "qualified_id": "top#M-012", "layer": "L12", "crate": "vuro-open-seam-v14-vectors",
+      "gate": "verify/gates/M-012.sh",
+      "owned_paths": ["docs/open_seams/vrb_webabi_vuroui_v1_4.json", "verify/open_seam_v14_vectors", "verify/gates/M-012.sh"],
+      "files": 12, "loc": 2033, "budget_loc": 2800
+    },
+    "M-013": {
+      "qualified_id": "top#M-013", "layer": "L11", "crate": null,
+      "gate": "verify/gates/M-013.sh",
+      "owned_paths": ["docs/open_seams/empirical_loc_audit_w6_w7.json", "verify/gates/M-013.sh"],
+      "files": 2, "loc": 691, "budget_loc": 1200
+    },
+    "PLT-021": {
+      "qualified_id": "plt#PLT-021", "layer": "L11", "crate": "vuro-v14-core",
+      "gate": "verify/gates/PLT-021.sh",
+      "owned_paths": ["platform/vuro_v14_core", "verify/gates/PLT-021.sh"],
+      "files": 11, "loc": 4243, "budget_loc": 4800
+    },
+    "PLT-022": {
+      "qualified_id": "plt#PLT-022", "layer": "L11", "crate": "vuro-pkg-vrb",
+      "gate": "verify/gates/PLT-022.sh",
+      "owned_paths": ["platform/vuro_pkg_vrb", "verify/gates/PLT-022.sh"],
+      "files": 12, "loc": 2942, "budget_loc": 4500
+    },
+    "PLT-023": {
+      "qualified_id": "plt#PLT-023", "layer": "L11", "crate": "vuro-web-abi-v1",
+      "gate": "verify/gates/PLT-023.sh",
+      "owned_paths": ["platform/web_abi_v1", "verify/gates/PLT-023.sh"],
+      "files": 19, "loc": 3298, "budget_loc": 4500
+    },
+    "PLT-025": {
+      "qualified_id": "plt#PLT-025", "layer": "L11", "crate": "vuro-v14-stdlib",
+      "gate": "verify/gates/PLT-025.sh",
+      "owned_paths": ["platform/vuro_v14_stdlib", "verify/gates/PLT-025.sh"],
+      "files": 11, "loc": 3311, "budget_loc": 4500
+    },
+    "PLT-026": {
+      "qualified_id": "plt#PLT-026", "layer": "L11", "crate": "vuro-vuroui-protocol",
+      "gate": "verify/gates/PLT-026.sh",
+      "owned_paths": ["platform/vuroui_protocol", "verify/gates/PLT-026.sh"],
+      "files": 9, "loc": 2787, "budget_loc": 4000
+    },
+    "MIG-006": {
+      "qualified_id": "mig#MIG-006", "layer": "L11", "crate": "vuro-ts-frontend-v2",
+      "gate": "verify/gates/MIG-006.sh",
+      "owned_paths": ["targets/migrate/ts_frontend_v2", "verify/gates/MIG-006.sh"],
+      "files": 11, "loc": 4221, "budget_loc": 4800
+    },
+    "MIG-007": {
+      "qualified_id": "mig#MIG-007", "layer": "L11", "crate": "vuro-hybrid-partitioner",
+      "gate": "verify/gates/MIG-007.sh",
+      "owned_paths": ["targets/migrate/hybrid_partitioner", "verify/gates/MIG-007.sh"],
+      "files": 9, "loc": 3663, "budget_loc": 4800
+    },
+    "MIG-008": {
+      "qualified_id": "mig#MIG-008", "layer": "L11", "crate": "vuro-showcase-36-oracle",
+      "gate": "verify/gates/MIG-008.sh",
+      "owned_paths": ["targets/migrate/showcase_36_oracle", "verify/gates/MIG-008.sh"],
+      "files": 9, "loc": 2858, "budget_loc": 4800
+    },
+    "MIG-009": {
+      "qualified_id": "mig#MIG-009", "layer": "L11", "crate": "vuro-vibe-adapt-studio",
+      "gate": "verify/gates/MIG-009.sh",
+      "owned_paths": ["targets/migrate/vibe_adapt_studio", "verify/gates/MIG-009.sh"],
+      "files": 11, "loc": 2677, "budget_loc": 4800
+    }
+  },
+  "wave6_total_files": 143,
+  "wave6_total_loc": 37817,
+  "wave6_combined_budget_loc": 52100,
+  "pinned_sha256": {
+    "docs/open_seams/abi_manifest_v1_3.json": "725417fb237d78f60d009b40dd34b624e20981e0820323aebd8ffc4569f853a4",
+    "docs/open_seams/embedder_runtime_abi_v1_3_1.md": "a8365e3bf2480bae88d5a4a43e1275d2017488b2d116d78a5edc99deb231edc5",
+    "docs/open_seams/empirical_loc_audit_w6_w7.json": "9d569dff0ecf05a4cdda40f8f703ac0ad61daf4ba1dd7cd5e9c3f523ed3306db",
+    "verify/open_seam_conformance/specs_v0_2/AgentCapabilityManifest.wit": "9fb4d589d79f931c69615707ef1132cf51500e8bcab0e4c68810282c1681a434",
+    "verify/open_seam_conformance/specs_v0_2/HitlSignedReceipt.wit": "8f8e40ed8e925c152c32b72dc6cc7021f7e8f6a6624655a7f0d3490c6cf1aeb4",
+    "verify/open_seam_conformance/specs_v0_2/SemanticMembrane.wit": "78ee48bf0e0d2e10a76dd2fea119a982320e8757d094e549e2dc9daf9bf0a710",
+    "verify/open_seam_conformance/golden_vectors_v1_3.json": "33c80778e7d1afe1a64d0baecbae398ef86a4c4720ca70c98510f5e7229afba4",
+    "docs/open_seams/vrb_webabi_vuroui_v1_4.json": "9f3ab569f10a076c18bb5280981ea3c1a9cc5f5f2bb2f8509a9105d350be4e9d",
+    "verify/open_seam_v14_vectors/golden_vectors_v1_4.json": "8feb74883f1131e51ae5171e4897874ca779d48c480bdfdcad64cf9dd4a8d35b"
+  },
+  "honest_host_and_cross_os_matrix": {
+    "host_triple": "aarch64-apple-darwin",
+    "node_version": "v22.14.0",
+    "mig_008_showcase_and_test262": {
+      "engine": "vuro-showcase-36-oracle/0.1.0",
+      "schedule_policy": "even:ABBA,odd:BAAB",
+      "rounds": 3,
+      "webabi_domains": 9,
+      "webabi_opcodes": 543,
+      "showcase_total": 36,
+      "showcase_matched": 36,
+      "showcase_divergences": 0,
+      "vrb2_verified_count": 36,
+      "test262_total": 36,
+      "test262_matched": 36,
+      "test262_divergences": 0,
+      "test262_scope": "static_subset_36_cases_not_full_tc39_50k_suite",
+      "speedup_clamped": false,
+      "unclamped_geomean_speedup": 2.277757,
+      "median_speedup": 2.279126,
+      "min_speedup": 0.387959,
+      "max_speedup": 11.73067,
+      "selftest_geomean_speedup_sample": 2.457415,
+      "domain_geomean_speedup": {
+        "api_schema": 2.277507, "ai_rag": 2.383997, "ui_crdt": 2.688625,
+        "fintech_etl": 1.653173, "ecs_webgpu": 2.583218, "serverless": 2.24011
+      },
+      "methodology_note": "Compiled native Rust/Vuro reference kernels paired in ABBA/BAAB rounds against one persistent live Node.js v22.14.0 V8 worker; raw wall-clock median nanoseconds are never clamped, inflated, or fabricated (sub-1.0x cases reported verbatim). VRB2 wasm32_mvp_simd artifacts are Ed25519-verified via vuro-pkg-vrb, not executed in an external Wasm VM."
+    },
+    "m_011_embedder_sandbox_matrix": {
+      "darwin_arm64": {"mechanism": "Apple Seatbelt (/usr/bin/sandbox-exec), setpgid, setrlimit", "status": "live_executed"},
+      "linux_x86_64": {"mechanism": "/proc/self/status seccomp probe, BPF compilation, POSIX rlimits", "status": "untested_on_darwin_arm64"},
+      "linux_aarch64": {"mechanism": "/proc/self/status seccomp probe, BPF compilation, POSIX rlimits", "status": "untested_on_darwin_arm64"},
+      "windows_x86_64": {"mechanism": "Windows AppContainer moniker/XML validation and deterministic S-1-15-2-* SID; CreateAppContainerProfile not invoked on macOS", "status": "untested_on_darwin_arm64"}
+    },
+    "mig_006_ts_frontend_backend": {
+      "implementation": "pure_rust_zero_dep",
+      "external_parser_crates": 0,
+      "unsafe_code": "forbidden",
+      "note": "Demand-driven backtrackable lexer, recursive-descent + Pratt parser with MAX_DEPTH recursion guard, flow-sensitive control-flow narrower, and ambient .d.ts resolver with cycle detection; zero external compiler or parser crates."
+    },
+    "mig_009_online_studio_wasm": {
+      "wasm_toolchain_target": "emitted_mvp_wasm_bytes_offline_no_rust_wasm32_target",
+      "rust_wasm32_unknown_unknown_installed": false,
+      "emitted_wasm_bytes": 120,
+      "tier1_max_bundle_bytes": 2097152,
+      "live_sandbox_backend": "macos-seatbelt",
+      "cross_os_sandbox_note": "Apple Seatbelt deny network*/file-write* enforced live on darwin-arm64; Linux seccomp/Landlock and Windows AppContainer are untested_on_darwin_arm64 descriptors in vuro-os-sandbox (PLT-017)."
+    }
+  },
+  "formal_certification": {
+    "verifier_script": "verify/scripts/check_stack.sh",
+    "b3elean_stack_cert": "formal/StackCert.lean",
+    "pre_acceptance_stack_cert_sha256": "abb684917e639327e90566b97a592dbc0eb858a99101bc4ea2481b35db98ba79",
+    "stack_cert_note": "M-008.sh verifies formal/StackCert.lean exists and runs verify/scripts/check_stack.sh (Lean 4 b3elean certification in a temp dir) without mutating formal/StackCert.lean or pinning accepted_nodes == 42, staying green at 42/59, 56/59, and 59/59."
+  }
+}

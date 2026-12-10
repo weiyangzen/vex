@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+:root {
+  color-scheme: dark;
+  --bg: #0f1419;
+  --panel: #171f27;
+  --border: #2a3642;
+  --text: #e6edf3;
+  --muted: #8b9bb0;
+  --accent: #3fb950;
+  --accent-bg: #132a1a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+.shell { max-width: 900px; margin: 0 auto; padding: 24px 20px 40px; }
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+h1 { margin: 0 0 4px; font-size: 1.45rem; }
+.subtitle { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.badge {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.8rem;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+.controls { display: flex; align-items: center; gap: 10px; margin: 20px 0 12px; flex-wrap: wrap; }
+select, button, input, textarea {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+select, input { padding: 6px 10px; }
+button {
+  padding: 7px 14px;
+  cursor: pointer;
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.field-label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 0.85rem; }
+textarea {
+  width: 100%;
+  padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.88rem;
+  resize: vertical;
+}
+.assumptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.assumptions label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+.results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.stat { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+.stat span { display: block; font-size: 0.78rem; color: var(--muted); }
+.stat strong { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 1rem; }
+.report {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.82rem;
+}
+.footnote { color: var(--muted); font-size: 0.8rem; margin-top: 12px; }

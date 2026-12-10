@@ -1,0 +1,24 @@
+[package]
+name = "vuro-pkg-vrb"
+version = "0.1.4"
+edition = "2021"
+description = "Hermetic zero-postinstall package manager, Merkle lockfile, compile-time effect supply-chain firewall, and content-addressed VRB2 verified module format for Vuro v1.4"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_pkg_vrb"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-pkg-vrb"
+path = "src/main.rs"
+
+[dependencies]
+vuro-open-idls = { path = "../open_idls" }
+vuro-v14-core = { path = "../vuro_v14_core" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

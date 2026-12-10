@@ -1,0 +1,248 @@
+{
+  "schema": "vuro.open_seam_v1_4_manifest.v1",
+  "item_id": "top#M-012",
+  "target_semver": "1.4.0",
+  "target_commit": "abf2fcfd5dc32968880069106fd4b1836f3c393e",
+  "release_tag_status": "pending_master_acceptance_tag_v1_4_0",
+  "repository": "https://github.com/weiyangzen/vuro",
+  "spdx": "Apache-2.0",
+  "external_crates_io_dependencies": 0,
+  "crates": [
+    {"item_id": "PLT-022", "package_name": "vuro-pkg-vrb", "crate_dir": "platform/vuro_pkg_vrb", "source_ref": "platform/vuro_pkg_vrb/src/vrb2.rs", "spdx": "Apache-2.0"},
+    {"item_id": "PLT-023", "package_name": "vuro-web-abi-v1", "crate_dir": "platform/web_abi_v1", "source_ref": "platform/web_abi_v1/src/emit.rs", "spdx": "Apache-2.0"},
+    {"item_id": "PLT-026", "package_name": "vuro-vuroui-protocol", "crate_dir": "platform/vuroui_protocol", "source_ref": "platform/vuroui_protocol/src/soa_codec.rs", "spdx": "Apache-2.0"},
+    {"item_id": "PLT-018", "package_name": "vuro-open-idls", "crate_dir": "platform/open_idls", "source_ref": "platform/open_idls/src/crypto.rs", "spdx": "Apache-2.0 OR CC0-1.0"}
+  ],
+  "vrb2": {
+    "magic": "VRB2",
+    "magic_hex": "56524232",
+    "version": 2,
+    "endianness": "little",
+    "header_bytes": 112,
+    "header_fields": [
+      {"name": "magic", "offset": 0, "size": 4, "type": "[u8; 4]", "constraint": "must equal ASCII \"VRB2\""},
+      {"name": "version", "offset": 4, "size": 2, "type": "u16", "constraint": "must equal 2"},
+      {"name": "target_isa", "offset": 6, "size": 1, "type": "u8", "constraint": "must be in {1, 2, 3, 4}"},
+      {"name": "reserved", "offset": 7, "size": 1, "type": "u8", "constraint": "must equal 0"},
+      {"name": "flags", "offset": 8, "size": 4, "type": "u32", "constraint": "bits restricted to known_mask 0x0007"},
+      {"name": "effect_mask", "offset": 12, "size": 8, "type": "u64", "constraint": "bits restricted to 0x01ff (bits 0..=8)"},
+      {"name": "payload_len", "offset": 20, "size": 4, "type": "u32", "constraint": "checked slice starting at offset 112"},
+      {"name": "metadata_len", "offset": 24, "size": 4, "type": "u32", "constraint": "immediately follows payload"},
+      {"name": "sourcemap_len", "offset": 28, "size": 4, "type": "u32", "constraint": "must be > 0 iff (flags & 0x0006) != 0"},
+      {"name": "merkle_root", "offset": 32, "size": 32, "type": "[u8; 32]", "constraint": "canonical SHA-256 package Merkle root"},
+      {"name": "sri_sha384", "offset": 64, "size": 48, "type": "[u8; 48]", "constraint": "FIPS 180-4 SHA-384(header[0..64] || payload || metadata || sourcemap)"}
+    ],
+    "target_isa": {
+      "1": "wasm32_mvp_simd",
+      "2": "native_aot_arm64",
+      "3": "native_aot_x86_64",
+      "4": "vurohir_bc"
+    },
+    "flags": {
+      "VRB_FLAG_CAPABILITY_SIGNED": "0x0001",
+      "VRB_FLAG_HAS_SOURCEMAP": "0x0002",
+      "VRB_FLAG_HAS_DWARF": "0x0004",
+      "known_mask": "0x0007"
+    },
+    "effect_mask_bits": {
+      "0": "alloc", "1": "io", "2": "net", "3": "fs_read",
+      "4": "async_io", "5": "ffi", "6": "fs_write", "7": "clock", "8": "env"
+    },
+    "signing_domain": "vuro.vrb2.module.v1\\0",
+    "signing_domain_hex": "7675726f2e767262322e6d6f64756c652e763100",
+    "signing_preimage": "signing_domain || header_112 || sha256(payload) || sha256(metadata) || sha256(sourcemap) || veat_bytes",
+    "capability_trailer": {
+      "mandatory_when_flag": "0x0001",
+      "forbidden_when_unsigned": true,
+      "trailing_bytes_allowed": false,
+      "signature_algorithm": "RFC 8032 Ed25519",
+      "veat_magic": "VEAT",
+      "veat_magic_hex": "56454154",
+      "veat_schema_version": 1,
+      "veat_fixed_bytes": 52,
+      "ed25519_public_key_bytes": 32,
+      "ed25519_signature_bytes": 64,
+      "min_trailer_bytes": 148,
+      "veat_fields": [
+        {"name": "magic", "offset": 0, "size": 4, "type": "[u8; 4]", "constraint": "must equal ASCII \"VEAT\""},
+        {"name": "schema_version", "offset": 4, "size": 2, "type": "u16", "constraint": "must equal 1"},
+        {"name": "target_isa", "offset": 6, "size": 1, "type": "u8", "constraint": "must equal header.target_isa"},
+        {"name": "reserved", "offset": 7, "size": 1, "type": "u8", "constraint": "must equal 0"},
+        {"name": "effect_mask", "offset": 8, "size": 8, "type": "u64", "constraint": "must equal header.effect_mask"},
+        {"name": "v14_effect_row_bits", "offset": 16, "size": 2, "type": "u16", "constraint": "must match EffectSet::to_v14_row().bits()"},
+        {"name": "merkle_root", "offset": 18, "size": 32, "type": "[u8; 32]", "constraint": "must equal header.merkle_root"},
+        {"name": "text_len", "offset": 50, "size": 2, "type": "u16", "constraint": "UTF-8 byte length of canonical_text"},
+        {"name": "canonical_text", "offset": 52, "size": "text_len", "type": "utf8", "constraint": "canonical static effect(...) clause"}
+      ]
+    }
+  },
+  "vuroui": {
+    "vurosoa1": {
+      "magic": "VUROSOA1",
+      "magic_hex": "5655524f534f4131",
+      "version": 1,
+      "endianness": "little",
+      "header_bytes": 192,
+      "alignment_bytes": 64,
+      "column_count": 9,
+      "max_nodes": 1048576,
+      "max_aux_bytes": 67108864,
+      "root_parent": 4294967295,
+      "style_ref_span_tag_hex": "0x8000000000000000",
+      "crc32_rule": "IEEE 802.3 CRC-32 over full frame with header bytes 32..36 zeroed",
+      "flags": {
+        "FLAG_DELTA_PATCH": "0x0001",
+        "FLAG_HAS_AUX_TABLE": "0x0002",
+        "FLAG_ALLOW_EMPTY_SHARED": "0x0004",
+        "FLAG_DAG_VERIFIED": "0x0008",
+        "known_mask": "0x000f"
+      },
+      "header_fields": [
+        {"name": "magic", "offset": 0, "size": 8, "type": "[u8; 8]"},
+        {"name": "version", "offset": 8, "size": 2, "type": "u16"},
+        {"name": "flags", "offset": 10, "size": 2, "type": "u16"},
+        {"name": "node_count", "offset": 12, "size": 4, "type": "u32"},
+        {"name": "dirty_count", "offset": 16, "size": 4, "type": "u32"},
+        {"name": "total_bytes", "offset": 20, "size": 4, "type": "u32"},
+        {"name": "generation", "offset": 24, "size": 8, "type": "u64"},
+        {"name": "crc32", "offset": 32, "size": 4, "type": "u32"},
+        {"name": "reserved", "offset": 36, "size": 4, "type": "u32"},
+        {"name": "col_offsets", "offset": 40, "size": 72, "type": "[u64; 9]"},
+        {"name": "col_byte_lens", "offset": 112, "size": 36, "type": "[u32; 9]"},
+        {"name": "aux_offset_pad", "offset": 148, "size": 4, "type": "u32"},
+        {"name": "aux_offset", "offset": 152, "size": 8, "type": "u64"},
+        {"name": "aux_byte_len", "offset": 160, "size": 4, "type": "u32"},
+        {"name": "base_node_count", "offset": 164, "size": 4, "type": "u32"},
+        {"name": "header_pad", "offset": 168, "size": 24, "type": "[u8; 24]"}
+      ],
+      "columns": [
+        {"index": 0, "name": "node_id", "type": "u32", "elem_bytes": 4, "rule": "widget node identifier"},
+        {"index": 1, "name": "parent_idx", "type": "u32", "elem_bytes": 4, "rule": "ROOT_PARENT (0xffffffff) or acyclic index < node_count"},
+        {"index": 2, "name": "kind_flags", "type": "u32", "elem_bytes": 4, "rule": "low byte WidgetKind, bits 8..15 node flags"},
+        {"index": 3, "name": "x", "type": "f32", "elem_bytes": 4, "rule": "IEEE-754 finite float"},
+        {"index": 4, "name": "y", "type": "f32", "elem_bytes": 4, "rule": "IEEE-754 finite float"},
+        {"index": 5, "name": "width", "type": "f32", "elem_bytes": 4, "rule": "IEEE-754 finite float >= 0.0"},
+        {"index": 6, "name": "height", "type": "f32", "elem_bytes": 4, "rule": "IEEE-754 finite float >= 0.0"},
+        {"index": 7, "name": "rgba_color", "type": "u32", "elem_bytes": 4, "rule": "packed RGBA8 color"},
+        {"index": 8, "name": "style_text_ref", "type": "u64", "elem_bytes": 8, "rule": "bit 63 = 0 inline token (0 none); bit 63 = 1 aux span (offset_31<<32 | len_32)"}
+      ],
+      "invariants": [
+        "All reserved and header_pad bytes (36..40, 148..152, 168..192) must equal 0.",
+        "Every col_offsets[i] (and aux_offset when FLAG_HAS_AUX_TABLE is set) must be >= 192 and divisible by 64.",
+        "Every col_byte_lens[i] must equal node_count * elem_bytes[i] with checked arithmetic and offset + byte_len <= total_bytes.",
+        "Sorted column (and optional aux) byte spans must be strictly pairwise disjoint (no partial overlap and no aliased start offset unless FLAG_ALLOW_EMPTY_SHARED is set with node_count == 0).",
+        "x and y must be finite IEEE-754 floats; width and height must be finite and >= 0.0.",
+        "parent_idx graph must contain no self-parent edges or directed cycles.",
+        "Header crc32 must match IEEE 802.3 CRC-32 computed with bytes 32..36 zeroed."
+      ]
+    },
+    "vuropat1": {
+      "magic": "VUROPAT1",
+      "version": 1,
+      "endianness": "little",
+      "header_bytes": 48,
+      "flags": {"PATCH_FLAG_REPLACE_AUX": "0x0001"},
+      "col_mask_bits": 9,
+      "col_mask_all_hex": "0x01ff",
+      "crc32_offset": 40,
+      "crc32_rule": "IEEE 802.3 CRC-32 over full patch with bytes 40..44 zeroed"
+    },
+    "vls2scn1": {
+      "magic": "VLS2SCN1",
+      "endianness": "little",
+      "envelope_bytes": 64,
+      "alignment_bytes": 64,
+      "crc32_offset": 60,
+      "crc32_rule": "IEEE 802.3 CRC-32 over header bytes 0..60",
+      "msg_type_scene_snapshot": "0x56550001",
+      "msg_type_scene_delta": "0x56550002",
+      "max_channel_slots": 16
+    }
+  },
+  "web_abi_v1": {
+    "schema": "vuro.web_abi.v1",
+    "version": 1,
+    "source_crate": "platform/web_abi_v1",
+    "abi_sha256": "4349f0e0c850758d0b172ccb51d0a91f1f716e00f8ed6a127d0e8d90930cde5a",
+    "counts": {
+      "domains": 9,
+      "containers": 72,
+      "interfaces": 68,
+      "callback_interfaces": 1,
+      "namespaces": 3,
+      "mixins": 5,
+      "dictionaries": 51,
+      "enums": 33,
+      "typedefs": 21,
+      "callbacks": 7,
+      "opcodes": 543,
+      "secure_context_opcodes": 115
+    },
+    "emitted_artifacts": [
+      {"file": "web_abi_v1.vuro", "bytes": 85236, "sha256": "bb603d476c1d54e814ee390f7461bb63ed9de1fa7171b7b81564b7ad42095fa9"},
+      {"file": "vuro_web_abi_v1.h", "bytes": 231160, "sha256": "24f5002173c2c5112919feaeb679da8d293be89284a07a19be694688f7a6effa"},
+      {"file": "web_abi_v1_manifest.json", "bytes": 281475, "sha256": "87e702827d93175a1a7e9c7caa61bc2253a902d7317ed5c7fc1dec1456e9ead9"}
+    ],
+    "webidl_specs": [
+      {"domain_id": 1, "name": "dom_events", "path": "platform/web_abi_v1/specs/dom_events.webidl", "effect_mask": 1, "force_secure_context": false, "containers": 8, "opcodes": 127, "sha256": "9d1a7946052e223ec92b8284eb369a8accc67975aeaed8d42a5eec9d20e2048e"},
+      {"domain_id": 2, "name": "cssom", "path": "platform/web_abi_v1/specs/cssom.webidl", "effect_mask": 1, "force_secure_context": false, "containers": 8, "opcodes": 57, "sha256": "241adf7cbcf5c326d023ebf344216b34fbff5b2c7cbc555836acdb0224659698"},
+      {"domain_id": 3, "name": "canvas2d", "path": "platform/web_abi_v1/specs/canvas2d.webidl", "effect_mask": 3, "force_secure_context": false, "containers": 7, "opcodes": 73, "sha256": "0f128483a4c6b75a43c6edd64b06560053c98713de5b964a013318b06682399a"},
+      {"domain_id": 4, "name": "webgpu", "path": "platform/web_abi_v1/specs/webgpu.webidl", "effect_mask": 2, "force_secure_context": true, "containers": 14, "opcodes": 58, "sha256": "bc1e0026f41c6c950e78ebd24cc92f900aa625dbea8256aa46b4230caa144836"},
+      {"domain_id": 5, "name": "network", "path": "platform/web_abi_v1/specs/network.webidl", "effect_mask": 4, "force_secure_context": false, "containers": 11, "opcodes": 92, "sha256": "8b50342d029aae68d69f38d00dc15fb9dd21c7b907ca9142c1fc6eee88333325"},
+      {"domain_id": 6, "name": "storage", "path": "platform/web_abi_v1/specs/storage.webidl", "effect_mask": 8, "force_secure_context": false, "containers": 11, "opcodes": 54, "sha256": "5f06c9f5ae050422a90112de3683fab55ae01f894e2c2196aace8f3833529fb3"},
+      {"domain_id": 7, "name": "webcrypto", "path": "platform/web_abi_v1/specs/webcrypto.webidl", "effect_mask": 16, "force_secure_context": true, "containers": 3, "opcodes": 17, "sha256": "eb4a54265d5134f17ca898b37b9c4ba5c9b742930f38f08f43f9bc3b29ab3354"},
+      {"domain_id": 8, "name": "webaudio", "path": "platform/web_abi_v1/specs/webaudio.webidl", "effect_mask": 32, "force_secure_context": false, "containers": 8, "opcodes": 56, "sha256": "2ac6203a949c0924020a10a25dbab54fcea7c521980cb34cc669cf42eee23776"},
+      {"domain_id": 9, "name": "clipboard", "path": "platform/web_abi_v1/specs/clipboard.webidl", "effect_mask": 64, "force_secure_context": true, "containers": 2, "opcodes": 9, "sha256": "b88136b25259f21cb5280d36f490b7d3322ac70d1080b178d25cbefec65b410f"}
+    ]
+  },
+  "content_negotiation": {
+    "primary_binary_mime": "application/vnd.vuro.vrb",
+    "source_script_mime": "application/vuro",
+    "server_preference_order": ["application/vnd.vuro.vrb", "application/vuro", "text/html", "text/javascript"],
+    "mandatory_response_headers": {
+      "Vary": "Accept",
+      "X-Content-Type-Options": "nosniff"
+    },
+    "optional_anti_downgrade_header": {
+      "name": "Strict-Vuro-Mode",
+      "mode_token": "sovereign",
+      "required_directives": ["max-age"],
+      "optional_directives": ["includeSubDomains"],
+      "example": "Strict-Vuro-Mode: sovereign; max-age=31536000; includeSubDomains",
+      "pinned_origin_effect": "Rejects fallback/downgrade responses served as JavaScript or HTML."
+    },
+    "subresource_integrity": {
+      "format": "sha384-<base64>",
+      "algorithm": "FIPS 180-4 SHA-384",
+      "digest_bytes": 48,
+      "encoding": "RFC 4648 Section 4 standard base64 (padded alphabet; 48 mod 3 == 0 yields 64 characters)",
+      "base64_chars": 64,
+      "total_chars": 71
+    }
+  },
+  "host_launch_uri_template": {
+    "product_agnostic": true,
+    "default_template": "web+vrb://open?src={https_url}&sri={sri_sha384}&isa={target_isa}",
+    "required_placeholders": ["{https_url}", "{sri_sha384}", "{target_isa}"],
+    "remote_launch_target_isa": "wasm32_mvp_simd",
+    "neutral_default_scheme_rule": "Lowercase HTML-safelisted custom scheme prefix `web+` followed by `[a-z][a-z0-9-]*` (<= 32 bytes total); rejects product-hardcoded schemes in open-seam defaults.",
+    "custom_caller_scheme_rule": "Embedding hosts may configure a runtime RFC 3986 lowercase scheme outside the forbidden scheme denylist.",
+    "reject_rules": [
+      "Non-https:// source URLs (including http://, javascript:, data:, file:, blob:, about:, vbscript:)",
+      "Missing, truncated, or non-canonical sri=sha384-<64 base64 chars>",
+      "Remote target_isa values other than wasm32_mvp_simd (e.g. native_aot_arm64, native_aot_x86_64, vurohir_bc)",
+      "Embedded authority credentials (user:pass@host) in template or source URL",
+      "Raw or percent-encoded CRLF / NUL bytes (%0d, %0a, %00), unencoded whitespace, ASCII control bytes, fragments (#), or backslashes",
+      "localhost, *.localhost, *.local, *.internal, *.home.arpa, single-label intranet hostnames, obfuscated numeric/hex IPv4 literals, and non-public IPv4/IPv6/IPv4-mapped ranges",
+      "Duplicate query parameter keys, unknown/duplicate placeholders, or product-hardcoded schemes under OpenSeamNeutral policy"
+    ]
+  },
+  "golden_vectors_path": "verify/open_seam_v14_vectors/golden_vectors_v1_4.json",
+  "golden_vectors_sha256": "8feb74883f1131e51ae5171e4897874ca779d48c480bdfdcad64cf9dd4a8d35b",
+  "golden_vector_counts": {"vrb2_positive": 4, "vrb2_negative": 7, "vurosoa1_positive": 3, "vurosoa1_negative": 9, "vuropat1_delta": 1, "vls2scn1_envelope": 1, "web_abi_secure_samples": 3},
+  "notice_path": "verify/open_seam_v14_vectors/NOTICE",
+  "notice_sha256": "4e52ce741813ea1564443889810f29ebec7a420e827447410721205ad357e789",
+  "export_script": "verify/open_seam_v14_vectors/export_v14_seam.sh",
+  "conformance_gate": "verify/gates/M-012.sh",
+  "scope_note": "All VRB2, VUROSOA1/VUROPAT1/VLS2SCN1, and VuroWebABI v1 vectors and SHA-256/SHA-384/Ed25519/CRC-32 checks are generated and executed live on the host toolchain. VRB2 golden vectors use a fixed public deterministic RFC 8032 test seed reserved strictly for conformance verification. The Git tag v1.4.0 is deferred to master acceptance."
+}

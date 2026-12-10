@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro-showcase-36-oracle"
+version = "0.1.0"
+edition = "2021"
+description = "Orthogonal 6x6 migration speedup showcase matrix and Test262 static-subset differential parity oracle with ABBA/BAAB paired timing"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_showcase_36_oracle"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-showcase-36"
+path = "src/main.rs"
+
+[dependencies]
+vuro-hybrid-partitioner = { path = "../hybrid_partitioner" }
+vuro-ts-frontend-v2 = { path = "../ts_frontend_v2" }
+vuro-pkg-vrb = { path = "../../../platform/vuro_pkg_vrb" }
+vuro-web-abi-v1 = { path = "../../../platform/web_abi_v1" }
+vuro-v14-stdlib = { path = "../../../platform/vuro_v14_stdlib" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

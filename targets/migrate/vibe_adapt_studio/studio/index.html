@@ -1,0 +1,58 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Vuro Tier 1 Local Adaptation Playground</title>
+  <link rel="stylesheet" href="./playground.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Vuro Adaptation Playground</h1>
+        <p class="subtitle">Tier 1 stateless in-browser classifier backed by WebAssembly MVP 1.0.</p>
+      </div>
+      <span class="badge" id="privacy-badge">0 bytes uploaded &middot; connect-src &apos;none&apos;</span>
+    </header>
+
+    <section class="controls">
+      <label for="preset-select">Preset</label>
+      <select id="preset-select">
+        <option value="tier_a">Tier A &mdash; Pure numeric kernel</option>
+        <option value="tier_b">Tier B &mdash; Web API canvas/crypto</option>
+        <option value="tier_c">Tier C &mdash; Dynamic eval quarantine</option>
+      </select>
+      <button type="button" id="analyze-btn">Classify Locally</button>
+    </section>
+
+    <section class="workspace">
+      <label class="field-label" for="ts-input">TypeScript Source</label>
+      <textarea id="ts-input" rows="12" spellcheck="false">export function scoreBatch(a: number, b: number): number {
+  return (a ^ b) * 16777619;
+}</textarea>
+    </section>
+
+    <section class="assumptions" aria-label="Illustrative Cost Estimate Inputs">
+      <label>Monthly invocations <input id="invocations" type="number" min="1" step="100000" value="10000000"></label>
+      <label>Avg duration (ms) <input id="duration-ms" type="number" min="0.1" step="1" value="120"></label>
+      <label>Memory (GB) <input id="memory-gb" type="number" min="0.05" step="0.05" value="0.5"></label>
+      <label>USD / GB-sec <input id="price-gb-sec" type="number" min="0.0000001" step="0.000001" value="0.0000166667"></label>
+      <label>Speedup ratio <input id="speedup-ratio" type="number" min="0.1" step="0.1" value="1.0"></label>
+    </section>
+
+    <section class="results" aria-live="polite">
+      <div class="stat"><span>Tier</span><strong id="out-tier">&mdash;</strong></div>
+      <div class="stat"><span>Wasm ABI</span><strong id="out-abi">&mdash;</strong></div>
+      <div class="stat"><span>Fingerprint</span><strong id="out-hash">&mdash;</strong></div>
+      <div class="stat"><span>Est. Monthly Delta</span><strong id="out-savings">&mdash;</strong></div>
+    </section>
+
+    <pre id="report-json" class="report">Initializing offline Wasm core...</pre>
+    <p class="footnote">Estimate math is transparent client-side arithmetic (estimate_only: true). For signed VRB2 output, proof cards, and GitHub PR patches, run local Tier 2 <code>vuro-adapt-studio --serve</code>.</p>
+  </main>
+  <script type="module" src="./playground.mjs"></script>
+</body>
+</html>

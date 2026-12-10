@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro-hybrid-partitioner"
+version = "0.1.0"
+edition = "2021"
+description = "Single-source 3-tier hybrid JS/TS partitioner (vuro adapt), multi-target glue & VRB2 emitter, and offline npm dependency evaporator (vuro absorb)"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_hybrid_partitioner"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-adapt"
+path = "src/main.rs"
+
+[dependencies]
+vuro-ts-frontend-v2 = { path = "../ts_frontend_v2" }
+vuro-v14-core = { path = "../../../platform/vuro_v14_core" }
+vuro-pkg-vrb = { path = "../../../platform/vuro_pkg_vrb" }
+vuro-web-abi-v1 = { path = "../../../platform/web_abi_v1" }
+vuro-vuroui-protocol = { path = "../../../platform/vuroui_protocol" }
+vuro-v14-stdlib = { path = "../../../platform/vuro_v14_stdlib" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

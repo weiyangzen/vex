@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro-vibe-adapt-studio"
+version = "0.1.0"
+edition = "2021"
+description = "2-tier offline-safe TypeScript-to-Vuro adaptation playground, OS-sandboxed loopback runner, Ed25519-signed savings card emitter, and GitHub PR generator"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_vibe_adapt_studio"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-adapt-studio"
+path = "src/main.rs"
+
+[dependencies]
+vuro-hybrid-partitioner = { path = "../hybrid_partitioner" }
+vuro-showcase-36-oracle = { path = "../showcase_36_oracle" }
+vuro-pkg-vrb = { path = "../../../platform/vuro_pkg_vrb" }
+vuro-os-sandbox = { path = "../../../platform/os_sandbox" }
+vuro-open-idls = { path = "../../../platform/open_idls" }
+vuro-v14-stdlib = { path = "../../../platform/vuro_v14_stdlib" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

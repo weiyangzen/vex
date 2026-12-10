@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro-ts-frontend-v2"
+version = "0.2.0"
+edition = "2021"
+description = "Zero-dependency pure-Rust ES2024 + TypeScript 5.x + JSX/TSX lexer/parser, control-flow type narrower, and ambient .d.ts resolver"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_ts_frontend_v2"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-ts-v2"
+path = "src/main.rs"
+
+[dependencies]
+vuro-v14-core = { path = "../../../platform/vuro_v14_core" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

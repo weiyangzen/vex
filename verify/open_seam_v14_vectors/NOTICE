@@ -1,0 +1,31 @@
+VURO Open-Seam v1.4 Specification Freeze & Conformance Vectors (v1.4.0)
+Upstream Repository: https://github.com/weiyangzen/vuro
+Copyright 2026 VURO Contributors
+
+This distribution includes public open-seam specification documents,
+deterministic conformance vectors, and emitted interface artifacts developed as
+part of the open-core VURO platform (`weiyangzen/vuro`), licensed under the
+Apache License, Version 2.0 (see repository root `LICENSE`).
+
+Covered Open-Core Seams (v1.4.0):
+  - PLT-022 (`platform/vuro_pkg_vrb`, `vuro-pkg-vrb`):
+      Binary `VRB2` verified module envelope (112-byte little-endian header,
+      4-value `target_isa` enum, FIPS 180-4 SHA-384 integrity digest, domain-
+      separated `vuro.vrb2.module.v1\0` RFC 8032 Ed25519 signature trailer, and
+      mandatory `VEAT` static `effect(...)` attestation). License: Apache-2.0.
+  - PLT-023 (`platform/web_abi_v1`, `vuro-web-abi-v1`):
+      Single-source 9-domain W3C/WHATWG WebIDL 2nd Edition to `VuroWebABI v1`
+      compiler, deterministic `web_abi_v1.vuro` / `vuro_web_abi_v1.h` /
+      `web_abi_v1_manifest.json` emitters, and `[SecureContext]` dispatch guard.
+      License: Apache-2.0.
+  - PLT-026 (`platform/vuroui_protocol`, `vuro-vuroui-protocol`):
+      Columnar `VUROSOA1` 64-byte-aligned 9-column UI scene wire codec (192-byte
+      header), column-masked `VUROPAT1` dirty patches, and 64-byte `VLS2SCN1`
+      lease-framed descriptors. License: Apache-2.0.
+  - PLT-018 (`platform/open_idls`, `vuro-open-idls`):
+      Cryptographic SHA-256 and RFC 8032 Ed25519 primitives and frozen open
+      protocol IDLs. License: Apache-2.0 OR CC0-1.0.
+
+Zero external third-party crates.io or git dependencies are included.
+Downstream redistributors must retain this NOTICE text per Section 4(d) of the
+Apache License, Version 2.0.

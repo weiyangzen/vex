@@ -1,0 +1,23 @@
+[package]
+name = "vuro-v14-stdlib"
+version = "0.1.4"
+edition = "2021"
+description = "Vuro v1.4 batteries-included zero-GC stdlib: Perceus FBIP RC-reuse collections, linear-time Thompson-NFA regex, strict RFC 8259 JSON, pure-integer UTC DateTime, RFC 8439/5869/2104/8032 crypto facade, schema validator, CLI parser, and test runner"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_v14_stdlib"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-stdlib-check"
+path = "src/main.rs"
+
+[dependencies]
+vuro-open-idls = { path = "../open_idls" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

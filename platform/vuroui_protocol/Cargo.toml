@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "vuro-vuroui-protocol"
+version = "0.1.4"
+edition = "2021"
+description = "Columnar VuroUI dirty-patch scene protocol (VUROSOA1), atomic VLS2 shared-memory lease framing, and reactive Signal<T> diff packer"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_vuroui_protocol"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuroui-proto-check"
+path = "src/main.rs"
+
+[dependencies]
+vuro-host-abi-v2 = { path = "../host_abi_v2" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

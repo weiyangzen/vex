@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro-web-abi-v1"
+version = "0.1.0"
+edition = "2021"
+description = "Single-source batch W3C/WHATWG WebIDL 2nd Edition to VuroWebABI v1 spec compiler, deterministic Vuro/C11/JSON emitters, and host dispatch guard"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_web_abi_v1"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-webidl-gen"
+path = "src/main.rs"
+
+[dependencies]
+vuro-open-idls = { path = "../open_idls" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

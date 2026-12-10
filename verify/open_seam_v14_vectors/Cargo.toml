@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro-open-seam-v14-vectors"
+version = "0.1.4"
+edition = "2021"
+description = "Deterministic golden vectors, content-negotiation evaluator, neutral host launch URI-template validator, and conformance CLI for Vuro open-seam v1.4"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_open_seam_v14_vectors"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-v14-seam"
+path = "src/main.rs"
+
+[dependencies]
+vuro-pkg-vrb = { path = "../../platform/vuro_pkg_vrb" }
+vuro-web-abi-v1 = { path = "../../platform/web_abi_v1" }
+vuro-vuroui-protocol = { path = "../../platform/vuroui_protocol" }
+vuro-open-idls = { path = "../../platform/open_idls" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

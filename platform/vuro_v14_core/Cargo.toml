@@ -1,0 +1,24 @@
+[package]
+name = "vuro-v14-core"
+version = "0.1.4"
+edition = "2021"
+description = "Vuro v1.4 general-purpose zero-GC app language core: monomorphized generics and static traits, tagged-union ADTs with exhaustive match, zero-escape closures, and stackless async/await state machines"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_v14_core"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-v14-check"
+path = "src/main.rs"
+
+[dependencies]
+vuro-v12 = { path = "../vuro_v12" }
+vuro-async-net-tls = { path = "../async_net_tls" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
